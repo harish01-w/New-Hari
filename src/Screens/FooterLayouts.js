@@ -104,7 +104,7 @@ const Footer = () => {
 
       <div style={bottomBar}>
         <p style={copyright}>
-          © {new Date().getFullYear()} Royal Silk Emporium. All rights reserved.
+          © {new Date().getFullYear()} Hari Silk Emporium. All rights reserved.
         </p>
         <p style={developer}>
           Designed with elegance • Developed by <a href="https://vivifysoft.in" target="_blank" rel="noreferrer" style={devLink}>VivifySoft</a>
@@ -118,7 +118,7 @@ const Footer = () => {
 const footerStyle = {
   backgroundColor: '#1a1a1a',
   color: '#fff',
-  padding: '3rem 0 1.5rem',
+  padding: '1rem 0 1.5rem',
   fontFamily: "'Playfair Display', serif",
 };
 

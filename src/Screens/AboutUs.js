@@ -327,7 +327,7 @@ const Aboutus = () => {
             </div>
             <div style={styles.aboutUsText} className="about-text">
               <p>
-                For over three decades, <strong>Sri Gokilaa Silks</strong> has been weaving dreams into reality, one exquisite saree at a time. Rooted in the rich textile heritage of Kanchipuram and Varanasi, we blend age-old craftsmanship with contemporary elegance.
+                For over three decades, <strong>Hari Silks</strong> has been weaving dreams into reality, one exquisite saree at a time. Rooted in the rich textile heritage of Kanchipuram and Varanasi, we blend age-old craftsmanship with contemporary elegance.
               </p>
               <p>
                 Every thread in our sarees tells a story — of skilled artisans, golden zari, and timeless tradition. We source the finest mulberry silk and use only natural dyes to create pieces that drape like poetry and shimmer like moonlight.

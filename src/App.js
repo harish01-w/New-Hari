@@ -15,7 +15,7 @@ import SafetyTips from "./Screens/SafetyTips";
 import Admin_OrderView from './Screens/Admin_OrderView';
 import AboutUs from "./Screens/AboutUs";
 import QuickPurchase from "./Screens/QuickPurchase";
-import Contact from "./Screens/ContactUs";
+import SareesView from "./Screens/SareesView";
 import Admin_Reports from "./Screens/Admin_Reports";
 import useScrollToTop from './Hooks/useScrollToTop'; 
 
@@ -28,7 +28,7 @@ function App() {
         <Route path="/about" element={<AboutUs/>} />
         <Route path="/product" element={<Product />} />
         <Route path="/safety" element={<SafetyTips/>} />
-        <Route path="/contact" element={<Contact />} />
+        <Route path="/SareesView" element={<SareesView />} />
         <Route path="/viewCart" element={<ViewCart />} />
         <Route path="/AdminLogin" element={<AdminLogin />} />
         <Route path="/Dashboard" element={<Dashboard />} />

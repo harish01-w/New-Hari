@@ -58,7 +58,7 @@ function Home() {
   useEffect(() => {
     const interval = setInterval(() => {
       setCurrentSlide((prev) => (prev + 1) % heroSlides.length);
-    }, 5000);
+    }, 3000);
     return () => clearInterval(interval);
   }, []);
 
@@ -92,26 +92,43 @@ function Home() {
       <Header />
 
       {/* Auto-Sliding Hero Carousel */}
-      <section style={heroSectionStyle}>
-        {heroSlides.map((slide, index) => (
-          <div
-            key={index}
-            style={{
-              ...heroSlideStyle,
-              opacity: index === currentSlide ? 1 : 0,
-              zIndex: index === currentSlide ? 1 : 0,
-            }}
-          >
-            <img src={slide} alt={`Slide ${index + 1}`} style={heroImageStyle} />
-          </div>
-        ))}
-        <div style={heroOverlay}></div>
-        <div style={heroContentWrapper}>
-          <h1 style={heroTitle}>Hari Silk Emporium</h1>
-          <p style={heroSubtitle}>Handwoven Elegance • Timeless Tradition • Ethically Crafted</p>
-          <Link to="/new-arrivals" style={primaryButton}>Shop New Arrivals</Link>
-        </div>
-      </section>
+    {/* Auto-Sliding Hero Carousel */}
+<section style={heroSectionStyle}>
+  {heroSlides.map((slide, index) => (
+    <div
+      key={index}
+      style={{
+        ...heroSlideStyle,
+        opacity: index === currentSlide ? 1 : 0,
+        zIndex: index === currentSlide ? 1 : 0,
+      }}
+    >
+      <img src={slide} alt={`Slide ${index + 1}`} style={heroImageStyle} />
+    </div>
+  ))}
+  <div style={heroOverlay}></div>
+  <div style={heroContentWrapper}>
+    <h1 style={heroTitle}>HARI SILK EMPORIUM</h1>
+    <p style={heroSubtitle}>Handwoven Elegance • Timeless Tradition • Ethically Crafted</p>
+    <Link to="/new-arrivals" style={primaryButton}>Shop New Arrivals</Link>
+  </div>
+
+  {/* Dots Navigation */}
+  <div style={dotsContainer}>
+    {heroSlides.map((_, index) => (
+      <div
+  key={index}
+  style={{
+    ...dotStyle,
+    backgroundColor: index === currentSlide ? '#F4D03F' : '#ffffffcc',
+    border: index === currentSlide ? '2px solid #F4D03F' : '1px solid #ffffff66',
+    transform: index === currentSlide ? 'scale(1.3)' : 'scale(1)', // Optional: slight zoom on active
+  }}
+  onClick={() => setCurrentSlide(index)}
+/>
+    ))}
+  </div>
+</section>
 
       {/* New Arrivals */}
       <section style={sectionStyle}>
@@ -194,7 +211,7 @@ function Home() {
 
 // ===== STYLES (unchanged) =====
 const container = { maxWidth: '1200px', margin: '0 auto', padding: '0 1.5rem' };
-const sectionStyle = { padding: '4rem 0' };
+const sectionStyle = { padding: '2.5rem 0' }; // was '4rem 0'
 
 const heroSectionStyle = {
   height: '70vh',
@@ -243,7 +260,7 @@ const heroContentWrapper = {
 const heroTitle = { fontSize: '3.2rem', fontWeight: '700', margin: '0 0 1rem' };
 const heroSubtitle = { fontSize: '1.2rem', maxWidth: '700px', margin: '0 auto 1.5rem' };
 
-const sectionHeader = { textAlign: 'center', marginBottom: '2.5rem' };
+const sectionHeader = { textAlign: 'center', marginBottom: '1.5rem' }; // was '2.5rem'
 const sectionTitle = { fontSize: '2.4rem', color: '#1a1a1a', margin: '0 0 0.6rem' };
 const sectionSubtitle = { fontSize: '1.1rem', color: '#666', maxWidth: '600px', margin: '0 auto' };
 
@@ -266,8 +283,15 @@ const secondaryButton = {
 const productGrid = {
   display: 'grid',
   gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
-  gap: '2rem',
-  marginBottom: '2rem',
+  gap: '1rem', // was '2rem'
+  marginBottom: '1.25rem', // was '2rem'
+};
+
+const categoryGrid = {
+  display: 'grid',
+  gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
+  gap: '1.25rem', // was '2rem'
+  marginBottom: '1.25rem', // was '2rem'
 };
 
 const productCard = {
@@ -300,12 +324,7 @@ const productTitle = { fontSize: '1.1rem', margin: '0 0 0.4rem', color: '#1a1a1a
 const productPrice = { fontSize: '1.2rem', fontWeight: '700', color: '#1a1a1a', margin: '0.3rem 0' };
 const rating = { display: 'flex', gap: '2px', marginTop: '0.4rem' };
 
-const categoryGrid = {
- display: 'grid',
-  gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
-  gap: '2rem',
-  marginBottom: '2rem',
-};
+
 
 const categoryCard = {
   textAlign: 'center',
@@ -319,14 +338,33 @@ const mobileCategoryCard = { ...categoryCard };
 const categoryImage = { width: '100%', height: '180px', objectFit: 'cover', borderRadius: '6px', marginBottom: '1rem' };
 const categoryName = { fontSize: '1.1rem', fontWeight: '600', color: '#1a1a1a' };
 
-const viewAllButtonWrapper = { textAlign: 'center', marginTop: '1.5rem' };
+const viewAllButtonWrapper = { textAlign: 'center', marginTop: '1rem' }; // was '1.5rem'
 
 const ctaSection = {
-  padding: '3rem 0',
+  padding: '1rem 0',
   background: '#1a1a1a',
   color: '#fff',
   textAlign: 'center',
 };
 const ctaTitle = { fontSize: '1.8rem', margin: '0 0 1.5rem' };
+const dotsContainer = {
+  position: 'absolute',
+  bottom: '20px',
+  left: '50%',
+  transform: 'translateX(-50%)',
+  display: 'flex',
+  gap: '8px',
+  zIndex: 4,
+};
+
+const dotStyle = {
+  width: '8px',          // Smaller than before
+  height: '8px',         // Smaller than before
+  borderRadius: '50%',
+  cursor: 'pointer',
+  transition: 'all 0.3s ease',
+  backgroundColor: '#ffffffcc', // Light white with 80% opacity
+  border: '1px solid #ffffff66', // Subtle border for definition
+};
 
 export default Home;
