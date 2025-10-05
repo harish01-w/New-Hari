@@ -1,5 +1,4 @@
-// src/pages/KanchipuramPattuSarees.js
-import React from "react";
+import React, { useState, useMemo } from "react";
 import { Link } from "react-router-dom";
 import Header from '../Screens/HeaderLayouts';
 import Footer from '../Screens/FooterLayouts';
@@ -7,32 +6,119 @@ import saree5 from "../assets/saree5.webp";
 import saree2 from "../assets/saree2.jpg";
 import saree3 from "../assets/saree3.jfif";
 import saree4 from "../assets/saree4.webp";
+import { FiEye, FiShoppingBag, FiHeart, FiTrash2 } from 'react-icons/fi';
+
+// Mock data with color tags
+const allProducts = [
+  { id: 1, name: "Light Pink Floral Jaal Silk Blend", price: "1560", image: saree5, originalPrice: "1950", discount: "-20%", color: "#ffc0cb" },
+  { id: 2, name: "Lavender Gold Floral Jaal", price: "1560", image: saree2, originalPrice: "1950", discount: "-20%", color: "#e6e6fa" },
+  { id: 3, name: "Pista Green Floral Jaal", price: "1560", image: saree3, originalPrice: "1950", discount: "-20%", color: "#93c572" },
+  { id: 4, name: "Mustard Yellow Buttis", price: "1750", image: saree4, originalPrice: "2499", discount: "-30%", color: "#ffdb58" },
+  // Add duplicates for pagination demo
+  ...Array(12).fill(null).map((_, i) => ({
+    id: 5 + i,
+    name: `Elegant Kanchipuram ${i + 1}`,
+    price: (1500 + (i * 100)).toString(),
+    image: [saree2, saree3, saree4, saree5][i % 4],
+    originalPrice: (2000 + (i * 150)).toString(),
+    discount: "-25%",
+    color: ['#ffc0cb', '#e6e6fa', '#93c572', '#ffdb58', '#8b0000', '#4b0082'][i % 6]
+  }))
+];
 
 const KanchipuramPattuSarees = () => {
-  // Mock data — replace with real API later
-  const products = [
-    { id: 1, name: "Light Pink Floral Jaal Silk Blend", price: "₹1,560", image: saree5, originalPrice: "₹1,950", discount: "-20%" },
-    { id: 2, name: "Lavender Gold Floral Jaal", price: "₹1,560", image: saree2, originalPrice: "₹1,950", discount: "-20%" },
-    { id: 3, name: "Pista Green Floral Jaal", price: "₹1,560", image: saree3, originalPrice: "₹1,950", discount: "-20%" },
-    { id: 4, name: "Mustard Yellow Buttis", price: "₹1,750", image: saree4, originalPrice: "₹2,499", discount: "-30%" },
-  ];
+  const [selectedColor, setSelectedColor] = useState(null);
+  const [selectedPriceRanges, setSelectedPriceRanges] = useState([]);
+  const [itemsPerPage, setItemsPerPage] = useState(12);
+  const [sortOrder, setSortOrder] = useState('position');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [cart, setCart] = useState([]);
+  const [isCartOpen, setIsCartOpen] = useState(false);
+  const [hoveredCard, setHoveredCard] = useState(null);
+  const [hoveredCartItem, setHoveredCartItem] = useState(null);
+
+  // Filtering & Sorting
+  const filteredProducts = useMemo(() => {
+    let result = [...allProducts];
+
+    // Color filter
+    if (selectedColor) {
+      result = result.filter(p => p.color.toLowerCase() === selectedColor.toLowerCase());
+    }
+
+    // Price filter
+    if (selectedPriceRanges.length > 0) {
+      result = result.filter(p => {
+        const price = parseInt(p.price);
+        for (let range of selectedPriceRanges) {
+          if (range === '0-1000' && price <= 1000) return true;
+          if (range === '1000-2000' && price > 1000 && price <= 2000) return true;
+          if (range === '2000-3000' && price > 2000 && price <= 3000) return true;
+          if (range === '3000+' && price > 3000) return true;
+        }
+        return false;
+      });
+    }
+
+    // Sorting
+    if (sortOrder === 'low') {
+      result.sort((a, b) => parseInt(a.price) - parseInt(b.price));
+    } else if (sortOrder === 'high') {
+      result.sort((a, b) => parseInt(b.price) - parseInt(a.price));
+    }
+
+    return result;
+  }, [selectedColor, selectedPriceRanges, sortOrder]);
+
+  // Pagination
+  const totalPages = Math.ceil(filteredProducts.length / itemsPerPage);
+  const paginatedProducts = filteredProducts.slice(
+    (currentPage - 1) * itemsPerPage,
+    currentPage * itemsPerPage
+  );
+
+  // Cart Functions
+  const addToCart = (product) => {
+    setCart(prev => {
+      const existing = prev.find(item => item.id === product.id);
+      if (existing) {
+        return prev.map(item =>
+          item.id === product.id ? { ...item, qty: item.qty + 1 } : item
+        );
+      }
+      return [...prev, { ...product, qty: 1 }];
+    });
+    setIsCartOpen(true);
+  };
+
+  const updateQty = (id, qty) => {
+    if (qty < 1) return;
+    setCart(prev => prev.map(item => item.id === id ? { ...item, qty } : item));
+  };
+
+  const removeFromCart = (id) => {
+    setCart(prev => prev.filter(item => item.id !== id));
+  };
+
+  // Price range handler
+  const togglePriceRange = (range) => {
+    setSelectedPriceRanges(prev =>
+      prev.includes(range)
+        ? prev.filter(r => r !== range)
+        : [...prev, range]
+    );
+    setCurrentPage(1);
+  };
 
   return (
     <>
       <Header />
 
       <div style={pageContainer}>
-        {/* Breadcrumb */}
-        <div style={breadcrumb}>
-          <Link to="/" style={breadcrumbLink}>Home</Link> {' > '}
-          <Link to="/sarees" style={breadcrumbLink}>Sarees</Link> {' > '}
-          <span style={breadcrumbCurrent}>Kanchipuram Pattu Sarees</span>
-        </div>
-
         {/* Page Title & Intro */}
         <h1 style={pageTitle}>Kanchipuram Pattu Sarees</h1>
         <p style={pageDescription}>
-          Select from a wide range of <strong>Kanchipuram Pattu Sarees</strong> from us. Shop from a large selection of lightweight and elegant silks online in your favourite style and color. We also offer silks under ₹5000, so you can shop the saree you want for any occasion with us!
+          Select from a wide range of <strong>Kanchipuram Pattu Sarees</strong>. Shop lightweight and elegant silks online in your favourite style and color. We offer silks under ₹5000 for any occasion!
         </p>
 
         {/* Filter Sidebar + Product Grid */}
@@ -40,63 +126,109 @@ const KanchipuramPattuSarees = () => {
           {/* Left Filter Panel */}
           <div style={filterSidebar}>
             <h3 style={filterTitle}>Price</h3>
-            <div style={filterOption}>
-              <input type="checkbox" id="price1" />
-              <label htmlFor="price1" style={filterLabel}>₹0 - ₹1,000</label>
-            </div>
-            <div style={filterOption}>
-              <input type="checkbox" id="price2" />
-              <label htmlFor="price2" style={filterLabel}>₹1,000 - ₹2,000</label>
-            </div>
-            <div style={filterOption}>
-              <input type="checkbox" id="price3" />
-              <label htmlFor="price3" style={filterLabel}>₹2,000 - ₹3,000</label>
-            </div>
-            <div style={filterOption}>
-              <input type="checkbox" id="price4" />
-              <label htmlFor="price4" style={filterLabel}>₹3,000 and above</label>
-            </div>
+            {[
+              { label: '₹0 - ₹1,000', value: '0-1000' },
+              { label: '₹1,000 - ₹2,000', value: '1000-2000' },
+              { label: '₹2,000 - ₹3,000', value: '2000-3000' },
+              { label: '₹3,000 and above', value: '3000+' }
+            ].map(({ label, value }) => (
+              <div key={value} style={filterOption}>
+                <input
+                  type="checkbox"
+                  id={`price-${value}`}
+                  checked={selectedPriceRanges.includes(value)}
+                  onChange={() => togglePriceRange(value)}
+                />
+                <label htmlFor={`price-${value}`} style={filterLabel}>{label}</label>
+              </div>
+            ))}
 
             <h3 style={filterTitle}>Color</h3>
             <div style={colorGrid}>
-              {['#000', '#004d00', '#993300', '#ff00cc', '#1a1a1a', '#f0f0f0', '#ffffcc', '#cccccc', '#ffff00', '#99cc00', '#ff6600', '#0066cc', '#00cc99'].map((color, i) => (
-                <div key={i} style={{ ...colorDot, backgroundColor: color }}></div>
+              {['#ffc0cb', '#e6e6fa', '#93c572', '#ffdb58', '#8b0000', '#4b0082', '#000000', '#ffffff', '#ffff00', '#99cc00', '#ff6600', '#0066cc', '#00cc99'].map((color, i) => (
+                <div
+                  key={i}
+                  style={{
+                    ...colorDot,
+                    backgroundColor: color,
+                    border: selectedColor === color ? '2px solid #F4D03F' : '2px solid transparent'
+                  }}
+                  onClick={() => setSelectedColor(selectedColor === color ? null : color)}
+                />
               ))}
             </div>
           </div>
 
           {/* Right Product Grid */}
           <div style={productGridContainer}>
-            {/* Top Controls */}
-            <div style={controlsBar}>
-              <select style={controlSelect}>
-                <option>Show 12 per page</option>
-                <option>Show 24 per page</option>
+            {/* Centered Controls */}
+            <div style={{ ...controlsBar, justifyContent: 'center' }}>
+              <select
+                style={controlSelect}
+                value={itemsPerPage}
+                onChange={(e) => {
+                  setItemsPerPage(Number(e.target.value));
+                  setCurrentPage(1);
+                }}
+              >
+                <option value={12}>Show 12 per page</option>
+                <option value={24}>Show 24 per page</option>
               </select>
-              <select style={controlSelect}>
-                <option>Sort by Position</option>
-                <option>Price: Low to High</option>
-                <option>Price: High to Low</option>
+              <select
+                style={controlSelect}
+                value={sortOrder}
+                onChange={(e) => setSortOrder(e.target.value)}
+              >
+                <option value="position">Sort by Position</option>
+                <option value="low">Price: Low to High</option>
+                <option value="high">Price: High to Low</option>
               </select>
-              <span style={itemCount}>149 items</span>
+              <span style={itemCount}>{filteredProducts.length} items</span>
             </div>
 
             {/* Product Cards */}
             <div style={productGrid}>
-              {products.map((product) => (
-                <div key={product.id} style={productCard}>
+              {paginatedProducts.map((product) => (
+                <div
+                  key={product.id}
+                  style={productCard}
+                  onMouseEnter={() => setHoveredCard(product.id)}
+                  onMouseLeave={() => setHoveredCard(null)}
+                >
                   <div style={productImageWrapper}>
-                    <img src={product.image} alt={product.name} style={productImage} />
+                    <img
+                      src={product.image}
+                      alt={product.name}
+                      style={{
+                        ...productImage,
+                        transform: hoveredCard === product.id ? 'scale(1.08)' : 'scale(1)'
+                      }}
+                    />
                     {product.discount && (
                       <div style={discountBadge}>{product.discount}</div>
+                    )}
+                    
+                    {/* Hover Icons */}
+                    {hoveredCard === product.id && (
+                      <div style={hoverIcons}>
+                        <button style={iconBtn} onClick={(e) => { e.stopPropagation(); alert('Quick View'); }}>
+                          <FiEye size={16} />
+                        </button>
+                        <button style={iconBtn} onClick={(e) => { e.stopPropagation(); addToCart(product); }}>
+                          <FiShoppingBag size={16} />
+                        </button>
+                        <button style={iconBtn} onClick={(e) => { e.stopPropagation(); alert('Added to Wishlist'); }}>
+                          <FiHeart size={16} />
+                        </button>
+                      </div>
                     )}
                   </div>
                   <div style={productInfo}>
                     <h4 style={productName}>{product.name}</h4>
                     <div style={priceWrapper}>
-                      <span style={productPrice}>{product.price}</span>
+                      <span style={productPrice}>₹{parseInt(product.price).toLocaleString('en-IN')}</span>
                       {product.originalPrice && (
-                        <span style={originalPrice}>₹{product.originalPrice}</span>
+                        <span style={originalPrice}>₹{parseInt(product.originalPrice).toLocaleString('en-IN')}</span>
                       )}
                     </div>
                   </div>
@@ -106,16 +238,87 @@ const KanchipuramPattuSarees = () => {
 
             {/* Pagination */}
             <div style={pagination}>
-              <span style={paginationActive}>1</span>
-              <Link to="#" style={paginationLink}>2</Link>
-              <Link to="#" style={paginationLink}>3</Link>
-              <Link to="#" style={paginationLink}>4</Link>
-              <Link to="#" style={paginationLink}>5</Link>
-              <Link to="#" style={paginationLink}>Next →</Link>
+              {[...Array(Math.min(5, totalPages))].map((_, i) => {
+                const page = i + 1;
+                return (
+                  <button
+                    key={page}
+                    onClick={() => setCurrentPage(page)}
+                    style={page === currentPage ? paginationActive : paginationLink}
+                  >
+                    {page}
+                  </button>
+                );
+              })}
+              {totalPages > 5 && <span>...</span>}
+              {currentPage < totalPages && (
+                <button
+                  onClick={() => setCurrentPage(currentPage + 1)}
+                  style={paginationLink}
+                >
+                  Next →
+                </button>
+              )}
             </div>
           </div>
         </div>
       </div>
+
+      {/* Slide-in Cart */}
+      {isCartOpen && (
+        <div style={overlay} onClick={() => setIsCartOpen(false)}>
+          <div style={sideCart} onClick={(e) => e.stopPropagation()}>
+            <div style={cartHeader}>
+              <h3>Your Cart ({cart.length})</h3>
+              <button onClick={() => setIsCartOpen(false)} style={closeBtn}>×</button>
+            </div>
+            <div style={cartItemsContainer}>
+              {cart.length === 0 ? (
+                <p style={{ textAlign: 'center', padding: '2rem' }}>Your cart is empty</p>
+              ) : (
+                cart.map(item => (
+                  <div
+                    key={item.id}
+                    style={cartItem}
+                    onMouseEnter={() => setHoveredCartItem(item.id)}
+                    onMouseLeave={() => setHoveredCartItem(null)}
+                  >
+                    <img src={item.image} alt={item.name} style={cartItemImage} />
+                    <div style={cartItemDetails}>
+                      <h5>{item.name}</h5>
+                      <p>₹{parseInt(item.price).toLocaleString('en-IN')}</p>
+                      <div style={qtyControl}>
+                        <button onClick={() => updateQty(item.id, item.qty - 1)}>-</button>
+                        <input
+                          type="number"
+                          min="1"
+                          value={item.qty}
+                          onChange={(e) => updateQty(item.id, Number(e.target.value))}
+                          style={qtyInput}
+                        />
+                        <button onClick={() => updateQty(item.id, item.qty + 1)}>+</button>
+                      </div>
+                    </div>
+                    {hoveredCartItem === item.id && (
+                      <button
+                        style={deleteBtn}
+                        onClick={() => removeFromCart(item.id)}
+                      >
+                        <FiTrash2 size={18} />
+                      </button>
+                    )}
+                  </div>
+                ))
+              )}
+            </div>
+            {cart.length > 0 && (
+              <div style={checkoutBar}>
+                <button style={checkoutBtn}>Proceed to Checkout</button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       <Footer />
     </>
@@ -130,86 +333,74 @@ const pageContainer = {
   fontFamily: "'Playfair Display', serif",
 };
 
-const breadcrumb = {
-  fontSize: '0.9rem',
-  color: '#888',
-  marginBottom: '1rem',
-};
-
-const breadcrumbLink = {
-  color: '#ccc',
-  textDecoration: 'none',
-};
-
-const breadcrumbCurrent = {
-  color: '#F4D03F',
-  fontWeight: '600',
-};
-
 const pageTitle = {
-  fontSize: '2.2rem',
+  fontSize: '2.4rem',
   fontWeight: '700',
   color: '#1a1a1a',
-  marginBottom: '0.5rem',
+  marginBottom: '0.8rem',
+  textAlign: 'center',
 };
 
 const pageDescription = {
-  fontSize: '1rem',
+  fontSize: '1.1rem',
   color: '#666',
-  lineHeight: '1.6',
-  marginBottom: '1.5rem',
+  lineHeight: '1.7',
+  marginBottom: '2rem',
+  textAlign: 'center',
+  maxWidth: '800px',
+  margin: '0 auto 2rem',
 };
 
 const contentWrapper = {
   display: 'grid',
-  gridTemplateColumns: '250px 1fr',
-  gap: '2rem',
+  gridTemplateColumns: '260px 1fr',
+  gap: '2.5rem',
 };
 
 const filterSidebar = {
   backgroundColor: '#fff',
-  padding: '1.5rem',
-  borderRadius: '8px',
-  boxShadow: '0 2px 8px rgba(0,0,0,0.05)',
+  padding: '1.8rem',
+  borderRadius: '12px',
+  boxShadow: '0 4px 20px rgba(0,0,0,0.08)',
+  position: 'sticky',
+  top: '2rem',
 };
 
 const filterTitle = {
-  fontSize: '1.1rem',
-  fontWeight: '600',
+  fontSize: '1.2rem',
+  fontWeight: '700',
   color: '#1a1a1a',
-  marginBottom: '1rem',
+  marginBottom: '1.2rem',
   borderBottom: '2px solid #F4D03F',
   paddingBottom: '0.5rem',
 };
 
 const filterOption = {
-  marginBottom: '0.8rem',
+  marginBottom: '1rem',
   display: 'flex',
   alignItems: 'center',
 };
 
 const filterLabel = {
-  marginLeft: '0.5rem',
+  marginLeft: '0.8rem',
   color: '#333',
-  fontSize: '0.95rem',
+  fontSize: '1rem',
 };
 
 const colorGrid = {
   display: 'grid',
   gridTemplateColumns: 'repeat(5, 1fr)',
-  gap: '0.5rem',
-  marginTop: '0.8rem',
+  gap: '0.7rem',
+  marginTop: '1rem',
 };
 
 const colorDot = {
-  width: '20px',
-  height: '20px',
+  width: '24px',
+  height: '24px',
   borderRadius: '50%',
   cursor: 'pointer',
-  border: '2px solid transparent',
+  transition: 'all 0.2s ease',
 };
-
-colorDot[':hover'] = { border: '2px solid #F4D03F' };
 
 const productGridContainer = {
   display: 'flex',
@@ -218,134 +409,270 @@ const productGridContainer = {
 
 const controlsBar = {
   display: 'flex',
-  gap: '1rem',
-  marginBottom: '1.5rem',
+  gap: '1.2rem',
+  marginBottom: '2rem',
   alignItems: 'center',
   flexWrap: 'wrap',
 };
 
 const controlSelect = {
-  padding: '0.5rem',
-  borderRadius: '4px',
+  padding: '0.6rem 1rem',
+  borderRadius: '8px',
   border: '1px solid #ddd',
-  fontSize: '0.9rem',
+  fontSize: '1rem',
   backgroundColor: '#fff',
+  minWidth: '180px',
+  boxShadow: '0 2px 6px rgba(0,0,0,0.05)',
 };
 
 const itemCount = {
-  fontSize: '0.9rem',
+  fontSize: '1rem',
   color: '#666',
+  fontWeight: '600',
 };
 
 const productGrid = {
   display: 'grid',
-  gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-  gap: '1.5rem',
-  marginBottom: '2rem',
+  gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))',
+  gap: '2rem',
+  marginBottom: '2.5rem',
 };
 
 const productCard = {
   backgroundColor: '#fff',
-  borderRadius: '8px',
+  borderRadius: '12px',
   overflow: 'hidden',
-  boxShadow: '0 4px 12px rgba(0,0,0,0.05)',
-  transition: 'transform 0.2s ease, box-shadow 0.2s ease',
-};
-
-productCard[':hover'] = {
-  transform: 'translateY(-4px)',
-  boxShadow: '0 6px 16px rgba(0,0,0,0.1)',
+  boxShadow: '0 6px 20px rgba(0,0,0,0.08)',
+  transition: 'transform 0.4s ease, box-shadow 0.4s ease',
+  position: 'relative',
 };
 
 const productImageWrapper = {
   position: 'relative',
+  height: '300px',
   overflow: 'hidden',
 };
 
 const productImage = {
   width: '100%',
-  height: '250px',
+  height: '100%',
   objectFit: 'cover',
-  transition: 'transform 0.3s ease',
+  transition: 'transform 0.5s cubic-bezier(0.25, 0.46, 0.45, 0.94)',
 };
 
-productImage[':hover'] = {
-  transform: 'scale(1.05)',
+const hoverIcons = {
+  position: 'absolute',
+  bottom: '20px',
+  left: '50%',
+  transform: 'translateX(-50%)',
+  display: 'flex',
+  gap: '12px',
+  zIndex: 3,
+};
+
+const iconBtn = {
+  width: '46px',
+  height: '46px',
+  borderRadius: '50%',
+  background: 'white',
+  border: 'none',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  cursor: 'pointer',
+  boxShadow: '0 4px 12px rgba(0,0,0,0.25)',
+  transition: 'all 0.3s ease',
 };
 
 const discountBadge = {
   position: 'absolute',
-  top: '10px',
-  right: '10px',
+  top: '16px',
+  right: '16px',
   background: '#E74C3C',
   color: 'white',
-  padding: '4px 8px',
-  borderRadius: '4px',
-  fontSize: '0.8rem',
-  fontWeight: '600',
-  zIndex: 1,
+  padding: '6px 12px',
+  borderRadius: '6px',
+  fontSize: '0.85rem',
+  fontWeight: '700',
+  zIndex: 2,
+  boxShadow: '0 2px 6px rgba(0,0,0,0.2)',
 };
 
 const productInfo = {
-  padding: '1rem',
+  padding: '1.3rem 1rem 1.2rem',
   textAlign: 'center',
 };
 
 const productName = {
-  fontSize: '0.95rem',
+  fontSize: '1.05rem',
   fontWeight: '600',
   color: '#1a1a1a',
-  margin: '0.5rem 0 0.3rem',
-  lineHeight: '1.4',
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-  display: '-webkit-box',
-  WebkitLineClamp: 2,
-  WebkitBoxOrient: 'vertical',
+  margin: '0.6rem 0 0.5rem',
+  lineHeight: 1.4,
+  minHeight: '2.8rem',
 };
 
 const priceWrapper = {
   display: 'flex',
   justifyContent: 'center',
   alignItems: 'center',
-  gap: '0.5rem',
+  gap: '0.8rem',
 };
 
 const productPrice = {
-  fontSize: '1rem',
-  fontWeight: '700',
+  fontSize: '1.25rem',
+  fontWeight: '800',
   color: '#F4D03F',
 };
 
 const originalPrice = {
-  fontSize: '0.9rem',
+  fontSize: '1rem',
   color: '#888',
   textDecoration: 'line-through',
 };
 
 const pagination = {
   display: 'flex',
-  gap: '0.5rem',
+  gap: '0.6rem',
   justifyContent: 'center',
   flexWrap: 'wrap',
+  marginBottom: '3rem',
 };
 
 const paginationLink = {
   color: '#333',
   textDecoration: 'none',
-  padding: '0.5rem 0.8rem',
-  borderRadius: '4px',
-  transition: 'background 0.2s',
+  padding: '0.6rem 1rem',
+  borderRadius: '8px',
+  transition: 'all 0.2s',
+  border: '1px solid #eee',
+  background: 'white',
+  minWidth: '40px',
+  textAlign: 'center',
 };
-
-paginationLink[':hover'] = { backgroundColor: '#f0f0f0' };
 
 const paginationActive = {
   backgroundColor: '#F4D03F',
   color: '#1a1a1a',
-  padding: '0.5rem 0.8rem',
+  fontWeight: '700',
+  border: '1px solid #F4D03F',
+};
+
+// Cart Styles
+const overlay = {
+  position: 'fixed',
+  top: 0,
+  left: 0,
+  right: 0,
+  bottom: 0,
+  backgroundColor: 'rgba(0,0,0,0.5)',
+  zIndex: 2000,
+  display: 'flex',
+  justifyContent: 'flex-end',
+};
+
+const sideCart = {
+  width: '400px',
+  backgroundColor: 'white',
+  height: '100%',
+  display: 'flex',
+  flexDirection: 'column',
+};
+
+const cartHeader = {
+  display: 'flex',
+  justifyContent: 'space-between',
+  alignItems: 'center',
+  padding: '1.2rem 1.5rem',
+  borderBottom: '1px solid #eee',
+};
+
+const closeBtn = {
+  background: 'none',
+  border: 'none',
+  fontSize: '2rem',
+  cursor: 'pointer',
+  color: '#666',
+};
+
+const cartItemsContainer = {
+  flex: 1,
+  overflowY: 'auto',
+  padding: '0 1.5rem',
+};
+
+const cartItem = {
+  display: 'flex',
+  padding: '1.2rem 0',
+  borderBottom: '1px solid #f5f5f5',
+  position: 'relative',
+};
+
+const cartItemImage = {
+  width: '70px',
+  height: '90px',
+  objectFit: 'cover',
+  borderRadius: '6px',
+};
+
+const cartItemDetails = {
+  flex: 1,
+  marginLeft: '1.2rem',
+};
+
+const qtyControl = {
+  display: 'flex',
+  alignItems: 'center',
+  gap: '0.5rem',
+  marginTop: '0.5rem',
+};
+
+const qtyInput = {
+  width: '50px',
+  padding: '6px',
+  textAlign: 'center',
+  border: '1px solid #ddd',
   borderRadius: '4px',
-  fontWeight: '600',
+};
+
+const deleteBtn = {
+  position: 'absolute',
+  right: '10px',
+  top: '50%',
+  transform: 'translateY(-50%)',
+  background: '#ff6b6b',
+  color: 'white',
+  border: 'none',
+  width: '32px',
+  height: '32px',
+  borderRadius: '50%',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  cursor: 'pointer',
+};
+
+const checkoutBar = {
+  padding: '1.5rem',
+  borderTop: '1px solid #eee',
+  backgroundColor: '#fdfdfd',
+};
+
+const checkoutBtn = {
+  width: '100%',
+  padding: '14px',
+  backgroundColor: '#F4D03F',
+  color: '#1a1a1a',
+  border: 'none',
+  borderRadius: '8px',
+  fontSize: '1.1rem',
+  fontWeight: '700',
+  cursor: 'pointer',
+  transition: 'background 0.3s',
+};
+
+checkoutBtn[':hover'] = {
+  backgroundColor: '#e6c229',
 };
 
 export default KanchipuramPattuSarees;
