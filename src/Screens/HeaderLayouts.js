@@ -1,7 +1,7 @@
 // src/components/Header.js
 import React, { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
-import { FiMenu, FiX, FiShoppingBag, FiSearch, FiUser, FiChevronRight } from "react-icons/fi";
+import { FiMenu, FiX, FiShoppingBag, FiSearch, FiUser,FiHeart, FiChevronRight } from "react-icons/fi";
 
 const Header = () => {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -338,16 +338,20 @@ const Header = () => {
       </nav>
 
       {/* Top Right Icons */}
-     <div style={topRightIcons}>
+    <div style={topRightIcons}>
   <Link to="/search" style={iconButton}>
     <FiSearch size={20} />
+  </Link>
+
+  <Link to="/wishlist" style={iconButton}>
+    <FiHeart size={20} />
   </Link>
 
   <Link to="/account" style={iconButton}>
     <FiUser size={20} />
   </Link>
 
-  <Link to="/cart" style={cartIconStyle}>
+  <Link to="/ViewCart" style={cartIconStyle}>
     <FiShoppingBag size={20} />
     <span style={cartCount}>0</span>
   </Link>

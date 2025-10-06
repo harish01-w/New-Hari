@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from "react";
 import { Link } from "react-router-dom";
-import Header from '../Screens/HeaderLayouts';
-import Footer from '../Screens/FooterLayouts';
+import Header from './HeaderLayouts';
+import Footer from './FooterLayouts';
 import saree5 from "../assets/saree5.webp";
 import saree2 from "../assets/saree2.jpg";
 import saree3 from "../assets/saree3.jfif";
@@ -327,10 +327,11 @@ const KanchipuramPattuSarees = () => {
 
 // ===== STYLES =====
 const pageContainer = {
-  maxWidth: '1200px',
+  maxWidth: '100%',
   margin: '2rem auto',
   padding: '0 1.5rem',
   fontFamily: "'Playfair Display', serif",
+   backgroundColor: "#fdfaf5",
 };
 
 const pageTitle = {

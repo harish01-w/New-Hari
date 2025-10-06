@@ -11,16 +11,16 @@ import ViewCart from './Screens/ViewCart';
 import Admin_Category from './Screens/Admin_Category';
 import Admin_Product from './Screens/Admin_Product';
 import Admin_Order from './Screens/Admin_Order';
-import SafetyTips from "./Screens/SafetyTips";
+import Wishlist from "./Screens/Wishlist";
 import Admin_OrderView from './Screens/Admin_OrderView';
 import AboutUs from "./Screens/AboutUs";
 import QuickPurchase from "./Screens/QuickPurchase";
-import SareesView from "./Screens/SareesView";
+import ViewAllProducts from "./Screens/ViewAllProducts";
 import Admin_Reports from "./Screens/Admin_Reports";
 import useScrollToTop from './Hooks/useScrollToTop'; 
 import Search from "./Screens/Search";
 import Account from "./Screens/Account";
-// import Cart from "./Screens/Cart";
+ import ViewProduct from "./Screens/ViewProduct";
 function App() {
   useScrollToTop();
   return (
@@ -29,8 +29,8 @@ function App() {
         <Route path="/" element={<Home />} />
         <Route path="/about" element={<AboutUs/>} />
         <Route path="/product" element={<Product />} />
-        <Route path="/safety" element={<SafetyTips/>} />
-        <Route path="/SareesView" element={<SareesView />} />
+        <Route path="/Wishlist" element={<Wishlist/>} />
+        <Route path="/ViewAllProducts" element={<ViewAllProducts />} />
         <Route path="/viewCart" element={<ViewCart />} />
         <Route path="/AdminLogin" element={<AdminLogin />} />
         <Route path="/Dashboard" element={<Dashboard />} />
@@ -43,7 +43,7 @@ function App() {
          <Route path="/Admin_Reports" element={<Admin_Reports />} />
         <Route path="/search" element={<Search />} />
         <Route path="/account" element={<Account />} />
-        {/* <Route path="/cart" element={<Cart />} /> */}
+        <Route path="/ViewProduct" element={<ViewProduct />} />
         <Route path="*" element={<Navigate to="/" />} />
       </Routes>
     </div>
