@@ -76,7 +76,7 @@ const Header = () => {
           <div style={logoWrapper}>
             <img 
               src="https://via.placeholder.com/60" 
-              alt="Tulsi Silks Logo" 
+              alt="Hari Silks Logo" 
               style={logoImage} 
             />
             <h1 style={brandTitleStyle}>HARI </h1>
@@ -306,7 +306,7 @@ const Header = () => {
           <li><NavLink to="/blogs" onClick={closeMobileMenu}>Blogs</NavLink></li>
 
           {/* Currency Dropdown */}
-          <li
+          {/* <li
             className="currency-dropdown"
             style={dropdownContainer}
             onMouseEnter={() => window.innerWidth > 768 && setIsCurrencyOpen(true)}
@@ -333,7 +333,7 @@ const Header = () => {
                 </div>
               </div>
             )}
-          </li>
+          </li> */}
         </ul>
       </nav>
 
@@ -498,7 +498,7 @@ const dropdownButton = {
   background: 'none',
   border: 'none',
   color: '#1a1a1a',
-  fontSize: '0.75rem',
+  fontSize: '0.55rem',
   fontWeight: '500',
   cursor: 'pointer',
   textTransform: 'uppercase',

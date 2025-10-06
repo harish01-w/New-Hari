@@ -32,7 +32,7 @@ function Home() {
   useEffect(() => {
     const interval = setInterval(() => {
       setCurrentSlide((prev) => (prev + 1) % heroSlides.length);
-    }, 4000);
+    }, 3000);
     return () => clearInterval(interval);
   }, []);
 
