@@ -18,7 +18,9 @@ import QuickPurchase from "./Screens/QuickPurchase";
 import SareesView from "./Screens/SareesView";
 import Admin_Reports from "./Screens/Admin_Reports";
 import useScrollToTop from './Hooks/useScrollToTop'; 
-
+import Search from "./Screens/Search";
+import Account from "./Screens/Account";
+// import Cart from "./Screens/Cart";
 function App() {
   useScrollToTop();
   return (
@@ -39,7 +41,9 @@ function App() {
         <Route path="/admin/order/:id" element={<Admin_OrderView />} />
         <Route path="/quick-purchase" element={<QuickPurchase />} />
          <Route path="/Admin_Reports" element={<Admin_Reports />} />
-     
+        <Route path="/search" element={<Search />} />
+        <Route path="/account" element={<Account />} />
+        {/* <Route path="/cart" element={<Cart />} /> */}
         <Route path="*" element={<Navigate to="/" />} />
       </Routes>
     </div>

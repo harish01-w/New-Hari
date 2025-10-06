@@ -338,14 +338,21 @@ const Header = () => {
       </nav>
 
       {/* Top Right Icons */}
-      <div style={topRightIcons}>
-        <button style={iconButton}><FiSearch size={20} /></button>
-        <button style={iconButton}><FiUser size={20} /></button>
-        <Link to="/cart" style={cartIconStyle}>
-          <FiShoppingBag size={20} />
-          <span style={cartCount}>0</span>
-        </Link>
-      </div>
+     <div style={topRightIcons}>
+  <Link to="/search" style={iconButton}>
+    <FiSearch size={20} />
+  </Link>
+
+  <Link to="/account" style={iconButton}>
+    <FiUser size={20} />
+  </Link>
+
+  <Link to="/cart" style={cartIconStyle}>
+    <FiShoppingBag size={20} />
+    <span style={cartCount}>0</span>
+  </Link>
+</div>
+
 
       {/* Mobile Hamburger Button */}
       <button
