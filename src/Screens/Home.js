@@ -8,6 +8,14 @@ import saree5 from "../assets/saree5.webp";
 import saree2 from "../assets/saree2.jpg";
 import saree3 from "../assets/saree3.jfif";
 import saree4 from "../assets/saree4.webp";
+import Artsaree1 from "../assets/Artsaree1.jpg";
+import Artsaree2 from "../assets/Artsaree2.jfif";
+import Artsaree3 from "../assets/Artsaree3.jfif";
+import Artsaree4 from "../assets/Artsaree4.jfif";
+import signsaree1 from "../assets/signsaree1.jfif";
+import signsaree2 from "../assets/signsaree2.jpeg";
+import signsaree3 from "../assets/signsaree3.jpeg";
+import signsaree4 from "../assets/signsaree4.jpeg";
 import sareebanner1 from "../assets/sareebanner1.webp";
 import sareebanner2 from "../assets/sareebanner2.webp";
 import sareebanner3 from "../assets/sareebanner3.webp";
@@ -53,18 +61,18 @@ const sections = [
         { img: saree4, title: 'Crimson Bridal', price: '₹14,999' },
       ],
   },
-  {
-    id: 'occasions',
-    title: 'Shop by Occasion',
-    subtitle: 'From weddings to festivals',
-    bgColor: '#fdf9f3', // Warm off-white
-     items: [
-        { img: saree2, title: 'Wedding', price: 'From ₹8,999' },
-        { img: saree3, title: 'Festivals', price: 'From ₹4,299' },
-        { img: saree4, title: 'Party Wear', price: 'From ₹6,499' },
-        { img: saree5, title: 'Daily Elegance', price: 'From ₹3,999' },
-      ],
-  },
+  // {
+  //   id: 'occasions',
+  //   title: 'Shop by Occasion',
+  //   subtitle: 'From weddings to festivals',
+  //   bgColor: '#fdf9f3', // Warm off-white
+  //    items: [
+  //       { img: saree2, title: 'Wedding', price: 'From ₹8,999' },
+  //       { img: saree3, title: 'Festivals', price: 'From ₹4,299' },
+  //       { img: saree4, title: 'Party Wear', price: 'From ₹6,499' },
+  //       { img: saree5, title: 'Daily Elegance', price: 'From ₹3,999' },
+  //     ],
+  // },
   {
     id: 'trending',
     title: 'Trending Collection',
@@ -83,64 +91,77 @@ const sections = [
     subtitle: 'Our most iconic weaves',
     bgColor: '#fcfcfa', // Nearly white
     items: [
-        { img: saree2, title: 'Heritage Red', price: '₹15,999' },
-        { img: saree4, title: 'Gold Brocade', price: '₹18,500' },
-        { img: saree3, title: 'Temple Border', price: '₹13,299' },
-        { img: saree5, title: 'Royal Ivory', price: '₹16,799' },
+        { img: signsaree1, title: 'Heritage Red', price: '₹15,999' },
+        { img: signsaree2, title: 'Gold Brocade', price: '₹18,500' },
+        { img: signsaree3, title: 'Temple Border', price: '₹13,299' },
+        { img: signsaree4, title: 'Royal Ivory', price: '₹16,799' },
       ],
   },
-  {
-    id: 'featured',
-    title: 'Featured Collection',
-    subtitle: 'Editor’s picks of the season',
-    bgColor: '#fdfcf8', // Light ivory
-     items: [
-        { img: saree5, title: 'Monsoon Special', price: '₹8,299' },
-        { img: saree2, title: 'Summer Linen', price: '₹5,499' },
-        { img: saree3, title: 'Winter Velvet', price: '₹12,999' },
-        { img: saree4, title: 'Diwali Edition', price: '₹14,299' },
-      ],
-  },
-  {
-    id: 'kids',
-    title: 'Silk Collection for Kids',
-    subtitle: 'Mini elegance for little ones',
-    bgColor: '#fffaf5', // Delicate peach tone
-     items: [
-        { img: saree2, title: 'Kids Banarasi', price: '₹3,499' },
-        { img: saree3, title: 'Festive Set', price: '₹2,899' },
-        { img: saree4, title: 'Cotton Silk', price: '₹2,299' },
-        { img: saree5, title: 'Party Wear', price: '₹3,199' },
-      ],
-  },
+  // {
+  //   id: 'featured',
+  //   title: 'Featured Collection',
+  //   subtitle: 'Editor’s picks of the season',
+  //   bgColor: '#fdfcf8', // Light ivory
+  //    items: [
+  //       { img: saree5, title: 'Monsoon Special', price: '₹8,299' },
+  //       { img: saree2, title: 'Summer Linen', price: '₹5,499' },
+  //       { img: saree3, title: 'Winter Velvet', price: '₹12,999' },
+  //       { img: saree4, title: 'Diwali Edition', price: '₹14,299' },
+  //     ],
+  // },
+  // {
+  //   id: 'kids',
+  //   title: 'Silk Collection for Kids',
+  //   subtitle: 'Mini elegance for little ones',
+  //   bgColor: '#fffaf5', // Delicate peach tone
+  //    items: [
+  //       { img: saree2, title: 'Kids Banarasi', price: '₹3,499' },
+  //       { img: saree3, title: 'Festive Set', price: '₹2,899' },
+  //       { img: saree4, title: 'Cotton Silk', price: '₹2,299' },
+  //       { img: saree5, title: 'Party Wear', price: '₹3,199' },
+  //     ],
+  // },
   {
     id: 'weaves',
     title: 'The Art of Weaves',
     subtitle: 'Celebrating India’s textile legacy',
     bgColor: '#f9f7f2', // Subtle parchment
      items: [
-        { img: saree3, title: 'Jamdani', price: 'From ₹9,999' },
-        { img: saree4, title: 'Baluchari', price: 'From ₹12,499' },
-        { img: saree2, title: 'Patola', price: 'From ₹22,999' },
-        { img: saree5, title: 'Ikat', price: 'From ₹7,899' },
+        { img: Artsaree4, title: 'Jamdani', price: 'From ₹9,999' },
+        { img: Artsaree1, title: 'Baluchari', price: 'From ₹12,499' },
+        { img: Artsaree2, title: 'Patola', price: 'From ₹22,999' },
+        { img: Artsaree3, title: 'Ikat', price: 'From ₹7,899' },
       ],
   },
 ];
-   const CollectionCard = ({ img, title, price }) => (
-    <div style={collectionCard}>
-      <div style={imageWrapper}>
+const CollectionCard = ({ 
+  img, title, price, 
+  imageStyle, cardStyle, contentStyle,
+  hoverStyle = {} 
+}) => {
+  const [isHovered, setIsHovered] = useState(false);
+  const finalCardStyle = isHovered ? { ...cardStyle, ...hoverStyle } : cardStyle;
+
+  return (
+    <div 
+      style={{ ...collectionCard, ...finalCardStyle }}
+      onMouseEnter={() => hoverStyle && setIsHovered(true)}
+      onMouseLeave={() => hoverStyle && setIsHovered(false)}
+    >
+      <div style={{ ...imageWrapper, ...imageStyle }}>
         <img
           src={img}
           alt={title}
-          style={collectionImage}
+          style={{ ...collectionImage, ...(imageStyle?.img || {}) }}
         />
       </div>
-      <div style={cardContent}>
+      <div style={{ ...cardContent, ...contentStyle }}>
         <h4 style={cardTitle}>{title}</h4>
         <p style={cardPrice}>{price}</p>
       </div>
     </div>
   );
+};
   useEffect(() => {
     const interval = setInterval(() => {
       setCurrentSlide((prev) => (prev + 1) % heroSlides.length);
@@ -233,37 +254,43 @@ const sections = [
           ))}
         </div>
       </section>
-{sections.map((section) => (
-  <section
-    key={section.id}
-    style={{
-      ...sectionStyle,
-      backgroundColor: section.bgColor || '#ffffff', // fallback to white
-    }}
-  >
-    <div style={container}>
-      <div style={sectionHeader}>
-        <h2 style={sectionTitle}>{section.title}</h2>
-        <p style={sectionSubtitle}>{section.subtitle}</p>
+{sections.map((section) => {
+  const styles = sectionStyles[section.id] || {};
+  return (
+    <section
+      key={section.id}
+      style={{
+        ...sectionStyle,
+        backgroundColor: section.bgColor || '#ffffff',
+      }}
+    >
+      <div style={container}>
+        <div style={sectionHeader}>
+          <h2 style={sectionTitle}>{section.title}</h2>
+          <p style={sectionSubtitle}>{section.subtitle}</p>
+        </div>
+        <div style={collectionGrid}>
+          {section.items.map((item, i) => (
+            <CollectionCard
+              key={i}
+              img={item.img}
+              title={item.title}
+              price={item.price}
+              cardStyle={styles.card}
+              imageStyle={styles.image}
+              contentStyle={styles.content}
+            />
+          ))}
+        </div>
+        <div style={viewAllButtonWrapper}>
+          <Link to={`/${section.id}`} style={secondaryButton}>
+            View All
+          </Link>
+        </div>
       </div>
-      <div style={collectionGrid}>
-        {section.items.map((item, i) => (
-          <CollectionCard
-            key={i}
-            img={item.img}
-            title={item.title}
-            price={item.price}
-          />
-        ))}
-      </div>
-      <div style={viewAllButtonWrapper}>
-        <Link to={`/${section.id}`} style={secondaryButton}>
-          View All
-        </Link>
-      </div>
-    </div>
-  </section>
-))}
+    </section>
+  );
+})}
 
 
       {/* CTA */}
@@ -563,7 +590,81 @@ const dotStyle = {
 };
 const container = { maxWidth: '1280px', margin: '0 auto', padding: '0 2rem' };
 const sectionStyle = { padding: '2rem 0' };
+// ===== SECTION-SPECIFIC STYLES =====
 
+const sectionStyles = {
+  'our-collection': {
+    card: { border: '2px solid #e0d6c9', borderRadius: '16px' },
+    image: { height: '340px' },
+    content: { backgroundColor: '#fcfaf7' }
+  },
+  'new-arrivals': {
+    card: { 
+      boxShadow: '0 8px 25px rgba(212, 175, 55, 0.15)',
+      borderRadius: '20px'
+    },
+    image: { 
+      height: '300px',
+      filter: 'brightness(1.05)'
+    },
+    content: { 
+      textAlign: 'center',
+      background: 'linear-gradient(to bottom, #fff9f0, #ffffff)'
+    }
+  },
+  'occasions': {
+    card: { 
+      background: 'linear-gradient(135deg, #fff8f0 0%, #ffffff 100%)',
+      border: '1px solid #f0e6db'
+    },
+    image: { height: '280px', objectFit: 'contain', padding: '10px' },
+    content: { fontWeight: '700', color: '#8B5A2B' }
+  },
+  'trending': {
+  card: { transform: 'rotate(-1deg)' },
+  hoverStyle: { transform: 'rotate(0) scale(1.05)' },
+  image: { height: '310px' },
+  content: { fontFamily: "'Playfair Display', serif" }
+},
+  'signature': {
+    card: { 
+      border: '3px solid #D4AF37',
+      borderRadius: '8px'
+    },
+    image: { height: '330px' },
+    content: { color: '#5a4a3a', fontWeight: '800' }
+  },
+  'featured': {
+    card: { 
+      background: '#fdfcf8',
+      borderRadius: '24px',
+      overflow: 'hidden'
+    },
+    image: { height: '290px' },
+    content: { padding: '1.5rem' }
+  },
+  'kids': {
+    card: { 
+      background: '#fffaf5',
+      borderRadius: '18px',
+      boxShadow: '0 4px 12px rgba(255, 200, 180, 0.2)'
+    },
+    image: { height: '270px', borderRadius: '12px' },
+    content: { color: '#c27b5c' }
+  },
+  'weaves': {
+    card: { 
+      background: '#f9f7f2',
+      textAlign: 'center',
+      borderLeft: '4px solid #D4AF37'
+    },
+    image: { height: '300px' },
+    content: { 
+      fontFamily: "'Cormorant Garamond', serif",
+      fontStyle: 'italic'
+    }
+  }
+};
 const sectionHeader = { textAlign: 'center', marginBottom: '2.5rem' };
 const sectionTitle = {
   fontSize: '2.6rem',

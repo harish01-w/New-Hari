@@ -3,9 +3,10 @@ import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import localforage from "localforage";
 import API_BASE_URL from "./apiConfig";
-import backgroundImage from "../assets/Adhitya_Bg.jpg";
+import backgroundImage from "../assets/AdminLogBG2.jpg"; // Optional: replace with silk texture
 import { FaUser, FaLock } from "react-icons/fa";
 import Layout from "./HeaderLayouts";
+
 const AdminLogin = () => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -15,7 +16,6 @@ const AdminLogin = () => {
   const navigate = useNavigate();
 
   useEffect(() => {
-    // Check for saved credentials
     const savedCredentials = localStorage.getItem("savedCredentials");
     if (savedCredentials) {
       const { empNo, pwd } = JSON.parse(savedCredentials);
@@ -27,170 +27,125 @@ const AdminLogin = () => {
 
   useEffect(() => {
     if (errorMessage) {
-      const timer = setTimeout(() => {
-        setErrorMessage("");
-      }, 5000);
+      const timer = setTimeout(() => setErrorMessage(""), 5000);
       return () => clearTimeout(timer);
     }
   }, [errorMessage]);
 
-  const storeData = async (key, value) => {
+  const handleLogin = async () => {
+    setIsLoading(true);
+    setErrorMessage("");
+
+    const requestBody = {
+      Userid: email.trim(),
+      Pwd: password,
+      CompanyId: 2,
+    };
+
     try {
-      localStorage.setItem(key, value);
-    } catch (e) {
-      console.error("Failed to save to localStorage", e);
-    }
-  };
-const handleLogin = async () => {
-  setIsLoading(true);
-  setErrorMessage("");
-  
-  // Add CompanyId: 2 to the request body
-  const requestBody = {
-    Userid: email.trim(),
-    Pwd: password,
-    CompanyId: 2, // 🔴 Hardcoded CompanyId
-  };
+      const authResponse = await axios.post(
+        `${API_BASE_URL}api/Security/VerifyAuthentication`,
+        requestBody,
+        { headers: { "Content-Type": "application/json" } }
+      );
 
-  try {
-    const authResponse = await axios.post(
-      `${API_BASE_URL}api/Security/VerifyAuthentication`,
-      requestBody,
-      { headers: { "Content-Type": "application/json" } }
-    );
+      const authData = authResponse.data;
 
-    const authData = authResponse.data;
+      if (authResponse.status === 200 && authData.statusCode === 200) {
+        await localforage.setItem("jwtToken", authData.result);
 
-    if (authResponse.status === 200 && authData.statusCode === 200) {
-      // Store the JWT token
-      await localforage.setItem("jwtToken", authData.result);
+        const token = authData.result;
+        const tokenParts = token.split('.');
+        if (tokenParts.length !== 3) throw new Error("Invalid JWT");
 
-      // Decode the JWT token properly
-      const token = authData.result;
-      const tokenParts = token.split('.');
-      
-      if (tokenParts.length !== 3) {
-        throw new Error("Invalid JWT token format");
-      }
-      
-      try {
         const payload = JSON.parse(atob(tokenParts[1]));
         const role = parseInt(payload.Role) || 3;
-        
-        console.log("Decoded JWT payload:", payload);
-        console.log("User role:", role);
-        
-        // Store role
         await localforage.setItem("userRole", role.toString());
 
-        // Validate role before navigation
-        if (typeof role !== 'number') {
-          throw new Error("Invalid role in token");
-        }
-
-        // Navigate based on role
-        if (role === 1) {
-          navigate("/Dashboard");
-        } else if (role === 2 || role === 3) {
-          navigate("/Dashboard");
-        } else {
-          throw new Error("Unknown user role");
-        }
-      } catch (decodeError) {
-        console.error("Token decoding error:", decodeError);
-        throw new Error("Failed to decode user information");
+        navigate("/Dashboard");
+      } else {
+        setErrorMessage(authData.statusDesc || "Authentication failed");
       }
-    } else {
-      setErrorMessage(authData.statusDesc || "Authentication failed");
+    } catch (error) {
+      console.error("Login error:", error);
+      await localforage.removeItem("jwtToken");
+      await localforage.removeItem("userRole");
+      setErrorMessage(
+        error.response?.data?.statusDesc || 
+        error.message || 
+        "Unable to log in. Please try again."
+      );
+    } finally {
+      setIsLoading(false);
     }
-  } catch (error) {
-    console.error("Login error:", error);
-    // Clear invalid credentials
-    await localforage.removeItem("jwtToken");
-    await localforage.removeItem("userRole");
-    
-    setErrorMessage(
-      error.response?.data?.statusDesc || 
-      error.message || 
-      "Unable to log in. Please try again later."
-    );
-  } finally {
-    setIsLoading(false);
-  }
-};
+  };
 
   return (
     <>
-    <Layout />
-    <div style={styles.container}>
-      {/* Full-screen background with login form */}
-      <div style={styles.background}>
-        <div style={styles.formContainer}>
-          <h1 style={styles.header}>Sign In</h1>
+      <Layout />
+      <div style={styles.container}>
+        <div style={styles.background}>
+          <div style={styles.formContainer}>
+            <h1 style={styles.header}>Admin Sign In</h1>
 
-          {/* Email Input */}
-          <div style={styles.inputGroup}>
-            <FaUser style={styles.icon} />
-            <input
-              type="email"
-              placeholder="Enter your Email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              style={styles.input}
-            />
-          </div>
-
-          {/* Password Input */}
-          <div style={styles.inputGroup}>
-            <FaLock style={styles.icon} />
-            <input
-              type="password"
-              placeholder="Enter your Password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              style={styles.input}
-            />
-          </div>
-
-          {/* Remember Me & Forgot Password */}
-          <div style={styles.optionsContainer}>
-            <label style={styles.rememberMe}>
+            <div style={styles.inputGroup}>
+              <FaUser style={styles.icon} />
               <input
-                type="checkbox"
-                checked={rememberMe}
-                onChange={() => setRememberMe(!rememberMe)}
-                style={styles.checkbox}
+                type="email"
+                placeholder="Employee ID or Email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                style={styles.input}
               />
-              Remember me
-            </label>
-            <span onClick={() => navigate("/ForgotPwd")} style={styles.forgotLink}>
-              Forgot password?
-            </span>
+            </div>
+
+            <div style={styles.inputGroup}>
+              <FaLock style={styles.icon} />
+              <input
+                type="password"
+                placeholder="Password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                style={styles.input}
+              />
+            </div>
+
+            <div style={styles.optionsContainer}>
+              <label style={styles.rememberMe}>
+                <input
+                  type="checkbox"
+                  checked={rememberMe}
+                  onChange={() => setRememberMe(!rememberMe)}
+                  style={styles.checkbox}
+                />
+                Remember me
+              </label>
+              <span onClick={() => navigate("/ForgotPwd")} style={styles.forgotLink}>
+                Forgot password?
+              </span>
+            </div>
+
+            <button
+              onClick={handleLogin}
+              disabled={isLoading}
+              style={{
+                ...styles.loginButton,
+                opacity: isLoading ? 0.85 : 1,
+                cursor: isLoading ? "not-allowed" : "pointer",
+              }}
+            >
+              {isLoading ? "Authenticating..." : "Sign In"}
+            </button>
+
+            {errorMessage && <p style={styles.errorMessage}>{errorMessage}</p>}
           </div>
-
-          {/* Login Button */}
-          <button
-            onClick={handleLogin}
-            disabled={isLoading}
-            style={{
-              ...styles.loginButton,
-              opacity: isLoading ? 0.8 : 1,
-              cursor: isLoading ? "not-allowed" : "pointer",
-            }}
-          >
-            {isLoading ? "Logging in..." : "Login Now"}
-          </button>
-
-          {/* Error Message */}
-          {errorMessage && <p style={styles.errorMessage}>{errorMessage}</p>}
         </div>
       </div>
-    </div>
     </>
   );
 };
 
-// ✅ CSS-in-JS Styles (Fixed: Prevents Scroll)
+// ===== HARI SILK – INSPIRED STYLES =====
 const styles = {
   container: {
     position: "fixed",
@@ -204,146 +159,129 @@ const styles = {
     justifyContent: "center",
     margin: 0,
     padding: 0,
+    fontFamily: "'Lora', serif",
   },
   background: {
     width: "100%",
     height: "100%",
-    // Semi-transparent dark red overlay over background image
-    backgroundImage: `
-      
-      url(${backgroundImage})
-    `,
+    backgroundImage: `url(${backgroundImage})`,
     backgroundSize: "cover",
-    backgroundRepeat: "no-repeat",
     backgroundPosition: "center",
+    backgroundRepeat: "no-repeat",
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
     padding: "20px",
     boxSizing: "border-box",
+    position: "relative",
   },
   formContainer: {
     width: "100%",
-    maxWidth: "300px",
-    backgroundColor: "rgba(255, 255, 255, 0.9)",
-    backdropFilter: "blur(10px)",
-    WebkitBackdropFilter: "blur(10px)",
-    padding: "30px",
-    borderRadius: "16px",
-    boxShadow: "0 8px 32px rgba(0, 0, 0, 0.2)",
+    maxWidth: "300px", // 👈 Smaller size
+    backgroundColor: "rgba(255, 255, 255, 0.75)", // 👈 Semi-transparent (adjust as needed)
+    // For fully transparent: "transparent", but then add stronger border
+    backdropFilter: "blur(6px)",
+    WebkitBackdropFilter: "blur(6px)",
+    padding: "28px",
+    borderRadius: "12px",
+    boxShadow: "0 6px 20px rgba(0, 0, 0, 0.1)",
     textAlign: "center",
-    border: "1px solid rgba(128, 0, 0, 0.3)",
-    animation: "fadeIn 0.6s ease-out",
-    marginTop: "40px",
-  },
-  "@keyframes fadeIn": {
-    from: { opacity: 0, transform: "translateY(-20px)" },
-    to: { opacity: 1, transform: "translateY(0)" },
+    border: "1px solid rgba(212, 175, 55, 0.3)", // Gold-tinted border for Hari Silk feel
+    position: "relative",
+    zIndex: 2,
   },
   header: {
     fontSize: "24px",
-    fontWeight: "600",
-    color: "rgb(128, 0, 0)", // 👈 Dark red header
-    marginBottom: "25px",
-    fontFamily: "'Poppins', sans-serif",
+    fontWeight: "700",
+    color: "#1a1a1a",
+    marginBottom: "24px",
+    fontFamily: "'Playfair Display', serif",
+    letterSpacing: "0.5px",
   },
   inputGroup: {
     display: "flex",
     alignItems: "center",
     marginBottom: "18px",
-    background: "rgba(255, 255, 255, 0.8)",
+    background: "rgba(255, 255, 255, 0.85)",
     borderRadius: "10px",
-    padding: "12px 15px",
-    transition: "all 0.3s cubic-bezier(0.4, 0, 0.2, 1)",
-    border: "1px solid rgba(128, 0, 0, 0.2)",
-    boxShadow: "0 2px 8px rgba(0, 0, 0, 0.05)",
-    ":focus-within": {
-      borderColor: "rgb(128, 0, 0)",
-      boxShadow: "0 0 0 1px rgb(128, 0, 0), 0 4px 12px rgba(128, 0, 0, 0.2)",
-      transform: "translateY(-2px)",
-      background: "#fff",
-    },
+    padding: "12px 16px",
+    border: "1px solid rgba(212, 175, 55, 0.2)",
+    transition: "all 0.3s ease",
   },
   icon: {
-    color: "rgb(128, 0, 0)", // 👈 Red icons
-    fontSize: "16px",
-    marginRight: "10px",
-    transition: "color 0.3s ease",
-    opacity: 0.9,
+    color: "#D4AF37",
+    fontSize: "17px",
+    marginRight: "12px",
+    minWidth: "22px",
+    textAlign: "center",
   },
   input: {
     flex: 1,
     border: "none",
     outline: "none",
-    fontSize: "14px",
+    fontSize: "15px",
     background: "transparent",
-    padding: "2px 0",
-    fontFamily: "'Poppins', sans-serif",
-    color: "#333",
+    padding: "4px 0",
+    fontFamily: "'Lora', serif",
+    color: "#1a1a1a",
     "::placeholder": {
-      color: "#999",
-      opacity: 1,
-      fontWeight: "400",
+      color: "#888",
+      fontFamily: "'Lora', serif",
     },
   },
   optionsContainer: {
     display: "flex",
     justifyContent: "space-between",
     alignItems: "center",
-    margin: "10px 0 20px",
+    margin: "10px 0 22px",
     fontSize: "13px",
+    color: "#444",
   },
   rememberMe: {
     display: "flex",
     alignItems: "center",
-    color: "#444",
     cursor: "pointer",
+    fontFamily: "'Lora', serif",
   },
   checkbox: {
     marginRight: "8px",
-    accentColor: "rgb(128, 0, 0)", // 👈 Red checkbox
+    accentColor: "#D4AF37",
+    width: "15px",
+    height: "15px",
   },
   loginButton: {
     width: "100%",
-    borderRadius: "8px",
-    color: "#fff",
-    padding: "14px",
-    fontSize: "15px",
-    fontWeight: "600",
-    transition: "all 0.3s ease",
+    padding: "13px",
+    backgroundColor: "#D4AF37",
+    color: "#000",
     border: "none",
-    background: "linear-gradient(to right, rgb(128, 0, 0), #9e0000)", // 👈 Dark red gradient
-    boxShadow: "0 4px 12px rgba(128, 0, 0, 0.3)",
-    marginBottom: "10px",
-    ":hover": {
-      transform: "translateY(-2px)",
-      boxShadow: "0 6px 16px rgba(128, 0, 0, 0.4)",
-    },
-    ":active": {
-      transform: "translateY(0)",
-    },
+    borderRadius: "28px",
+    fontSize: "15px",
+    fontWeight: "700",
+    fontFamily: "'Montserrat', sans-serif",
+    cursor: "pointer",
+    transition: "all 0.3s ease",
+    boxShadow: "0 3px 10px rgba(212, 175, 55, 0.25)",
   },
   errorMessage: {
     color: "#c62828",
     fontSize: "13px",
-    margin: "10px 0",
-    padding: "10px 14px",
+    margin: "14px 0 0",
+    padding: "9px",
     backgroundColor: "rgba(244, 67, 54, 0.1)",
-    borderRadius: "8px",
-    textAlign: "center",
-    border: "1px solid rgba(244, 67, 54, 0.2)",
-    fontWeight: "500",
+    borderRadius: "7px",
+    border: "1px solid rgba(244, 67, 54, 0.25)",
+    fontFamily: "'Lora', serif",
   },
   forgotLink: {
-    color: "rgb(128, 0, 0)",
+    color: "#D4AF37",
     fontWeight: "600",
     cursor: "pointer",
-    transition: "color 0.2s ease",
-    ":hover": {
-      textDecoration: "underline",
-      color: "#990000",
-    },
+    fontFamily: "'Montserrat', sans-serif",
+    fontSize: "13px",
   },
 };
 
+// 💡 Add focus/hover interactivity via JS (since :focus-within not supported in inline styles)
+// We'll enhance inputGroup with onFocus/onBlur
 export default AdminLogin;
