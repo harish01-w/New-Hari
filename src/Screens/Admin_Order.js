@@ -1154,81 +1154,72 @@ const parseWithoutCommas = (value) => {
   return parseFloat(value.replace(/,/g, '')) || 0;
 };
   return (
+  
     <>
       <Layout />
       <div style={styles.container}>
-        {/* <div style={styles.titleContainer}>
-          <h2 style={styles.title}>Manage Orders</h2>
-        </div> */}
+        <h2 style={styles.title}></h2>
 
-        {/* Status Filter Buttons */}
-      <div style={styles.statusFilterContainer}>
- <button
-  onClick={() => setSelectedStatusId(-1)}
-  style={styles.statusButton(selectedStatusId === -1, "rgb(128, 0, 0)")}
->
-  All Orders
-</button>
-  
-  {orderStatuses.map(status => (
-    <button
-      key={status.id}
-      onClick={() => {
-        console.log(`🔄 Changing status filter to ${status.statusDesc} (${status.id})`);
-        setSelectedStatusId(status.id);
-      }}
-      style={styles.statusButton(selectedStatusId === status.id, "rgba(150, 6, 6, 1)")}
-    >
-      {status.statusDesc}
-    </button>
-  ))}
-</div>
+        {/* Status Filter */}
+        <div style={styles.statusFilterContainer}>
+          <button
+            onClick={() => setSelectedStatusId(-1)}
+            style={styles.statusButton(selectedStatusId === -1)}
+          >
+            All Orders
+          </button>
+          {orderStatuses.map((status) => (
+            <button
+              key={status.id}
+              onClick={() => setSelectedStatusId(status.id)}
+              style={styles.statusButton(selectedStatusId === status.id)}
+            >
+              {status.statusDesc}
+            </button>
+          ))}
+        </div>
 
-        {/* Filter Section */}
-      <div style={styles.filterContainer}>
-  <div style={styles.filterRow}>
-    <div style={styles.filterGroup}>
-      <label style={styles.filterLabel}>Phone Number:</label>
-     <input
-  type="text"
-  value={phone}
-  onChange={(e) => {
-    const newValue = e.target.value;
-    console.log("📞 Phone input changed:", newValue);
-    setPhone(newValue);
-  }}
-  style={styles.input}
-  placeholder="Enter phone"
-/>
-    </div>
-    <div style={styles.filterGroup}>
-      <label style={styles.filterLabel}>From Date:</label>
-      <input
-        type="date"
-        value={fromDate}
-        onChange={(e) => setFromDate(e.target.value)}
-        style={styles.input}
-      />
-    </div>
-    <div style={styles.filterGroup}>
-      <label style={styles.filterLabel}>To Date:</label>
-      <input
-        type="date"
-        value={toDate}
-        onChange={(e) => setToDate(e.target.value)}
-        style={styles.input}
-      />
-    </div>
-    <div style={styles.buttonGroup}>
-      <button onClick={handleSearch} style={styles.searchButton}>
-        Search
-      </button>
-      <button onClick={handleReset} style={styles.resetButton}>
-        Reset
-      </button>
-    </div>
-  </div>
-</div>
+        {/* Filters */}
+        <div style={styles.filterContainer}>
+          <div style={styles.filterRow}>
+            <div style={styles.filterGroup}>
+              <label style={styles.filterLabel}>Phone Number</label>
+              <input
+                type="text"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                style={styles.input}
+                placeholder="Enter phone"
+              />
+            </div>
+            <div style={styles.filterGroup}>
+              <label style={styles.filterLabel}>From Date</label>
+              <input
+                type="date"
+                value={fromDate}
+                onChange={(e) => setFromDate(e.target.value)}
+                style={styles.input}
+              />
+            </div>
+            <div style={styles.filterGroup}>
+              <label style={styles.filterLabel}>To Date</label>
+              <input
+                type="date"
+                value={toDate}
+                onChange={(e) => setToDate(e.target.value)}
+                style={styles.input}
+              />
+            </div>
+            <div style={styles.buttonGroup}>
+              <button onClick={handleSearch} style={styles.searchButton}>
+                Search
+              </button>
+              <button onClick={handleReset} style={styles.resetButton}>
+                Reset
+              </button>
+            </div>
+          </div>
+        </div>
         {/* Orders Table */}
 <div style={styles.tableContainer}>
           <table style={styles.table}>
@@ -1689,30 +1680,205 @@ const parseWithoutCommas = (value) => {
     </>
   );
 };
-  const styles = {
+   const styles = {
     container: {
-      marginTop: "10px",
       padding: "10px",
-    },
-    titleContainer: {
-      padding: "2px",
-      borderRadius: "4px",
-      textAlign: "left",
-      color: "#fff",
+      fontFamily: "'Lora', serif",
+      color: "#1a1a1a",
+      maxWidth: "100%",
+      
     },
     title: {
-      color: "darkblue",
-      fontWeight: "900",
-      fontSize: "18px",
-      marginBottom: "10px",
+      fontSize: "24px",
+      fontWeight: "700",
+      color: "#1a1a1a",
+      marginBottom: "24px",
+      fontFamily: "'Playfair Display', serif",
+      textAlign: "center",
     },
+    statusFilterContainer: {
+      display: "flex",
+      flexWrap: "wrap",
+      gap: "12px",
+      justifyContent: "center",
+      padding: "16px",
+      backgroundColor: "rgba(255, 255, 255, 0.85)",
+      backdropFilter: "blur(6px)",
+      WebkitBackdropFilter: "blur(6px)",
+      borderRadius: "12px",
+      border: "1px solid rgba(212, 175, 55, 0.2)",
+      marginBottom: "24px",
+      boxShadow: "0 4px 12px rgba(0,0,0,0.06)",
+    },
+    statusButton: (isActive, color) => ({
+      padding: "8px 20px",
+      borderRadius: "28px",
+      border: "none",
+      backgroundColor: isActive ? "#D4AF37" : "rgba(212, 175, 55, 0.15)",
+      color: isActive ? "#000" : "#555",
+      fontWeight: "600",
+      fontSize: "14px",
+      cursor: "pointer",
+      transition: "all 0.3s ease",
+      fontFamily: "'Montserrat', sans-serif",
+      boxShadow: isActive ? "0 2px 6px rgba(212, 175, 55, 0.3)" : "none",
+    }),
+    filterContainer: {
+      backgroundColor: "rgba(255, 255, 255, 0.85)",
+      backdropFilter: "blur(6px)",
+      WebkitBackdropFilter: "blur(6px)",
+      borderRadius: "12px",
+      padding: "20px",
+      marginBottom: "24px",
+      boxShadow: "0 4px 12px rgba(0,0,0,0.06)",
+      border: "1px solid rgba(212, 175, 55, 0.2)",
+    },
+    filterRow: {
+      display: "flex",
+      flexWrap: "wrap",
+      gap: "20px",
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    filterGroup: {
+      display: "flex",
+      flexDirection: "column",
+      gap: "6px",
+      flex: "1",
+      minWidth: "180px",
+    },
+    filterLabel: {
+      fontWeight: "600",
+      fontSize: "14px",
+      color: "#333",
+      fontFamily: "'Lora', serif",
+    },
+    input: {
+      width: "100%",
+      padding: "10px 12px",
+      fontSize: "14px",
+      borderRadius: "8px",
+      border: "1px solid rgba(212, 175, 55, 0.3)",
+      backgroundColor: "rgba(255, 255, 255, 0.95)",
+      fontFamily: "'Lora', serif",
+      color: "#1a1a1a",
+      boxSizing: "border-box",
+    },
+    buttonGroup: {
+      display: "flex",
+      gap: "12px",
+      justifyContent: "center",
+      marginTop: "8px",
+    },
+    searchButton: {
+      padding: "10px 20px",
+      backgroundColor: "#D4AF37",
+      color: "#000",
+      border: "none",
+      borderRadius: "28px",
+      fontSize: "15px",
+      fontWeight: "700",
+      fontFamily: "'Montserrat', sans-serif",
+      cursor: "pointer",
+      transition: "all 0.3s ease",
+      boxShadow: "0 4px 12px rgba(212, 175, 55, 0.3)",
+      minWidth: "100px",
+    },
+    resetButton: {
+      padding: "10px 20px",
+      backgroundColor: "#6c757d",
+      color: "white",
+      border: "none",
+      borderRadius: "28px",
+      fontSize: "15px",
+      fontWeight: "600",
+      fontFamily: "'Montserrat', sans-serif",
+      cursor: "pointer",
+    },
+    tableContainer: {
+      backgroundColor: "rgba(255, 255, 255, 0.85)",
+      backdropFilter: "blur(6px)",
+      WebkitBackdropFilter: "blur(6px)",
+      borderRadius: "12px",
+      overflow: "hidden",
+      boxShadow: "0 6px 20px rgba(0, 0, 0, 0.08)",
+      border: "1px solid rgba(212, 175, 55, 0.2)",
+    },
+    table: {
+      width: "100%",
+      borderCollapse: "collapse",
+      fontFamily: "'Lora', serif",
+    },
+    th: {
+      backgroundColor: "#D4AF37",
+      color: "#000",
+      textAlign: "center",
+      fontSize: "15px",
+      fontWeight: "700",
+      padding: "14px 12px",
+      fontFamily: "'Playfair Display', serif",
+    },
+    td: {
+      padding: "12px",
+      textAlign: "left",
+      fontSize: "14px",
+      border: "1px solid rgba(212, 175, 55, 0.15)",
+      backgroundColor: "#fff",
+    },
+    tdRight: {
+      padding: "12px",
+      textAlign: "right",
+      fontSize: "14px",
+      border: "1px solid rgba(212, 175, 55, 0.15)",
+      backgroundColor: "#fff",
+    },
+    tdCenter: {
+      textAlign: "center",
+      padding: "12px",
+      fontSize: "14px",
+      border: "1px solid rgba(212, 175, 55, 0.15)",
+      backgroundColor: "#fff",
+    },
+    addressCell: {
+      maxWidth: "180px",
+      whiteSpace: "normal",
+      wordWrap: "break-word",
+      lineHeight: "1.4",
+    },
+    actionContainer: {
+      display: "flex",
+      justifyContent: "center",
+      alignItems: "center",
+      gap: "10px",
+    },
+    actionButton: {
+      width: "36px",
+      height: "36px",
+      borderRadius: "50%",
+      border: "none",
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+      cursor: "pointer",
+      fontSize: "16px",
+      transition: "all 0.2s ease",
+    },
+    noDataRow: {
+      textAlign: "center",
+      padding: "24px",
+      color: "#666",
+      fontStyle: "italic",
+      fontSize: "15px",
+    },
+
+    // ===== MODAL STYLES =====
     modalOverlay: {
       position: "fixed",
       top: 0,
       left: 0,
       right: 0,
       bottom: 0,
-      backgroundColor: "rgba(0, 0, 0, 0.5)",
+      backgroundColor: "rgba(0, 0, 0, 0.6)",
       display: "flex",
       justifyContent: "center",
       alignItems: "center",
@@ -1720,364 +1886,142 @@ const parseWithoutCommas = (value) => {
     },
     modal: {
       backgroundColor: "white",
-      borderRadius: "12px",
-      width: "500px",
-      maxWidth: "90vw",
+      borderRadius: "16px",
+      width: "600px",
+      maxWidth: "95vw",
       maxHeight: "90vh",
       overflowY: "auto",
-      boxShadow: "0 4px 20px rgba(0,0,0,0.2)",
-      display: "flex",
-      flexDirection: "column",
+      boxShadow: "0 10px 40px rgba(0,0,0,0.2)",
+      fontFamily: "'Lora', serif",
     },
     modalHeader: {
       display: "flex",
       justifyContent: "space-between",
       alignItems: "center",
-      padding: "16px 20px",
-      borderBottom: "1px solid #e0e0e0",
+      padding: "20px 24px",
+      borderBottom: "1px solid #eee",
     },
     modalTitle: {
       margin: 0,
-      fontSize: "16px",
-      fontWeight: "bold",
-      color: "#333",
+      fontSize: "18px",
+      fontWeight: "700",
+      color: "#1a1a1a",
+      fontFamily: "'Playfair Display', serif",
     },
     closeButton: {
       background: "none",
       border: "none",
-      fontSize: "24px",
+      fontSize: "28px",
       color: "#999",
       cursor: "pointer",
-      width: "30px",
-      height: "30px",
+      width: "36px",
+      height: "36px",
       display: "flex",
       alignItems: "center",
       justifyContent: "center",
     },
     modalBody: {
-      padding: "20px",
+      padding: "24px",
       display: "flex",
       flexDirection: "column",
-      gap: "16px",
+      gap: "20px",
+    },
+    formRow: {
+      display: "flex",
+      gap: "20px",
+      flexWrap: "wrap",
     },
     formGroup: {
+      flex: 1,
+      minWidth: "220px",
       display: "flex",
       flexDirection: "column",
-      gap: "6px",
+      gap: "8px",
     },
     formLabel: {
-      fontSize: "13px",
-      fontWeight: "bold",
+      fontSize: "14px",
+      fontWeight: "600",
       color: "#333",
-    },
-    gatewayOptions: {
-      display: "flex",
-      flexDirection: "column",
-      gap: "8px",
-    },
-    gatewayOption: {
-      display: "flex",
-      alignItems: "center",
-      gap: "10px",
-      padding: "10px",
-      borderRadius: "8px",
-      border: "1px solid #ddd",
-      cursor: "pointer",
-    },
-    gatewayImage: {
-      width: "30px",
-      height: "30px",
-      borderRadius: "50%",
-    },
-    modalFooter: {
-      display: "flex",
-      justifyContent: "flex-end",
-      gap: "10px",
-      padding: "16px 20px",
-      borderTop: "1px solid #e0e0e0",
-    },
-    updateButton: {
-      backgroundColor: "rgb(128, 0, 0)",
-      color: "white",
-      border: "none",
-      padding: "8px 16px",
-      borderRadius: "6px",
-      cursor: "pointer",
-      fontSize: "13px",
-      fontWeight: "bold",
-    },
-    cancelButton: {
-      backgroundColor: "#6c757d",
-      color: "white",
-      border: "none",
-      padding: "8px 16px",
-      borderRadius: "6px",
-      cursor: "pointer",
-      fontSize: "13px",
-    },
-    statusFilterContainer: {
-      display: "flex",
-      flexWrap: "wrap",
-      gap: "10px",
-      justifyContent: "center",
-      alignItems: "center",
-      padding: "12px",
-      backgroundColor: "#f1f3f5",
-      borderRadius: "12px",
-      border: "1px solid #e0e0e0ff",
-      marginBottom: "15px",
-      boxShadow: "0 2px 4px rgba(0,0,0,0.05)",
-    },
-    statusButton: (isActive, color) => ({
-      padding: "6px 14px",
-      borderRadius: "20px",
-      border: "none",
-      backgroundColor: isActive ? color : "#e9ecef",
-      color: isActive ? "#fff" : "#495057",
-      fontWeight: isActive ? "bold" : "normal",
-      fontSize: "13px",
-      cursor: "pointer",
-      transition: "all 0.2s ease",
-      minWidth: "90px",
-      boxShadow: isActive ? "0 1px 3px rgba(0,0,0,0.1)" : "none",
-    }),
-    filterContainer: {
-      display: "flex",
-      flexDirection: "column",
-      gap: "10px",
-      marginBottom: "15px",
-      backgroundColor: "#f8f9fa",
-      padding: "10px",
-      borderRadius: "8px",
-    },
-    filterRow: {
-      display: "flex",
-      flexWrap: "wrap",
-      gap: "10px",
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    filterGroup: {
-      display: "flex",
-      alignItems: "center",
-      gap: "5px",
-      flex: "1",
-      minWidth: "140px",
-    },
-    filterLabel: {
-      fontWeight: "bold",
-      fontSize: "12px",
-      width: "110px",
-      color: "#333",
-    },
-    detailRow: {
-    display: "flex",
-    marginBottom: "12px",
-    alignItems: "center",
-    flexWrap: "wrap",
-    gap: "10px",
-  },
-  detailLabel: {
-    fontWeight: "bold",
-    fontSize: "13px",
-    color: "#333",
-    minWidth: "110px",
-  },
-  detailValue: {
-    flex: 1,
-    fontSize: "13px",
-    padding: "6px 0",
-  },
-
-  // Form Row: Two fields side by side
-  formRow: {
-    display: "flex",
-    gap: "16px",
-    marginBottom: "12px",
-    flexWrap: "wrap",
-    width: "100%",
-  },
-
-  formGroup: {
-    flex: 1,
-    minWidth: "200px",
-    display: "flex",
-    flexDirection: "column",
-    gap: "6px",
-  },
-
-  formLabel: {
-    fontSize: "13px",
-    fontWeight: "bold",
-    color: "#333",
-  },
-
-  input: {
-    flex: 1,
-    padding: "8px",
-    borderRadius: "4px",
-    border: "1px solid #ccc",
-    fontSize: "13px",
-    boxSizing: "border-box",
-  },
-
-  select: {
-    flex: 1,
-    padding: "8px",
-    borderRadius: "4px",
-    border: "1px solid #ccc",
-    fontSize: "13px",
-    boxSizing: "border-box",
-  },
-
-  // Ensure modal body has enough padding
-  modalBody: {
-    padding: "20px",
-    display: "flex",
-    flexDirection: "column",
-    gap: "12px",
-  },
-    buttonGroup: {
-      display: "flex",
-      gap: "10px",
-      justifyContent: "center",
-      marginTop: "5px",
-    },
-    searchButton: {
-      backgroundColor: "rgb(128, 0, 0)",
-      border: "none",
-      color: "white",
-      cursor: "pointer",
-      padding: "8px 12px",
-      fontWeight: "bold",
-      fontSize: "12px",
-      borderRadius: "4px",
-    },
-    resetButton: {
-      backgroundColor: "#6c757d",
-      border: "none",
-      color: "white",
-      cursor: "pointer",
-      padding: "8px 12px",
-      fontWeight: "bold",
-      fontSize: "12px",
-      borderRadius: "4px",
-    },
-    tableContainer: {
-      maxHeight: "340px",
-      overflowY: "auto",
-      marginBottom: "40px",
-    },
-    table: {
-      width: "100%",
-      borderCollapse: "collapse",
-    },
-    th: {
-      backgroundColor: "rgb(128, 0, 0)",
-      color: "#fff",
-      textAlign: "center",
-      fontSize: "12px",
-      padding: "8px",
-      position: "sticky",
-      top: 0,
-      zIndex: "1",
-      whiteSpace: "nowrap",
-    },
-    td: {
-      padding: "6px",
-      border: "1px solid #ccc",
-      textAlign: "left",
-      fontSize: "12px",
-      whiteSpace: "nowrap",
-      overflow: "hidden",
-      textOverflow: "ellipsis",
-    },
-     tdRight: {
-      padding: "6px",
-      border: "1px solid #ccc",
-      textAlign: "right",
-      fontSize: "12px",
-      whiteSpace: "nowrap",
-      overflow: "hidden",
-      textOverflow: "ellipsis",
-    },
-    tdCenter: {
-      textAlign: "center",
-      padding: "6px",
-      border: "1px solid #ccc",
-      fontSize: "12px",
-    },
-    actionContainer: {
-      display: "flex",
-      justifyContent: "center",
-      alignItems: "center",
-      gap: "8px",
-    },
-    actionButton: {
-      padding: "6px",
-      fontSize: "12px",
-      borderRadius: "50%",
-      border: "none",
-      cursor: "pointer",
-      display: "flex",
-      alignItems: "center",
-      justifyContent: "center",
-      width: "24px",
-      height: "24px",
-      margin: 0,
-    },
-    noDataRow: {
-      textAlign: "center",
-      color: "#666",
-      fontStyle: "italic",
-      padding: "1rem",
-    },
-    addressCell: {
-      maxWidth: "150px",
-      whiteSpace: "normal",
-      wordWrap: "break-word",
-      lineHeight: "1.3",
     },
     customerDetails: {
-      backgroundColor: "#f5f5f5",
-      padding: "15px",
-      borderRadius: "8px",
-      marginBottom: "15px",
+      backgroundColor: "rgba(255, 255, 255, 0.6)",
+      padding: "20px",
+      borderRadius: "12px",
+      border: "1px solid rgba(212, 175, 55, 0.1)",
     },
     detailRow: {
       display: "flex",
-      marginBottom: "8px",
+      marginBottom: "12px",
+      alignItems: "center",
+      flexWrap: "wrap",
+      gap: "12px",
     },
     detailLabel: {
-      fontWeight: "bold",
-      width: "120px",
-      fontSize: "13px",
+      fontWeight: "600",
+      fontSize: "14px",
+      color: "#333",
+      minWidth: "140px",
     },
     detailValue: {
       flex: 1,
-      fontSize: "13px",
+      fontSize: "14px",
+      padding: "6px 0",
     },
     itemsTable: {
       width: "100%",
       borderCollapse: "collapse",
-      marginTop: "10px",
+      marginTop: "12px",
     },
     itemsTh: {
-      backgroundColor: "#e0e0e0",
-      padding: "8px",
+      backgroundColor: "#f5f5f5",
+      padding: "10px",
       textAlign: "left",
-      fontSize: "12px",
+      fontSize: "14px",
+      fontWeight: "600",
+      border: "1px solid #eee",
     },
     itemsTd: {
-      padding: "8px",
-      borderBottom: "1px solid #e0e0e0",
-      fontSize: "12px",
+      padding: "10px",
+      borderBottom: "1px solid #eee",
+      fontSize: "14px",
     },
     sectionTitle: {
-      fontSize: "14px",
-      fontWeight: "bold",
-      margin: "15px 0 8px 0",
-      color: "#333",
+      fontSize: "16px",
+      fontWeight: "700",
+      margin: "16px 0 12px 0",
+      color: "#1a1a1a",
+      fontFamily: "'Playfair Display', serif",
+    },
+    modalFooter: {
+      display: "flex",
+      justifyContent: "flex-end",
+      gap: "12px",
+      padding: "20px 24px",
+      borderTop: "1px solid #eee",
+    },
+    updateButton: {
+      padding: "10px 24px",
+      backgroundColor: "#D4AF37",
+      color: "#000",
+      border: "none",
+      borderRadius: "28px",
+      cursor: "pointer",
+      fontSize: "15px",
+      fontWeight: "700",
+      fontFamily: "'Montserrat', sans-serif",
+      transition: "all 0.3s ease",
+      boxShadow: "0 4px 12px rgba(212, 175, 55, 0.3)",
+    },
+    cancelButton: {
+      padding: "10px 24px",
+      backgroundColor: "#6c757d",
+      color: "white",
+      border: "none",
+      borderRadius: "28px",
+      cursor: "pointer",
+      fontSize: "15px",
+      fontWeight: "600",
+      fontFamily: "'Montserrat', sans-serif",
     },
   };
 export default AdminOrder;

@@ -148,174 +148,175 @@ const recentOrders = allRecentOrders
   
 
 return (
-  <>
-    <Layout />
-    <div style={styles.container}>
-      {/* Summary Cards */}
-      <div style={styles.summaryGrid}>
-        <div style={styles.summaryCard}>
-          <div style={styles.summaryContent}>
-            <h3 style={styles.summaryTitle}>Total Orders</h3>
-            <p style={styles.summaryChange}>
-              ₹{dashboardData.totalOrderAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-            </p>
-            <p style={styles.summaryNumber}>{dashboardData.totalOrders} Orders</p>
+    <>
+      <Layout />
+      <div style={styles.container}>
+        {/* Summary Cards */}
+        <div style={styles.summaryGrid}>
+          <div style={styles.summaryCard}>
+            <div style={styles.summaryContent}>
+              <h3 style={styles.summaryTitle}>Total Orders</h3>
+              <p style={styles.summaryChange}>
+                ₹{dashboardData.totalOrderAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+              </p>
+              <p style={styles.summaryNumber}>{dashboardData.totalOrders} Orders</p>
+            </div>
+            <FaBoxes style={styles.summaryIcon} />
           </div>
-          <FaBoxes style={styles.summaryIcon} />
-        </div>
-        <div style={styles.summaryCard}>
-          <div style={styles.summaryContent}>
-            <h3 style={styles.summaryTitle}>Pending Dispatch</h3>
-            <p style={styles.summaryChange}>
-              ₹{dashboardData.paidButNotDispatched.amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-            </p>
-            <p style={styles.summaryNumber}>{dashboardData.paidButNotDispatched.count} Orders</p>
+          <div style={styles.summaryCard}>
+            <div style={styles.summaryContent}>
+              <h3 style={styles.summaryTitle}>Pending Dispatch</h3>
+              <p style={styles.summaryChange}>
+                ₹{dashboardData.paidButNotDispatched.amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+              </p>
+              <p style={styles.summaryNumber}>{dashboardData.paidButNotDispatched.count} Orders</p>
+            </div>
+            <FaHourglassHalf style={styles.summaryIcon} />
           </div>
-          <FaHourglassHalf style={styles.summaryIcon} />
-        </div>
-        <div style={styles.summaryCard}>
-          <div style={styles.summaryContent}>
-            <h3 style={styles.summaryTitle}>Dispatched</h3>
-            <p style={styles.summaryChange}>
-              ₹{dashboardData.dispatchedOrders.amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-            </p>
-            <p style={styles.summaryNumber}>{dashboardData.dispatchedOrders.count} Orders</p>
+          <div style={styles.summaryCard}>
+            <div style={styles.summaryContent}>
+              <h3 style={styles.summaryTitle}>Dispatched</h3>
+              <p style={styles.summaryChange}>
+                ₹{dashboardData.dispatchedOrders.amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+              </p>
+              <p style={styles.summaryNumber}>{dashboardData.dispatchedOrders.count} Orders</p>
+            </div>
+            <FaTruck style={styles.summaryIcon} />
           </div>
-          <FaTruck style={styles.summaryIcon} />
         </div>
-      </div>
 
-      {/* Charts Section */}
-      <div style={styles.chartsSection}>
-        <div style={styles.chartCard}>
-          <h2 style={styles.sectionTitle}>
-            <FaChartLine style={styles.sectionIcon} /> Order Status (By Count)
-          </h2>
-          {pieData ? (
-            <div style={{ height: '200px', position: 'relative' }}>
-              <Pie
-                data={pieData.counts}
-                options={{
-                  responsive: true,
-                  maintainAspectRatio: false,
-                  plugins: {
-                    legend: { position: 'bottom' },
-                    tooltip: {
-                      callbacks: {
-                        label: (context) => `${context.label}: ${context.raw} orders`
+        {/* Charts Section */}
+        <div style={styles.chartsSection}>
+          <div style={styles.chartCard}>
+            <h2 style={styles.sectionTitle}>
+              <FaChartLine style={styles.sectionIcon} /> Order Status (By Count)
+            </h2>
+            {pieData ? (
+              <div style={{ height: '200px', position: 'relative' }}>
+                <Pie
+                  data={pieData.counts}
+                  options={{
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                      legend: { position: 'bottom' },
+                      tooltip: {
+                        callbacks: {
+                          label: (context) => `${context.label}: ${context.raw} orders`
+                        }
                       }
                     }
-                  }
-                }}
-              />
-            </div>
-          ) : (
-            <div style={styles.chartPlaceholder}>Loading chart...</div>
-          )}
-        </div>
-
-        <div style={styles.chartCard}>
-          <h2 style={styles.sectionTitle}>
-            <FaMoneyBillWave style={styles.sectionIcon} /> Order Value (₹)
-          </h2>
-          {pieData ? (
-            <div style={{ height: '200px', position: 'relative' }}>
-              <Pie
-                data={pieData.amounts}
-                options={{
-                  responsive: true,
-                  maintainAspectRatio: false,
-                  plugins: {
-                    legend: { position: 'bottom' },
-                    tooltip: {
-                      callbacks: {
-                        label: (context) => `${context.label}: ₹${context.raw.toLocaleString('en-IN')}`
-                      }
-                    }
-                  }
-                }}
-              />
-            </div>
-          ) : (
-            <div style={styles.chartPlaceholder}>Loading chart...</div>
-          )}
-        </div>
-      </div>
-
-      {/* Bottom Section - High Value & Recent Orders */}
-      <div style={styles.bottomSection}>
-        {/* Highest Payment */}
-        <div style={styles.bottomSectionItem}>
-          <h2 style={styles.sectionTitle}>
-            <FaFire style={{ ...styles.sectionIcon, color: "#D4AF37" }} /> Highest Payments
-          </h2>
-          <div style={styles.topSellingContainer}>
-            {pendingDispatchOrders.length > 0 ? (
-              pendingDispatchOrders.map((order, index) => (
-                <div key={index} style={styles.topSellingItem}>
-                  <div style={styles.topSellingRank}>#{index + 1}</div>
-                  <div style={styles.topSellingContent}>
-                    <div style={{ fontWeight: "600", fontSize: "14px" }}>{order.orderId}</div>
-                    <div style={{ fontSize: "12px", color: "#666" }}>
-                      {order.firstName} {order.lastName}
-                    </div>
-                  </div>
-                  <div style={styles.topSellingStock}>
-                    ₹{order.payableAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                  </div>
-                </div>
-              ))
-            ) : (
-              <div style={{ textAlign: "center", color: "#999", padding: "20px" }}>
-                No high-value orders
+                  }}
+                />
               </div>
+            ) : (
+              <div style={styles.chartPlaceholder}>Loading chart...</div>
+            )}
+          </div>
+
+          <div style={styles.chartCard}>
+            <h2 style={styles.sectionTitle}>
+              <FaMoneyBillWave style={styles.sectionIcon} /> Order Value (₹)
+            </h2>
+            {pieData ? (
+              <div style={{ height: '200px', position: 'relative' }}>
+                <Pie
+                  data={pieData.amounts}
+                  options={{
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                      legend: { position: 'bottom' },
+                      tooltip: {
+                        callbacks: {
+                          label: (context) => `${context.label}: ₹${context.raw.toLocaleString('en-IN')}`
+                        }
+                      }
+                    }
+                  }}
+                />
+              </div>
+            ) : (
+              <div style={styles.chartPlaceholder}>Loading chart...</div>
             )}
           </div>
         </div>
 
-        {/* Recent Orders */}
-        <div style={styles.bottomSectionItem}>
-          <h2 style={styles.sectionTitle}>
-            <FaClipboardList style={styles.sectionIcon} /> Recent Orders
-          </h2>
-          <div style={styles.ordersContainer}>
-            {recentOrders.map(order => (
-              <div key={order.id} style={styles.orderItem}>
-                <div>
-                  <div style={{ fontWeight: "600", fontSize: "14px" }}>Order #{order.id}</div>
-                  <div style={{ fontSize: "12px", color: "#666" }}>
-                    {order.customer} • {new Date(order.date).toLocaleDateString("en-GB")}
+        {/* Bottom Section */}
+        <div style={styles.bottomSection}>
+          {/* Highest Payment */}
+          <div style={styles.bottomSectionItem}>
+            <h2 style={styles.sectionTitle}>
+              <FaFire style={{ ...styles.sectionIcon, color: "#D4AF37" }} /> Highest Payments
+            </h2>
+            <div style={styles.topSellingContainer}>
+              {pendingDispatchOrders.length > 0 ? (
+                pendingDispatchOrders.map((order, index) => (
+                  <div key={index} style={styles.topSellingItem}>
+                    <div style={styles.topSellingRank}>#{index + 1}</div>
+                    <div style={styles.topSellingContent}>
+                      <div style={{ fontWeight: "600", fontSize: "14px" }}>{order.orderId}</div>
+                      <div style={{ fontSize: "12px", color: "#666" }}>
+                        {order.firstName} {order.lastName}
+                      </div>
+                    </div>
+                    <div style={styles.topSellingStock}>
+                      ₹{order.payableAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                    </div>
+                  </div>
+                ))
+              ) : (
+                <div style={{ textAlign: "center", color: "#999", padding: "20px" }}>
+                  No high-value orders
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Recent Orders */}
+          <div style={styles.bottomSectionItem}>
+            <h2 style={styles.sectionTitle}>
+              <FaClipboardList style={styles.sectionIcon} /> Recent Orders
+            </h2>
+            <div style={styles.ordersContainer}>
+              {recentOrders.map(order => (
+                <div key={order.id} style={styles.orderItem}>
+                  <div>
+                    <div style={{ fontWeight: "600", fontSize: "14px" }}>Order #{order.id}</div>
+                    <div style={{ fontSize: "12px", color: "#666" }}>
+                      {order.customer} • {new Date(order.date).toLocaleDateString("en-GB")}
+                    </div>
+                  </div>
+                  <div style={{ textAlign: "right" }}>
+                    <div style={{ fontWeight: "600", fontSize: "14px" }}>
+                      ₹{order.amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                    </div>
+                    <div style={{
+                      fontSize: "12px",
+                      color: "#D4AF37",
+                      fontWeight: "600"
+                    }}>
+                      Processing
+                    </div>
                   </div>
                 </div>
-                <div style={{ textAlign: "right" }}>
-                  <div style={{ fontWeight: "600", fontSize: "14px" }}>
-                    ₹{order.amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                  </div>
-                  <div style={{
-                    fontSize: "12px",
-                    color: "#D4AF37",
-                    fontWeight: "600"
-                  }}>
-                    Processing
-                  </div>
-                </div>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
         </div>
       </div>
-    </div>
-  </>
-);
+    </>
+  );
 };
 
+// ===== HARI SILK STYLES =====
 const styles = {
   container: {
-    fontFamily: "'Poppins', sans-serif",
-    backgroundColor: "#f8f9fa",
-    minHeight: "100vh",
-    padding: "20px",
-    color: "#333",
+    fontFamily: "'Lora', serif",
+    padding: "24px",
+    maxWidth: "1400px",
+    margin: "80px auto 40px",
+    color: "#1a1a1a",
   },
   loading: {
     display: "flex",
@@ -327,159 +328,152 @@ const styles = {
   },
   summaryGrid: {
     display: "grid",
-    gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-    gap: "20px",
-    marginBottom: "30px",
+    gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))",
+    gap: "24px",
+    marginBottom: "32px",
   },
   summaryCard: {
-    background: "#ffffff",
-    borderRadius: "12px",
-    padding: "20px",
-    // ✅ Base shadow
-    boxShadow: "0 4px 6px -1px rgba(193, 75, 75, 1), 0 2px 4px -1px rgba(247, 124, 124, 0.75)",
+    background: "rgba(255, 255, 255, 0.85)",
+    backdropFilter: "blur(8px)",
+    WebkitBackdropFilter: "blur(8px)",
+    borderRadius: "16px",
+    padding: "24px",
+    boxShadow: "0 6px 20px rgba(0, 0, 0, 0.08)",
+    border: "1px solid rgba(212, 175, 55, 0.2)",
     display: "flex",
     justifyContent: "space-between",
     alignItems: "center",
     transition: "all 0.3s ease",
-    cursor: "pointer",
-    border: "1px solid #f0f0f0",
-    ":hover": {
-      transform: "translateY(-6px)",
-      // ✅ Stronger red-tinted shadow on hover
-      boxShadow: `
-        0 10px 25px -5px rgba(237, 122, 122, 1),
-        0 5px 10px -5px rgba(233, 96, 96, 1)
-      `,
-      border: "1px solid rgb(128, 0, 0)", // ✅ Fixed: single border definition
-    },
+  },
+  summaryContent: {
+    display: "flex",
+    flexDirection: "column",
   },
   summaryTitle: {
     fontSize: "18px",
     fontWeight: "600",
     margin: "0",
     color: "#333",
-  },
-  summaryContent: {
-    display: "flex",
-    flexDirection: "column",
+    fontFamily: "'Playfair Display', serif",
   },
   summaryNumber: {
     fontSize: "16px",
     fontWeight: "500",
     margin: "6px 0 0",
-    color: "#000000ff",
+    color: "#1a1a1a",
   },
   summaryChange: {
-    fontSize: "20px",
-    color: "rgb(128, 0, 0)",
-    fontWeight: "600",
+    fontSize: "22px",
+    color: "#D4AF37",
+    fontWeight: "700",
+    fontFamily: "'Playfair Display', serif",
   },
   summaryIcon: {
-    fontSize: "32px",
-    color: "rgb(128, 0, 0)",
-    opacity: 0.9,
+    fontSize: "36px",
+    color: "#D4AF37",
   },
-  bottomSection: {
-    display: "flex",
-    gap: "20px",
-    flexWrap: "wrap",
+  chartsSection: {
+    display: "grid",
+    gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))",
+    gap: "24px",
+    marginBottom: "32px",
   },
-  bottomSectionItem: {
-    flex: 1,
-    backgroundColor: "#f4ececff",
-    borderRadius: "12px",
-    padding: "16px",
-    // ✅ Base shadow
-    boxShadow: "0 4px 12px -2px rgba(219, 97, 97, 1), 0 1px 3px rgba(228, 90, 90, 1)",
-    border: "1px solid #f0f0f0",
-    transition: "all 0.3s ease",
-    ":hover": {
-      transform: "translateY(-4px)",
-      // ✅ Slightly red-tinted shadow
-      boxShadow: `
-        0 12px 25px -5px rgba(128, 0, 0, 0.15),
-        0 6px 12px -6px rgba(0, 0, 0, 0.1)
-      `,
-      border: "1px solid rgb(128, 0, 0)", // ✅ Consistent border on hover
-    },
+  chartCard: {
+    background: "rgba(255, 255, 255, 0.85)",
+    backdropFilter: "blur(8px)",
+    WebkitBackdropFilter: "blur(8px)",
+    borderRadius: "16px",
+    padding: "20px",
+    boxShadow: "0 6px 20px rgba(0, 0, 0, 0.08)",
+    border: "1px solid rgba(212, 175, 55, 0.2)",
   },
   sectionTitle: {
-    fontSize: "16px",
-    fontWeight: "600",
-    color: "rgb(128, 0, 0)",
-    margin: "0 0 12px 0",
+    fontSize: "18px",
+    fontWeight: "700",
+    color: "#1a1a1a",
+    margin: "0 0 16px 0",
     display: "flex",
     alignItems: "center",
-    gap: "8px",
+    gap: "10px",
+    fontFamily: "'Playfair Display', serif",
   },
   sectionIcon: {
-    fontSize: "18px",
-    color: "rgb(128, 0, 0)",
+    fontSize: "20px",
+    color: "#D4AF37",
+  },
+  chartPlaceholder: {
+    display: "flex",
+    justifyContent: "center",
+    alignItems: "center",
+    height: "200px",
+    color: "#999",
+    fontStyle: "italic",
+  },
+  bottomSection: {
+    display: "grid",
+    gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))",
+    gap: "24px",
+  },
+  bottomSectionItem: {
+    background: "rgba(255, 255, 255, 0.85)",
+    backdropFilter: "blur(8px)",
+    WebkitBackdropFilter: "blur(8px)",
+    borderRadius: "16px",
+    padding: "20px",
+    boxShadow: "0 6px 20px rgba(0, 0, 0, 0.08)",
+    border: "1px solid rgba(212, 175, 55, 0.2)",
   },
   topSellingContainer: {
     display: "flex",
     flexDirection: "column",
-    gap: "10px",
+    gap: "12px",
   },
   topSellingItem: {
     display: "flex",
     alignItems: "center",
-    padding: "12px",
-    borderRadius: "8px",
-    backgroundColor: "#e3d7d7ff",
-    border: "1px solid #f0e0e0",
-    boxShadow: "inset 0 1px 2px rgba(0,0,0,0.03)",
+    padding: "14px",
+    borderRadius: "12px",
+    backgroundColor: "rgba(212, 175, 55, 0.08)",
+    border: "1px solid rgba(212, 175, 55, 0.2)",
     transition: "all 0.25s ease",
-    ":hover": {
-      backgroundColor: "#cbbebeff",
-      border: "1px solid rgb(128, 0, 0)",
-      transform: "translateX(2px)",
-      boxShadow: "0 4px 8px -2px rgba(128, 0, 0, 0.1)",
-    },
   },
   topSellingRank: {
-    width: "26px",
-    height: "26px",
+    width: "30px",
+    height: "30px",
     borderRadius: "50%",
-    backgroundColor: "rgb(128, 0, 0)",
-    color: "white",
+    backgroundColor: "#D4AF37",
+    color: "#000",
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
-    marginRight: "12px",
-    fontSize: "12px",
+    marginRight: "14px",
+    fontSize: "14px",
     fontWeight: "bold",
-    boxShadow: "0 2px 4px rgba(0,0,0,0.2)",
+    fontFamily: "'Montserrat', sans-serif",
   },
   topSellingContent: {
     flex: 1,
   },
   topSellingStock: {
-    fontSize: "14px",
-    fontWeight: "600",
-    color: "rgb(128, 0, 0)",
+    fontSize: "15px",
+    fontWeight: "700",
+    color: "#D4AF37",
   },
   ordersContainer: {
     display: "flex",
     flexDirection: "column",
-    gap: "10px",
+    gap: "12px",
   },
   orderItem: {
     display: "flex",
     justifyContent: "space-between",
     alignItems: "center",
-    padding: "12px",
-    borderRadius: "8px",
-    backgroundColor: "#fdfafa",
-    border: "1px solid #f0e0e0",
-    boxShadow: "inset 0 1px 2px rgba(0,0,0,0.02)",
+    padding: "14px",
+    borderRadius: "12px",
+    backgroundColor: "rgba(245, 245, 245, 0.6)",
+    border: "1px solid #eee",
     transition: "all 0.25s ease",
-    ":hover": {
-      backgroundColor: "#f8f0f0",
-      border: "1px solid rgb(128, 0, 0)",
-      transform: "translateX(2px)",
-      boxShadow: "0 4px 8px -2px rgba(128, 0, 0, 0.1)",
-    },
   },
 };
+
 export default FireworksDashboard;

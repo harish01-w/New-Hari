@@ -8,6 +8,7 @@ import saree5 from "../assets/saree5.webp";
 import saree2 from "../assets/saree2.jpg";
 import saree3 from "../assets/saree3.jfif";
 import saree4 from "../assets/saree4.webp";
+import saree6 from "../assets/saree6.jpg";
 import Artsaree1 from "../assets/Artsaree1.jpg";
 import Artsaree2 from "../assets/Artsaree2.jfif";
 import Artsaree3 from "../assets/Artsaree3.jfif";
@@ -20,6 +21,15 @@ import sareebanner1 from "../assets/sareebanner1.webp";
 import sareebanner2 from "../assets/sareebanner2.webp";
 import sareebanner3 from "../assets/sareebanner3.webp";
 import sareebanner4 from "../assets/sareebanner4.webp";
+import saree_img_1 from  "../assets/saree_img_1.jpg";
+import saree_img_2 from  "../assets/saree_img_2.jpg";
+import saree_img_3 from  "../assets/saree_img_3.jpg";
+import saree_img_4 from  "../assets/saree_img_4.jpg";
+import ourcollection6 from  "../assets/ourcollection6.jpeg";
+import ourcollection2 from  "../assets/ourcollection2.jpeg";
+import ourcollection3 from  "../assets/ourcollection3.jpeg";
+import ourcollection4 from  "../assets/ourcollection4.jpeg";
+import newarr3 from "../assets/newarr3.jpeg";
 
 const heroSlides = [sareebanner1, sareebanner2, sareebanner3, sareebanner4];
 const newArrivalImgs = [saree5, saree2, saree3, saree4];
@@ -43,10 +53,10 @@ const sections = [
     subtitle: 'Curated with love, crafted for you',
     bgColor: '#fcfaf7', // Very light beige
      items: [
-        { img: saree2, title: 'Banarasi Silk', price: '₹9,499' },
-        { img: saree3, title: 'Kanjivaram', price: '₹11,299' },
-        { img: saree4, title: 'Chanderi', price: '₹6,899' },
-        { img: saree5, title: 'Mysore Silk', price: '₹8,799' },
+        { img: ourcollection2, title: 'Banarasi Silk', price: '₹9,499' },
+        { img: ourcollection6, title: 'Kanjivaram', price: '₹11,299' },
+        { img: ourcollection3, title: 'Chanderi', price: '₹6,899' },
+        { img: ourcollection4, title: 'Mysore Silk', price: '₹8,799' },
       ],
   },
   {
@@ -57,7 +67,7 @@ const sections = [
   items: [
         { img: saree5, title: 'Golden Zari', price: '₹12,500' },
         { img: saree2, title: 'Emerald Green', price: '₹9,299' },
-        { img: saree3, title: 'Royal Blue', price: '₹7,899' },
+        { img: saree6, title: 'Royal Blue', price: '₹7,899' },
         { img: saree4, title: 'Crimson Bridal', price: '₹14,999' },
       ],
   },
@@ -79,10 +89,10 @@ const sections = [
     subtitle: 'What everyone is wearing',
     bgColor: '#f8f5f0', // Soft cream
        items: [
-        { img: saree3, title: 'Pastel Dreams', price: '₹7,499' },
-        { img: saree4, title: 'Floral Banarasi', price: '₹10,299' },
-        { img: saree2, title: 'Modern Kanjivaram', price: '₹11,999' },
-        { img: saree5, title: 'Minimalist Silk', price: '₹5,899' },
+        { img: saree_img_1, title: 'Pastel Dreams', price: '₹7,499' },
+        { img: saree_img_4, title: 'Floral Banarasi', price: '₹10,299' },
+        { img: saree_img_3, title: 'Modern Kanjivaram', price: '₹11,999' },
+        { img: saree_img_2, title: 'Minimalist Silk', price: '₹5,899' },
       ],
   },
   {

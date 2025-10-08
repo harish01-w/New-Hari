@@ -33,52 +33,64 @@ const AdminLogin = () => {
   }, [errorMessage]);
 
   const handleLogin = async () => {
-    setIsLoading(true);
-    setErrorMessage("");
+  setIsLoading(true);
+  setErrorMessage("");
 
-    const requestBody = {
-      Userid: email.trim(),
-      Pwd: password,
-      CompanyId: 2,
-    };
-
-    try {
-      const authResponse = await axios.post(
-        `${API_BASE_URL}api/Security/VerifyAuthentication`,
-        requestBody,
-        { headers: { "Content-Type": "application/json" } }
-      );
-
-      const authData = authResponse.data;
-
-      if (authResponse.status === 200 && authData.statusCode === 200) {
-        await localforage.setItem("jwtToken", authData.result);
-
-        const token = authData.result;
-        const tokenParts = token.split('.');
-        if (tokenParts.length !== 3) throw new Error("Invalid JWT");
-
-        const payload = JSON.parse(atob(tokenParts[1]));
-        const role = parseInt(payload.Role) || 3;
-        await localforage.setItem("userRole", role.toString());
-
-        navigate("/Dashboard");
-      } else {
-        setErrorMessage(authData.statusDesc || "Authentication failed");
-      }
-    } catch (error) {
-      console.error("Login error:", error);
-      await localforage.removeItem("jwtToken");
-      await localforage.removeItem("userRole");
-      setErrorMessage(
-        error.response?.data?.statusDesc || 
-        error.message || 
-        "Unable to log in. Please try again."
-      );
-    } finally {
-      setIsLoading(false);
-    }
+  const requestBody = {
+    EmailId: email.trim(),
+    Pwd: password,
+    // Only add CompanyId if API requires it and you know the correct value
   };
+
+  try {
+    const authResponse = await axios.post(
+      `${API_BASE_URL}api/Security/VerifyAuthentication`,
+      requestBody,
+      { headers: { "Content-Type": "application/json" } }
+    );
+
+    const authData = authResponse.data;
+
+    if (authResponse.status === 200 && authData.statusCode === 200) {
+      // Save JWT token
+      await localforage.setItem("jwtToken", authData.result);
+
+      // Decode token to get user info (like Role)
+      const token = authData.result;
+      const tokenParts = token.split('.');
+      if (tokenParts.length !== 3) throw new Error("Invalid JWT");
+
+      const payload = JSON.parse(atob(tokenParts[1]));
+      const role = payload.Role ? parseInt(payload.Role, 10) : 3;
+      await localforage.setItem("userRole", role.toString());
+
+      // Save credentials if "Remember Me" is checked
+      if (rememberMe) {
+        localStorage.setItem("savedCredentials", JSON.stringify({
+          empNo: email,
+          pwd: password
+        }));
+      } else {
+        localStorage.removeItem("savedCredentials");
+      }
+
+      navigate("/Dashboard");
+    } else {
+      setErrorMessage(authData.statusDesc || "Authentication failed");
+    }
+  } catch (error) {
+    console.error("Login error:", error);
+    await localforage.removeItem("jwtToken");
+    await localforage.removeItem("userRole");
+    setErrorMessage(
+      error.response?.data?.statusDesc || 
+      error.message || 
+      "Unable to log in. Please try again."
+    );
+  } finally {
+    setIsLoading(false);
+  }
+};
 
   return (
     <>
