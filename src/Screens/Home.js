@@ -29,7 +29,9 @@ import ourcollection6 from  "../assets/ourcollection6.jpeg";
 import ourcollection2 from  "../assets/ourcollection2.jpeg";
 import ourcollection3 from  "../assets/ourcollection3.jpeg";
 import ourcollection4 from  "../assets/ourcollection4.jpeg";
-import newarr3 from "../assets/newarr3.jpeg";
+import sareeimg10 from "../assets/sareeimg10.jpg";
+import sareeimg11 from "../assets/sareeimg11.jpg";
+
 
 const heroSlides = [sareebanner1, sareebanner2, sareebanner3, sareebanner4];
 const newArrivalImgs = [saree5, saree2, saree3, saree4];
@@ -67,7 +69,7 @@ const sections = [
   items: [
         { img: saree5, title: 'Golden Zari', price: '₹12,500' },
         { img: saree2, title: 'Emerald Green', price: '₹9,299' },
-        { img: saree6, title: 'Royal Blue', price: '₹7,899' },
+        { img: sareeimg10, title: 'Royal Blue', price: '₹7,899' },
         { img: saree4, title: 'Crimson Bridal', price: '₹14,999' },
       ],
   },

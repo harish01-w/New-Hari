@@ -1,3 +1,4 @@
+// src/components/FireworksDashboard.js
 import React, { useRef, useEffect, useState } from "react";
 import {
   FaBox,
@@ -18,14 +19,15 @@ import {
   FaStar,
   FaRegStar,
   FaBolt,
-  FaHourglassHalf
+  FaHourglassHalf,
+  FaChartBar,
+  FaChartPie,
+  FaTrendingUp,
+  FaRupeeSign
 } from "react-icons/fa";
-import { Chart as ChartJS, CategoryScale, LinearScale, BarElement, ArcElement, PieController } from 'chart.js';
-import { Pie } from "react-chartjs-2";
+import { Chart as ChartJS, CategoryScale, LinearScale, BarElement, ArcElement, PieController, LineElement, PointElement, LineController } from 'chart.js';
+import { Pie, Bar, Line } from "react-chartjs-2";
 import Layout from "./AdminLayouts";
-import axios from "axios";
-import localforage from "localforage";
-import API_BASE_URL from "./apiConfig";
 
 // Register ChartJS components
 ChartJS.register(
@@ -33,89 +35,128 @@ ChartJS.register(
   LinearScale,
   BarElement,
   ArcElement,
-  PieController
+  PieController,
+  LineElement,
+  PointElement,
+  LineController
 );
 
 const FireworksDashboard = () => {
   const [dashboardData, setDashboardData] = useState(null);
-  const [loading, setLoading] = useState(true);
-  // Inside your component, after setting dashboardData
-const [pieData, setPieData] = useState(null);
+  const [loading, setLoading] = useState(false);
 
-useEffect(() => {
-  if (dashboardData) {
-    const receivedCount = dashboardData.totalOrders;
-    const dispatchedCount = dashboardData.dispatchedOrders.count;
-    const pendingCount = receivedCount - dispatchedCount;
-
-    const receivedAmount = dashboardData.totalOrderAmount;
-    const dispatchedAmount = dashboardData.dispatchedOrders.amount;
-    const pendingAmount = receivedAmount - dispatchedAmount;
-
-    setPieData({
-      counts: {
-        labels: ['Dispatched', 'Pending'],
-        datasets: [{
-          data: [dispatchedCount, pendingCount],
-          backgroundColor: ['#4CAF50', '#FF9800'],
-          borderColor: ['#388E3C', '#F57C00'],
-          borderWidth: 1,
-        }]
+  // Static dashboard data based on the image
+  useEffect(() => {
+    const staticData = {
+      // Summary stats
+      totalSales: 1250000,
+      totalOrders: 150,
+      growthRate: 29.97,
+      
+      // Last Five Week Sales
+      lastFiveWeeks: {
+        growth: 43.96,
+        data: [1200000, 1400000, 1100000, 1600000, 1300000],
+        labels: ['Week 1', 'Week 2', 'Week 3', 'Week 4', 'Week 5']
       },
-      amounts: {
-        labels: ['Dispatched', 'Pending'],
-        datasets: [{
-          data: [dispatchedAmount, pendingAmount],
-          backgroundColor: ['#2196F3', '#9C27B0'],
-          borderColor: ['#1976D2', '#7B1FA2'],
-          borderWidth: 1,
-        }]
-      }
-    });
-  }
-}, [dashboardData]);
-  // Refs for chart instances
-  const pieChartRef = useRef(null);
-
-  // Fetch dashboard data on component mount
-  useEffect(() => {
-    const fetchDashboardData = async () => {
-  try {
-    setLoading(true);
-    const token = await localforage.getItem('jwtToken');
-    const response = await axios.get(
-      `${API_BASE_URL}api/Crackers/GetDashboardOrderStatus?companyId=2`,
-      {
-        headers: {
-          Authorization: `Bearer ${token}`
-        }
-      }
-    );
-
-    if (response.data.statusCode === 200) {
-      setDashboardData(response.data.data);
-    }
-  } catch (error) {
-    console.error("Error fetching dashboard data:", error);
-  } finally {
-    setLoading(false);
-  }
-};
-
-
-    fetchDashboardData();
-  }, []);
-
-  // Cleanup charts on unmount
-  useEffect(() => {
-    return () => {
-      if (pieChartRef.current) {
-        pieChartRef.current.destroy();
+      
+      // Date Wise Sales
+      dateWiseSales: {
+        data: [1200000, 800000, 1400000, 600000, 1600000, 400000, 900000],
+        labels: ['12-02-2014', '04-03-2014', '24-03-2014', '02-05-2014', '15-05-2014', '28-05-2014', '10-06-2014']
+      },
+      
+      // Last Seven Days Sales
+      lastSevenDays: {
+        data: [600000, 450000, 800000, 550000, 700000, 400000, 650000],
+        labels: ['22-02-2014', '23-02-2014', '25-02-2014', '26-02-2014', '27-02-2014', '28-02-2014', '01-03-2014']
+      },
+      
+      // Top 10 Products
+      topProducts: [
+        { name: "M - Plan Embels Sares", sales: 423 },
+        { name: "M - Fancy Embels", sales: 436 },
+        { name: "M 1 - Embels Sares", sales: 441 },
+        { name: "M - Wiki Sares", sales: 514 },
+        { name: "M - Embels", sales: 525 },
+        { name: "Soft Pure Silk Sares", sales: 373 },
+        { name: "Fancy Sares", sales: 317 },
+        { name: "M - Embels Checks Border", sales: 206 },
+        { name: "Meera - Pure Silk Sares", sales: 609 },
+        { name: "M 2 - Embels Sares", sales: 526 }
+      ],
+      
+      // Performance metrics
+      performance: {
+        salesGrowth: 29.97,
+        orderGrowth: 43.96,
+        customerGrowth: 26.07
       }
     };
+
+    setDashboardData(staticData);
+    setLoading(false);
   }, []);
 
-  if (loading || !dashboardData) {
+  // Chart data preparation
+  const getLastFiveWeeksChartData = () => ({
+    labels: dashboardData?.lastFiveWeeks?.labels || [],
+    datasets: [
+      {
+        label: 'Sales (₹)',
+        data: dashboardData?.lastFiveWeeks?.data || [],
+        backgroundColor: 'rgba(212, 175, 55, 0.6)',
+        borderColor: '#D4AF37',
+        borderWidth: 2,
+        fill: true
+      }
+    ]
+  });
+
+  const getDateWiseSalesChartData = () => ({
+    labels: dashboardData?.dateWiseSales?.labels || [],
+    datasets: [
+      {
+        label: 'Date Wise Sales (₹)',
+        data: dashboardData?.dateWiseSales?.data || [],
+        backgroundColor: 'rgba(75, 192, 192, 0.6)',
+        borderColor: '#4BC0C0',
+        borderWidth: 2,
+        fill: false
+      }
+    ]
+  });
+
+  const getLastSevenDaysChartData = () => ({
+    labels: dashboardData?.lastSevenDays?.labels || [],
+    datasets: [
+      {
+        label: 'Last 7 Days Sales (₹)',
+        data: dashboardData?.lastSevenDays?.data || [],
+        backgroundColor: 'rgba(153, 102, 255, 0.6)',
+        borderColor: '#9966FF',
+        borderWidth: 2,
+        fill: true
+      }
+    ]
+  });
+
+  const getTopProductsChartData = () => ({
+    labels: dashboardData?.topProducts?.map(product => product.name) || [],
+    datasets: [
+      {
+        label: 'Sales Quantity',
+        data: dashboardData?.topProducts?.map(product => product.sales) || [],
+        backgroundColor: [
+          '#FF6384', '#36A2EB', '#FFCE56', '#4BC0C0', '#9966FF',
+          '#FF9F40', '#FF6384', '#C9CBCF', '#4BC0C0', '#FF6384'
+        ],
+        borderWidth: 1
+      }
+    ]
+  });
+
+  if (loading) {
     return (
       <>
         <Layout />
@@ -126,182 +167,205 @@ useEffect(() => {
     );
   }
 
-
-const allRecentOrders = [...dashboardData.latestPendingDispatchOrders]
-  .sort((a, b) => new Date(b.orderDate) - new Date(a.orderDate)) // Newest first
-  .slice(0, 10); // Get more recent orders first (in case few are high-value)
-
-const pendingDispatchOrders = allRecentOrders
-  .filter(order => order.payableAmount >= 100000) // 👈 Only high-value orders
-  .sort((a, b) => b.payableAmount - a.payableAmount) // Highest amount first
-  .slice(0, 4); // Show max 4
-
-const recentOrders = allRecentOrders
-  .map(order => ({
-    id: order.orderId,
-    customer: `${order.customerName}`,
-    amount: order.payableAmount,
-    status: "processing",
-    date: order.orderDate
-  }))
-  .slice(0, 5); // ✅ Show only the first 5 (latest) orders
-  
-
-return (
+  return (
     <>
       <Layout />
       <div style={styles.container}>
-        {/* Summary Cards */}
-        <div style={styles.summaryGrid}>
-          <div style={styles.summaryCard}>
-            <div style={styles.summaryContent}>
-              <h3 style={styles.summaryTitle}>Total Orders</h3>
-              <p style={styles.summaryChange}>
-                ₹{dashboardData.totalOrderAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-              </p>
-              <p style={styles.summaryNumber}>{dashboardData.totalOrders} Orders</p>
+        {/* Header Stats */}
+        <div style={styles.headerStats}>
+          <div style={styles.headerStatCard}>
+            <div style={styles.headerStatContent}>
+              <FaRupeeSign style={styles.headerStatIcon} />
+              <div>
+                <div style={styles.headerStatValue}>
+                  ₹{(dashboardData?.totalSales || 0).toLocaleString('en-IN')}
+                </div>
+                <div style={styles.headerStatLabel}>Total Sales</div>
+              </div>
             </div>
-            <FaBoxes style={styles.summaryIcon} />
+            <div style={styles.growthBadge}>
+               {dashboardData?.performance?.salesGrowth || 0}%
+            </div>
           </div>
-          <div style={styles.summaryCard}>
-            <div style={styles.summaryContent}>
-              <h3 style={styles.summaryTitle}>Pending Dispatch</h3>
-              <p style={styles.summaryChange}>
-                ₹{dashboardData.paidButNotDispatched.amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-              </p>
-              <p style={styles.summaryNumber}>{dashboardData.paidButNotDispatched.count} Orders</p>
+          
+          <div style={styles.headerStatCard}>
+            <div style={styles.headerStatContent}>
+              <FaBoxes style={styles.headerStatIcon} />
+              <div>
+                <div style={styles.headerStatValue}>
+                  {dashboardData?.totalOrders || 0}
+                </div>
+                <div style={styles.headerStatLabel}>Total Orders</div>
+              </div>
             </div>
-            <FaHourglassHalf style={styles.summaryIcon} />
-          </div>
-          <div style={styles.summaryCard}>
-            <div style={styles.summaryContent}>
-              <h3 style={styles.summaryTitle}>Dispatched</h3>
-              <p style={styles.summaryChange}>
-                ₹{dashboardData.dispatchedOrders.amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-              </p>
-              <p style={styles.summaryNumber}>{dashboardData.dispatchedOrders.count} Orders</p>
+            <div style={styles.growthBadge}>
+             {dashboardData?.performance?.orderGrowth || 0}%
             </div>
-            <FaTruck style={styles.summaryIcon} />
           </div>
         </div>
 
-        {/* Charts Section */}
-        <div style={styles.chartsSection}>
-          <div style={styles.chartCard}>
-            <h2 style={styles.sectionTitle}>
-              <FaChartLine style={styles.sectionIcon} /> Order Status (By Count)
-            </h2>
-            {pieData ? (
-              <div style={{ height: '200px', position: 'relative' }}>
-                <Pie
-                  data={pieData.counts}
+        {/* Main Dashboard Grid */}
+        <div style={styles.dashboardGrid}>
+          {/* Left Column */}
+          <div style={styles.column}>
+            {/* Last Five Week Sales */}
+            <div style={styles.card}>
+              <div style={styles.cardHeader}>
+                <FaChartLine style={styles.cardIcon} />
+                <h3 style={styles.cardTitle}>Last Five Week Sales</h3>
+                <div style={styles.growthIndicator}>
+                  {dashboardData?.lastFiveWeeks?.growth || 0}%
+                </div>
+              </div>
+              <div style={styles.chartContainer}>
+                <Line
+                  data={getLastFiveWeeksChartData()}
                   options={{
                     responsive: true,
                     maintainAspectRatio: false,
                     plugins: {
-                      legend: { position: 'bottom' },
-                      tooltip: {
-                        callbacks: {
-                          label: (context) => `${context.label}: ${context.raw} orders`
+                      legend: { display: false }
+                    },
+                    scales: {
+                      y: {
+                        beginAtZero: true,
+                        ticks: {
+                          callback: function(value) {
+                            return '₹' + (value / 1000).toFixed(0) + 'K';
+                          }
                         }
                       }
                     }
                   }}
                 />
               </div>
-            ) : (
-              <div style={styles.chartPlaceholder}>Loading chart...</div>
-            )}
-          </div>
+            </div>
 
-          <div style={styles.chartCard}>
-            <h2 style={styles.sectionTitle}>
-              <FaMoneyBillWave style={styles.sectionIcon} /> Order Value (₹)
-            </h2>
-            {pieData ? (
-              <div style={{ height: '200px', position: 'relative' }}>
-                <Pie
-                  data={pieData.amounts}
+            {/* Date Wise Sales */}
+            <div style={styles.card}>
+              <div style={styles.cardHeader}>
+                <FaChartBar style={styles.cardIcon} />
+                <h3 style={styles.cardTitle}>Date Wise Sales</h3>
+              </div>
+              <div style={styles.chartContainer}>
+                <Bar
+                  data={getDateWiseSalesChartData()}
                   options={{
                     responsive: true,
                     maintainAspectRatio: false,
                     plugins: {
-                      legend: { position: 'bottom' },
-                      tooltip: {
-                        callbacks: {
-                          label: (context) => `${context.label}: ₹${context.raw.toLocaleString('en-IN')}`
+                      legend: { display: false }
+                    },
+                    scales: {
+                      y: {
+                        beginAtZero: true,
+                        ticks: {
+                          callback: function(value) {
+                            return '₹' + (value / 1000).toFixed(0) + 'K';
+                          }
                         }
                       }
                     }
                   }}
                 />
               </div>
-            ) : (
-              <div style={styles.chartPlaceholder}>Loading chart...</div>
-            )}
+            </div>
+          </div>
+
+          {/* Middle Column */}
+          <div style={styles.column}>
+            {/* Dashboard Performance */}
+            <div style={styles.performanceCard}>
+              <h3 style={styles.performanceTitle}>Dashboard Performance</h3>
+              <div style={styles.performanceMetrics}>
+                <div style={styles.performanceMetric}>
+                  <div style={styles.metricValue}>
+                    {dashboardData?.performance?.salesGrowth || 0}%
+                  </div>
+                  <div style={styles.metricLabel}>Sales Growth</div>
+                </div>
+                <div style={styles.performanceMetric}>
+                  <div style={styles.metricValue}>
+                    {dashboardData?.performance?.orderGrowth || 0}%
+                  </div>
+                  <div style={styles.metricLabel}>Order Growth</div>
+                </div>
+                <div style={styles.performanceMetric}>
+                  <div style={styles.metricValue}>
+                    {dashboardData?.performance?.customerGrowth || 0}%
+                  </div>
+                  <div style={styles.metricLabel}>Customer Growth</div>
+                </div>
+              </div>
+            </div>
+
+            {/* Last Seven Days Sales */}
+            <div style={styles.card}>
+              <div style={styles.cardHeader}>
+                <FaCalendarAlt style={styles.cardIcon} />
+                <h3 style={styles.cardTitle}>Last Seven Days Sales</h3>
+              </div>
+              <div style={styles.chartContainer}>
+                <Line
+                  data={getLastSevenDaysChartData()}
+                  options={{
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                      legend: { display: false }
+                    },
+                    scales: {
+                      y: {
+                        beginAtZero: true,
+                        ticks: {
+                          callback: function(value) {
+                            return '₹' + (value / 1000).toFixed(0) + 'K';
+                          }
+                        }
+                      }
+                    }
+                  }}
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Right Column */}
+          <div style={styles.column}>
+            {/* Top 10 Products */}
+            <div style={styles.card}>
+              <div style={styles.cardHeader}>
+                <FaStar style={styles.cardIcon} />
+                <h3 style={styles.cardTitle}>Top 10 Products Sales</h3>
+              </div>
+              <div style={styles.productsList}>
+                {dashboardData?.topProducts?.map((product, index) => (
+                  <div key={index} style={styles.productItem}>
+                    <div style={styles.productRank}>#{index + 1}</div>
+                    <div style={styles.productInfo}>
+                      <div style={styles.productName}>{product.name}</div>
+                      <div style={styles.productSales}>{product.sales} units</div>
+                    </div>
+                    <div style={styles.productBar}>
+                      <div 
+                        style={{
+                          ...styles.productBarFill,
+                          width: `${(product.sales / 609) * 100}%` // 609 is max sales
+                        }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
         </div>
 
-        {/* Bottom Section */}
-        <div style={styles.bottomSection}>
-          {/* Highest Payment */}
-          <div style={styles.bottomSectionItem}>
-            <h2 style={styles.sectionTitle}>
-              <FaFire style={{ ...styles.sectionIcon, color: "#D4AF37" }} /> Highest Payments
-            </h2>
-            <div style={styles.topSellingContainer}>
-              {pendingDispatchOrders.length > 0 ? (
-                pendingDispatchOrders.map((order, index) => (
-                  <div key={index} style={styles.topSellingItem}>
-                    <div style={styles.topSellingRank}>#{index + 1}</div>
-                    <div style={styles.topSellingContent}>
-                      <div style={{ fontWeight: "600", fontSize: "14px" }}>{order.orderId}</div>
-                      <div style={{ fontSize: "12px", color: "#666" }}>
-                        {order.firstName} {order.lastName}
-                      </div>
-                    </div>
-                    <div style={styles.topSellingStock}>
-                      ₹{order.payableAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                    </div>
-                  </div>
-                ))
-              ) : (
-                <div style={{ textAlign: "center", color: "#999", padding: "20px" }}>
-                  No high-value orders
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Recent Orders */}
-          <div style={styles.bottomSectionItem}>
-            <h2 style={styles.sectionTitle}>
-              <FaClipboardList style={styles.sectionIcon} /> Recent Orders
-            </h2>
-            <div style={styles.ordersContainer}>
-              {recentOrders.map(order => (
-                <div key={order.id} style={styles.orderItem}>
-                  <div>
-                    <div style={{ fontWeight: "600", fontSize: "14px" }}>Order #{order.id}</div>
-                    <div style={{ fontSize: "12px", color: "#666" }}>
-                      {order.customer} • {new Date(order.date).toLocaleDateString("en-GB")}
-                    </div>
-                  </div>
-                  <div style={{ textAlign: "right" }}>
-                    <div style={{ fontWeight: "600", fontSize: "14px" }}>
-                      ₹{order.amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                    </div>
-                    <div style={{
-                      fontSize: "12px",
-                      color: "#D4AF37",
-                      fontWeight: "600"
-                    }}>
-                      Processing
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
+        {/* Footer with timestamp */}
+        <div style={styles.footer}>
+          <div style={styles.timestamp}>
+            <FaCalendarAlt style={{ marginRight: '8px' }} />
+            Date Time: Saturday 01-03-2014 12:15:40 PM
           </div>
         </div>
       </div>
@@ -309,15 +373,15 @@ return (
   );
 };
 
-// ===== HARI SILK STYLES =====
+// ===== UPDATED STYLES =====
 const styles = {
   container: {
-    fontFamily: "'Lora', serif",
-    padding: "24px",
-    maxWidth: "1400px",
-    margin: "80px auto 40px",
-    color: "#1a1a1a",
-  },
+      padding: "10px",
+      fontFamily: "'Lora', serif",
+      color: "#1a1a1a",
+      maxWidth: "100%",
+      
+    },
   loading: {
     display: "flex",
     justifyContent: "center",
@@ -326,153 +390,200 @@ const styles = {
     fontSize: "16px",
     color: "#666",
   },
-  summaryGrid: {
+  headerStats: {
     display: "grid",
-    gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))",
-    gap: "24px",
-    marginBottom: "32px",
+    gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
+    gap: "20px",
+    marginBottom: "24px",
   },
-  summaryCard: {
-    background: "rgba(255, 255, 255, 0.85)",
-    backdropFilter: "blur(8px)",
-    WebkitBackdropFilter: "blur(8px)",
+  headerStatCard: {
+    background: "linear-gradient(135deg, #D4AF37, #F4D03F)",
     borderRadius: "16px",
     padding: "24px",
-    boxShadow: "0 6px 20px rgba(0, 0, 0, 0.08)",
-    border: "1px solid rgba(212, 175, 55, 0.2)",
+    color: "#000",
     display: "flex",
     justifyContent: "space-between",
     alignItems: "center",
-    transition: "all 0.3s ease",
+    boxShadow: "0 8px 25px rgba(212, 175, 55, 0.3)",
   },
-  summaryContent: {
+  headerStatContent: {
+    display: "flex",
+    alignItems: "center",
+    gap: "16px",
+  },
+  headerStatIcon: {
+    fontSize: "42px",
+    opacity: 0.9,
+  },
+  headerStatValue: {
+    fontSize: "32px",
+    fontWeight: "bold",
+    fontFamily: "'Playfair Display', serif",
+  },
+  headerStatLabel: {
+    fontSize: "16px",
+    opacity: 0.8,
+    fontWeight: "600",
+  },
+  growthBadge: {
+    background: "rgba(255, 255, 255, 0.9)",
+    padding: "8px 16px",
+    borderRadius: "20px",
+    fontSize: "14px",
+    fontWeight: "bold",
+    display: "flex",
+    alignItems: "center",
+    gap: "6px",
+  },
+  dashboardGrid: {
+    display: "grid",
+    gridTemplateColumns: "1fr 1fr 1fr",
+    gap: "24px",
+    marginBottom: "24px",
+  },
+  column: {
     display: "flex",
     flexDirection: "column",
-  },
-  summaryTitle: {
-    fontSize: "18px",
-    fontWeight: "600",
-    margin: "0",
-    color: "#333",
-    fontFamily: "'Playfair Display', serif",
-  },
-  summaryNumber: {
-    fontSize: "16px",
-    fontWeight: "500",
-    margin: "6px 0 0",
-    color: "#1a1a1a",
-  },
-  summaryChange: {
-    fontSize: "22px",
-    color: "#D4AF37",
-    fontWeight: "700",
-    fontFamily: "'Playfair Display', serif",
-  },
-  summaryIcon: {
-    fontSize: "36px",
-    color: "#D4AF37",
-  },
-  chartsSection: {
-    display: "grid",
-    gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))",
     gap: "24px",
-    marginBottom: "32px",
   },
-  chartCard: {
-    background: "rgba(255, 255, 255, 0.85)",
+  card: {
+    background: "rgba(255, 255, 255, 0.95)",
     backdropFilter: "blur(8px)",
-    WebkitBackdropFilter: "blur(8px)",
     borderRadius: "16px",
     padding: "20px",
     boxShadow: "0 6px 20px rgba(0, 0, 0, 0.08)",
     border: "1px solid rgba(212, 175, 55, 0.2)",
   },
-  sectionTitle: {
-    fontSize: "18px",
-    fontWeight: "700",
-    color: "#1a1a1a",
-    margin: "0 0 16px 0",
-    display: "flex",
-    alignItems: "center",
-    gap: "10px",
+  performanceCard: {
+    background: "linear-gradient(135deg, #667eea 0%, #764ba2 100%)",
+    borderRadius: "16px",
+    padding: "24px",
+    color: "white",
+    boxShadow: "0 8px 25px rgba(102, 126, 234, 0.3)",
+  },
+  performanceTitle: {
+    fontSize: "20px",
+    fontWeight: "bold",
+    marginBottom: "20px",
+    textAlign: "center",
     fontFamily: "'Playfair Display', serif",
   },
-  sectionIcon: {
+  performanceMetrics: {
+    display: "flex",
+    justifyContent: "space-around",
+    alignItems: "center",
+  },
+  performanceMetric: {
+    textAlign: "center",
+  },
+  metricValue: {
+    fontSize: "28px",
+    fontWeight: "bold",
+    marginBottom: "8px",
+  },
+  metricLabel: {
+    fontSize: "14px",
+    opacity: 0.9,
+  },
+  cardHeader: {
+    display: "flex",
+    alignItems: "center",
+    gap: "12px",
+    marginBottom: "16px",
+  },
+  cardIcon: {
     fontSize: "20px",
     color: "#D4AF37",
   },
-  chartPlaceholder: {
+  cardTitle: {
+    fontSize: "18px",
+    fontWeight: "bold",
+    margin: 0,
+    fontFamily: "'Playfair Display', serif",
+    flex: 1,
+  },
+  growthIndicator: {
+    background: "rgba(212, 175, 55, 0.1)",
+    padding: "6px 12px",
+    borderRadius: "12px",
+    fontSize: "14px",
+    fontWeight: "bold",
+    color: "#D4AF37",
     display: "flex",
-    justifyContent: "center",
     alignItems: "center",
+    gap: "4px",
+  },
+  chartContainer: {
     height: "200px",
-    color: "#999",
-    fontStyle: "italic",
+    position: "relative",
   },
-  bottomSection: {
-    display: "grid",
-    gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))",
-    gap: "24px",
-  },
-  bottomSectionItem: {
-    background: "rgba(255, 255, 255, 0.85)",
-    backdropFilter: "blur(8px)",
-    WebkitBackdropFilter: "blur(8px)",
-    borderRadius: "16px",
-    padding: "20px",
-    boxShadow: "0 6px 20px rgba(0, 0, 0, 0.08)",
-    border: "1px solid rgba(212, 175, 55, 0.2)",
-  },
-  topSellingContainer: {
+  productsList: {
     display: "flex",
     flexDirection: "column",
     gap: "12px",
+    maxHeight: "400px",
+    overflowY: "auto",
   },
-  topSellingItem: {
+  productItem: {
     display: "flex",
     alignItems: "center",
-    padding: "14px",
-    borderRadius: "12px",
-    backgroundColor: "rgba(212, 175, 55, 0.08)",
-    border: "1px solid rgba(212, 175, 55, 0.2)",
-    transition: "all 0.25s ease",
+    gap: "12px",
+    padding: "12px",
+    borderRadius: "8px",
+    backgroundColor: "rgba(245, 245, 245, 0.6)",
+    border: "1px solid #eee",
   },
-  topSellingRank: {
-    width: "30px",
-    height: "30px",
+  productRank: {
+    width: "28px",
+    height: "28px",
     borderRadius: "50%",
     backgroundColor: "#D4AF37",
     color: "#000",
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
-    marginRight: "14px",
-    fontSize: "14px",
+    fontSize: "12px",
     fontWeight: "bold",
     fontFamily: "'Montserrat', sans-serif",
   },
-  topSellingContent: {
+  productInfo: {
     flex: 1,
   },
-  topSellingStock: {
-    fontSize: "15px",
-    fontWeight: "700",
-    color: "#D4AF37",
+  productName: {
+    fontSize: "13px",
+    fontWeight: "600",
+    marginBottom: "2px",
   },
-  ordersContainer: {
-    display: "flex",
-    flexDirection: "column",
-    gap: "12px",
+  productSales: {
+    fontSize: "11px",
+    color: "#666",
   },
-  orderItem: {
-    display: "flex",
-    justifyContent: "space-between",
+  productBar: {
+    width: "60px",
+    height: "6px",
+    backgroundColor: "#e0e0e0",
+    borderRadius: "3px",
+    overflow: "hidden",
+  },
+  productBarFill: {
+    height: "100%",
+    backgroundColor: "#D4AF37",
+    borderRadius: "3px",
+    transition: "width 0.3s ease",
+  },
+  footer: {
+    textAlign: "center",
+    padding: "16px",
+    color: "#666",
+    fontSize: "14px",
+  },
+  timestamp: {
+    display: "inline-flex",
     alignItems: "center",
-    padding: "14px",
-    borderRadius: "12px",
-    backgroundColor: "rgba(245, 245, 245, 0.6)",
-    border: "1px solid #eee",
-    transition: "all 0.25s ease",
+    background: "rgba(255, 255, 255, 0.8)",
+    padding: "8px 16px",
+    borderRadius: "8px",
+    border: "1px solid rgba(212, 175, 55, 0.2)",
   },
 };
 

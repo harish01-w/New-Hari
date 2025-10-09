@@ -80,8 +80,8 @@ const fetchCategories = async () => {
     // Prepare payload as per new API spec
     const payload = {
       CategoryName: categoryName.trim(),
-      Description: "-", // or use a state for description if needed later
-      ID: editId ? String(editId) : "", // ID must be string; empty for new
+     
+      ID: editId ? String(editId) : 0, // ID must be string; empty for new
     };
 
     const response = await axios.post(
@@ -97,7 +97,7 @@ const fetchCategories = async () => {
 
     // Check success (adjust based on actual API response structure)
     if (response.data.statusCode === 200 || response.data.success) {
-      setSuccessMessage(response.data.statusDesc || "Category saved successfully");
+      setSuccessMessage(response.data.statusDesc );
       setShowSuccessPopup(true);
       await fetchCategories();
       setCategoryName("");
@@ -244,15 +244,17 @@ const fetchCategories = async () => {
       boxShadow: "0 4px 12px rgba(212, 175, 55, 0.3)",
       minWidth: "140px",
     },
-    tableContainer: {
-      backgroundColor: "rgba(255, 255, 255, 0.85)",
-      backdropFilter: "blur(6px)",
-      WebkitBackdropFilter: "blur(6px)",
-      borderRadius: "12px",
-      overflow: "hidden",
-      boxShadow: "0 6px 20px rgba(0, 0, 0, 0.08)",
-      border: "1px solid rgba(212, 175, 55, 0.2)",
-    },
+   tableContainer: {
+  backgroundColor: "rgba(255, 255, 255, 0.85)",
+  backdropFilter: "blur(6px)",
+  WebkitBackdropFilter: "blur(6px)",
+  borderRadius: "12px",
+  overflow: "hidden",
+  boxShadow: "0 6px 20px rgba(0, 0, 0, 0.08)",
+  border: "1px solid rgba(212, 175, 55, 0.2)",
+  maxHeight: "500px", // 👈 SET MAX HEIGHT HERE
+  overflowY: "auto",  // 👈 ENABLE VERTICAL SCROLL
+},
     table: {
       width: "100%",
       borderCollapse: "collapse",
@@ -268,7 +270,7 @@ const fetchCategories = async () => {
       fontFamily: "'Playfair Display', serif",
     },
     td: {
-      padding: "12px",
+      padding: "10px",
       textAlign: "center",
       fontSize: "14px",
       border: "1px solid rgba(212, 175, 55, 0.15)",
@@ -279,8 +281,8 @@ const fetchCategories = async () => {
       paddingLeft: "20px",
     },
     actionButton: {
-      width: "32px",
-      height: "32px",
+      width: "23px",
+      height: "23px",
       borderRadius: "50%",
       border: "none",
       display: "flex",
@@ -288,7 +290,7 @@ const fetchCategories = async () => {
       justifyContent: "center",
       cursor: "pointer",
       transition: "all 0.2s ease",
-      fontSize: "16px",
+      fontSize: "20px",
     },
     editButton: {
       backgroundColor: "#e0e0e0",
@@ -470,64 +472,72 @@ const fetchCategories = async () => {
         </div>
 
         <div style={styles.tableContainer}>
-          <table style={styles.table}>
-            <thead>
-              <tr>
-                <th style={styles.th}>S.No</th>
-                <th style={styles.th}>Category No</th>
-                <th style={styles.th}>Category Name</th>
-                <th style={styles.th}>Created By</th>
-                <th style={styles.th}>Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {categories.length === 0 ? (
-                <tr>
-                  <td colSpan="5" style={styles.noData}>
-                    No categories found
-                  </td>
-                </tr>
-              ) : (
-                categories.map((category, index) => (
-                  <tr key={category.id}>
-                    <td style={styles.td}>{index + 1}</td>
-                    <td style={styles.td}>{category.categoryID}</td>
-                    <td style={{ ...styles.td, ...styles.tdLeft }}>{category.categoryName}</td>
-                    <td style={styles.td}>{category.crT_BY || "-"}</td>
-                    <td style={styles.td}>
-                      <div style={{ display: "flex", justifyContent: "center", gap: "10px" }}>
-                        <button
-                          onClick={() => handleEdit(category)}
-                          disabled={isLoading}
-                          style={{
-                            ...styles.actionButton,
-                            ...styles.editButton,
-                            opacity: isLoading ? 0.6 : 1,
-                          }}
-                          title="Edit"
-                        >
-                          <FiEdit />
-                        </button>
-                        <button
-                          onClick={() => handleDelete(category.id)}
-                          disabled={isLoading}
-                          style={{
-                            ...styles.actionButton,
-                            ...styles.deleteButton,
-                            opacity: isLoading ? 0.6 : 1,
-                          }}
-                          title="Delete"
-                        >
-                          <FiTrash />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+  <table style={{ ...styles.table, width: "100%", tableLayout: "fixed" }}>
+    <thead>
+      <tr>
+        <th style={styles.th}>S.No</th>
+        <th style={styles.th}>Category No</th>
+        <th style={styles.th}>Category Name</th>
+        <th style={styles.th}>Created By</th>
+        <th style={styles.th}>Action</th>
+      </tr>
+    </thead>
+  </table>
+
+  <div style={{ 
+    maxHeight: "450px", // Slightly less than container to account for header
+    overflowY: "auto" 
+  }}>
+    <table style={{ ...styles.table, width: "100%", tableLayout: "fixed" }}>
+      <tbody>
+        {categories.length === 0 ? (
+          <tr>
+            <td colSpan="5" style={styles.noData}>
+              No categories found
+            </td>
+          </tr>
+        ) : (
+          categories.map((category, index) => (
+            <tr key={category.id}>
+              <td style={styles.td}>{index + 1}</td>
+              <td style={styles.td}>{category.categoryID}</td>
+              <td style={{ ...styles.td, ...styles.tdLeft }}>{category.categoryName}</td>
+              <td style={styles.td}>{category.crT_BY || "-"}</td>
+              <td style={styles.td}>
+                <div style={{ display: "flex", justifyContent: "center", gap: "10px" }}>
+                  <button
+                    onClick={() => handleEdit(category)}
+                    disabled={isLoading}
+                    style={{
+                      ...styles.actionButton,
+                      ...styles.editButton,
+                      opacity: isLoading ? 0.6 : 1,
+                    }}
+                    title="Edit"
+                  >
+                    <FiEdit />
+                  </button>
+                  <button
+                    onClick={() => handleDelete(category.id)}
+                    disabled={isLoading}
+                    style={{
+                      ...styles.actionButton,
+                      ...styles.deleteButton,
+                      opacity: isLoading ? 0.6 : 1,
+                    }}
+                    title="Delete"
+                  >
+                    <FiTrash />
+                  </button>
+                </div>
+              </td>
+            </tr>
+          ))
+        )}
+      </tbody>
+    </table>
+  </div>
+</div>
       </div>
     </>
   );

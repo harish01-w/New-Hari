@@ -5,10 +5,7 @@ import axios from "axios";
 import localforage from "localforage";
 import API_BASE_URL from "./apiConfig";
 
-// ... (imports remain the same)
-
 const AdminProduct = () => {
-  // ✅ Removed unused states: openingStock, pieces, ratePer, unitOfSale, selectedUnitId
   const [productName, setProductName] = useState("");
   const [productPrice, setProductPrice] = useState("");
   const [discount, setDiscount] = useState("");
@@ -29,8 +26,6 @@ const AdminProduct = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [previewUrl, setPreviewUrl] = useState("");
 
-  // ✅ Removed useEffect for unitOfSale
-
   // Fetch categories
   useEffect(() => {
     const fetchCategories = async () => {
@@ -38,9 +33,8 @@ const AdminProduct = () => {
         const token = await localforage.getItem("jwtToken");
         if (!token) throw new Error("No token");
 
-        const response = await axios.get(`${API_BASE_URL}api/Crackers/GetCategories`, {
+        const response = await axios.get(`${API_BASE_URL}api/Category/GetCategories`, {
           headers: { Authorization: `Bearer ${token}` },
-          params: { CompanyId: 2 },
         });
 
         const categoriesData = (response.data?.data || [])
@@ -66,12 +60,12 @@ const AdminProduct = () => {
         const token = await localforage.getItem("jwtToken");
         if (!token) throw new Error("No token");
 
-        const response = await axios.get(`${API_BASE_URL}api/Crackers/GetProductSummary`, {
+        const response = await axios.get(`${API_BASE_URL}api/Category/GetProducts`, {
           headers: { Authorization: `Bearer ${token}` },
-          params: { CompanyId: 2 },
+         
         });
 
-        setProducts(response.data?.result || []);
+       setProducts(response.data?.data || []);
       } catch (err) {
         setError("Failed to load products");
       } finally {
@@ -90,36 +84,49 @@ const AdminProduct = () => {
       if (!token) throw new Error("No token");
 
       const formData = new FormData();
-      formData.append("CategoryId", selectedCategory);
+      formData.append("CategoryID", selectedCategory);
       formData.append("ProdName", productName.trim());
-      formData.append("ProdPrice", parseFloat(productPrice));
-      formData.append("DiscountPercentage", parseFloat(discount) || 0);
-      formData.append("companyId", 2);
-      formData.append("expiryDate", expiryDate);
+      formData.append("Price", parseFloat(productPrice));
+      formData.append("DiscountPrice", parseFloat(discount) || 0);
+      
+      // Only pass ID when editing, for new product don't include it or pass 0
+      if (editId) {
+        formData.append("ID", editId);
+      } else {
+        formData.append("ID", 0); // Pass 0 for new products
+      }
 
       if (image && typeof image !== "string") {
-        formData.append("ProdImage", image);
+        formData.append("ImageFile", image);
       }
       if (typeof image === "string" && image.trim() !== "") {
-        formData.append("ProdImageUrl", image.trim());
+        formData.append("ImageFile", image.trim());
       }
-      if (editId) formData.append("id", editId);
 
-      await axios.post(`${API_BASE_URL}api/Crackers/AddOrUpdateProduct`, formData, {
+      const response = await axios.post(`${API_BASE_URL}api/Category/AddOrUpdateProductInfo`, formData, {
         headers: {
           Authorization: `Bearer ${token}`,
           "Content-Type": "multipart/form-data",
         },
       });
 
-      const productsResponse = await axios.get(`${API_BASE_URL}api/Crackers/GetProductSummary`, {
-        params: { companyId: 2 },
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      // Check API response for success message
+      if (response.data && response.data.statusCode === 200) {
+        // Refresh products list
+        const productsResponse = await axios.get(`${API_BASE_URL}api/Category/GetProducts`, {
+    
+          headers: { Authorization: `Bearer ${token}` },
+        });
 
-      setProducts(productsResponse.data?.result || []);
-      resetForm();
-      alert(`Product ${editId ? "updated" : "added"} successfully!`);
+        setProducts(productsResponse.data?.result || []);
+        resetForm();
+        
+        // Use success message from API response
+        const successMessage = response.data.statusDesc || `Product ${editId ? "updated" : "added"} successfully!`;
+        alert(successMessage);
+      } else {
+        throw new Error(response.data?.statusDesc );
+      }
     } catch (error) {
       if (error.response?.status === 401) {
         alert("Session expired. Please log in again.");
@@ -141,6 +148,10 @@ const AdminProduct = () => {
       alert("Please select a category.");
       return false;
     }
+    if (!productPrice || isNaN(productPrice) || parseFloat(productPrice) <= 0) {
+      alert("Please enter a valid price.");
+      return false;
+    }
     return true;
   };
 
@@ -157,7 +168,6 @@ const AdminProduct = () => {
     if (fileInput) fileInput.value = "";
   };
 
-  // ✅ Updated handleEdit: removed unit/pieces/stock
   const handleEdit = async (id) => {
     try {
       setIsLoading(true);
@@ -192,44 +202,44 @@ const AdminProduct = () => {
     }
   };
 
- const handleImageChange = (e) => {
-  const file = e.target.files?.[0];
-  if (!file) return;
-  if (file.size > 300 * 1024) {
-    alert("Image must be smaller than 300KB");
-    return;
-  }
-  setImage(file);
-  setPreviewUrl(URL.createObjectURL(file));
-};
-
-const handleDelete = async (id) => {
-  if (!window.confirm("Are you sure you want to delete this product?")) return;
-
-  try {
-    const token = await localforage.getItem("jwtToken");
-    if (!token) {
-      alert("Not authenticated.");
-      window.location.href = "/login";
+  const handleImageChange = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 300 * 1024) {
+      alert("Image must be smaller than 300KB");
       return;
     }
+    setImage(file);
+    setPreviewUrl(URL.createObjectURL(file));
+  };
 
-    const deleteResponse = await axios.post(
-      `${API_BASE_URL}api/Crackers/DeleteProduct`,
-      { productId: id },
-      { headers: { Authorization: `Bearer ${token}` } }
-    );
+  const handleDelete = async (id) => {
+    if (!window.confirm("Are you sure you want to delete this product?")) return;
 
-    if (deleteResponse.data.statusCode === 200) {
-      setProducts(prev => prev.filter(p => p.id !== id));
-      alert("Product deleted successfully!");
-    } else {
-      throw new Error(deleteResponse.data.statusDesc);
+    try {
+      const token = await localforage.getItem("jwtToken");
+      if (!token) {
+        alert("Not authenticated.");
+        window.location.href = "/login";
+        return;
+      }
+
+      const deleteResponse = await axios.post(
+        `${API_BASE_URL}api/Crackers/DeleteProduct`,
+        { productId: id },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+
+      if (deleteResponse.data.statusCode === 200) {
+        setProducts(prev => prev.filter(p => p.id !== id));
+        alert("Product deleted successfully!");
+      } else {
+        throw new Error(deleteResponse.data.statusDesc);
+      }
+    } catch (error) {
+      alert(error.response?.data?.statusDesc || "Failed to delete product.");
     }
-  } catch (error) {
-    alert(error.response?.data?.statusDesc || "Failed to delete product.");
-  }
-};
+  };
 
   const filteredCategories = categories.filter(cat =>
     cat.name.toLowerCase().includes(categorySearch.toLowerCase())
@@ -242,7 +252,6 @@ const handleDelete = async (id) => {
       fontFamily: "'Lora', serif",
       color: "#1a1a1a",
       maxWidth: "100%",
-      
     },
     title: {
       fontSize: "24px",
@@ -265,17 +274,16 @@ const handleDelete = async (id) => {
     filterRow: {
       display: "flex",
       flexWrap: "wrap",
-      gap: "10px",
-      alignItems: "center",
-      justifyContent: "center",
+      gap: "15px",
+      alignItems: "flex-end",
     },
-        filterGroup: {
-  display: "flex",
-  flexDirection: "column",
-  gap: "10px",
-  flex: "1 1 220px", // slightly wider
-  minWidth: "200px", // was 180px
-},
+    filterGroup: {
+      display: "flex",
+      flexDirection: "column",
+      gap: "8px",
+      flex: "1 1 180px",
+      minWidth: "150px",
+    },
     filterLabel: {
       fontWeight: "600",
       fontSize: "14px",
@@ -339,8 +347,15 @@ const handleDelete = async (id) => {
       fontSize: "14px",
       fontFamily: "'Lora', serif",
     },
+    addButtonContainer: {
+      display: "flex",
+      alignItems: "flex-end",
+      justifyContent: "flex-end",
+      flex: "1 1 150px",
+      minWidth: "150px",
+    },
     addButton: {
-      padding: "10px 24px",
+      padding: "12px 24px",
       backgroundColor: "#D4AF37",
       color: "#000",
       border: "none",
@@ -376,15 +391,17 @@ const handleDelete = async (id) => {
       fontWeight: "bold",
       cursor: "pointer",
     },
-    tableContainer: {
-      backgroundColor: "rgba(255, 255, 255, 0.85)",
-      backdropFilter: "blur(6px)",
-      WebkitBackdropFilter: "blur(6px)",
-      borderRadius: "12px",
-      overflow: "hidden",
-      boxShadow: "0 6px 20px rgba(0, 0, 0, 0.08)",
-      border: "1px solid rgba(212, 175, 55, 0.2)",
-    },
+     tableContainer: {
+  backgroundColor: "rgba(255, 255, 255, 0.85)",
+  backdropFilter: "blur(6px)",
+  WebkitBackdropFilter: "blur(6px)",
+  borderRadius: "12px",
+  overflow: "hidden",
+  boxShadow: "0 6px 20px rgba(0, 0, 0, 0.08)",
+  border: "1px solid rgba(212, 175, 55, 0.2)",
+  maxHeight: "500px", // 👈 SET MAX HEIGHT HERE
+  overflowY: "auto",  // 👈 ENABLE VERTICAL SCROLL
+},
     table: {
       width: "100%",
       borderCollapse: "collapse",
@@ -451,14 +468,14 @@ const handleDelete = async (id) => {
       <Layout />
 
       <div style={styles.container}>
-        <h2 style={styles.title}></h2>
+        <h2 style={styles.title}>Product Management</h2>
 
         {/* Form - ALL IN ONE ROW */}
         <div style={styles.formContainer}>
           <div style={styles.filterRow}>
             {/* Category */}
-          <div style={{ ...styles.filterGroup, marginRight: "30px" }}>
-  <label style={styles.filterLabel}>Category</label>
+            <div style={styles.filterGroup}>
+              <label style={styles.filterLabel}>Category</label>
               <div style={styles.dropdown}>
                 <div
                   style={styles.dropdownToggle}
@@ -525,6 +542,30 @@ const handleDelete = async (id) => {
               />
             </div>
 
+            {/* Price */}
+            <div style={styles.filterGroup}>
+              <label style={styles.filterLabel}>Price</label>
+              <input
+                type="number"
+                value={productPrice}
+                onChange={(e) => setProductPrice(e.target.value)}
+                style={styles.input}
+                placeholder="Enter the price"
+              />
+            </div>
+
+            {/* Discount */}
+            <div style={styles.filterGroup}>
+              <label style={styles.filterLabel}>Discount (%)</label>
+              <input
+                type="number"
+                value={discount}
+                onChange={(e) => setDiscount(e.target.value)}
+                style={styles.input}
+                placeholder="Enter discount percentage"
+              />
+            </div>
+
             {/* Image */}
             <div style={styles.filterGroup}>
               <label style={styles.filterLabel}>Image</label>
@@ -563,8 +604,8 @@ const handleDelete = async (id) => {
               </div>
             </div>
 
-            {/* Add Product Button - aligned to right */}
-            <div style={{ display: "flex", alignItems: "flex-end", height: "100%" }}>
+            {/* Add Product Button - Aligned to right end */}
+            <div style={styles.addButtonContainer}>
               <button
                 onClick={handleAddProduct}
                 disabled={isSubmitting}
@@ -615,49 +656,55 @@ const handleDelete = async (id) => {
                   </td>
                 </tr>
               ) : (
-                products.map((product, index) => (
-                  <tr key={product.productId}>
-                    <td style={styles.td}>{index + 1}</td>
-                    <td style={styles.td}>{product.productId}</td>
-                    <td style={{ ...styles.td, ...styles.tdLeft }}>{product.categoryName}</td>
-                    <td style={{ ...styles.td, ...styles.tdLeft }}>{product.prodName}</td>
-                    <td style={styles.td}>{parseFloat(product.prodPrice).toFixed(2)}</td>
-                    <td style={styles.td}>{product.discountPercentage || "0"}%</td>
-                    <td style={styles.td}>
-                      {product.prodImage?.trim() ? (
-                        <img
-                          src={
-                            product.prodImage.startsWith("http")
-                              ? product.prodImage
-                              : `${API_BASE_URL}${product.prodImage}`
-                          }
-                          alt="Product"
-                          style={styles.productImage}
-                        />
-                      ) : (
-                        <span style={{ color: "#999" }}>—</span>
-                      )}
-                    </td>
-                    <td style={styles.td}>
-                      <div style={{ display: "flex", justifyContent: "center", gap: "10px" }}>
-                        <button
-                          onClick={() => handleEdit(product.id)}
-                          style={{ ...styles.actionButton, ...styles.editButton }}
-                          title="Edit"
-                        >
-                          <FiEdit />
-                        </button>
-                        <button
-                          onClick={() => handleDelete(product.id)}
-                          style={{ ...styles.actionButton, ...styles.deleteButton }}
-                          title="Delete"
-                        >
-                          <FiTrash />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))
+              products.map((product, index) => (
+  <tr key={product.id}>
+    <td style={styles.td}>{index + 1}</td>
+    <td style={styles.td}>{product.id}</td>
+    <td style={{ ...styles.td, ...styles.tdLeft }}>
+      {categories.find(c => c.id === product.categoryID)?.name || '—'}
+    </td>
+    <td style={{ ...styles.td, ...styles.tdLeft }}>{product.prodName}</td>
+    <td style={styles.td}>{parseFloat(product.price).toFixed(2)}</td>
+    <td style={styles.td}>
+      {product.discountPrice ? 
+        (((product.price - product.discountPrice) / product.price) * 100).toFixed(1) 
+        : "0"}%
+    </td>
+    <td style={styles.td}>
+      {product.imagePath?.trim() ? (
+        <img
+          src={
+            product.imagePath.startsWith("http")
+              ? product.imagePath
+              : `${API_BASE_URL}${product.imagePath}`
+          }
+          alt="Product"
+          style={styles.productImage}
+        />
+      ) : (
+        <span style={{ color: "#999" }}>—</span>
+      )}
+    </td>
+    <td style={styles.td}>
+      <div style={{ display: "flex", justifyContent: "center", gap: "10px" }}>
+        <button
+          onClick={() => handleEdit(product.id)}
+          style={{ ...styles.actionButton, ...styles.editButton }}
+          title="Edit"
+        >
+          <FiEdit />
+        </button>
+        <button
+          onClick={() => handleDelete(product.id)}
+          style={{ ...styles.actionButton, ...styles.deleteButton }}
+          title="Delete"
+        >
+          <FiTrash />
+        </button>
+      </div>
+    </td>
+  </tr>
+))
               )}
             </tbody>
           </table>
@@ -666,7 +713,5 @@ const handleDelete = async (id) => {
     </>
   );
 };
-
-
 
 export default AdminProduct;
