@@ -12,9 +12,6 @@ const AdminCategory = () => {
   const [categories, setCategories] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
-  const [showErrorPopup, setShowErrorPopup] = useState(false);
-  const [successMessage, setSuccessMessage] = useState(null);
-  const [showSuccessPopup, setShowSuccessPopup] = useState(false);
   const navigate = useNavigate();
 
   localforage.config({
@@ -32,115 +29,55 @@ const AdminCategory = () => {
     fetchCategories();
   }, []);
 
-const fetchCategories = async () => {
-  try {
-    const token = await localforage.getItem("jwtToken");
-    if (!token) {
-      await handleUnauthorized();
-      return;
-    }
-
-    // ✅ Removed companyId param — API doesn't need it anymore
-    const response = await axios.get(
-      `${API_BASE_URL}api/Category/GetCategories`,
-      {
-        headers: { Authorization: `Bearer ${token}` },
-      }
-    );
-
-    if (response.data.statusCode === 200) {
-      setCategories(response.data.data || []);
-    } else {
-      throw new Error(response.data.statusDesc || "Failed to fetch categories");
-    }
-  } catch (err) {
-    console.error("Error fetching categories:", err);
-    setError("Unable to fetch categories");
-    setShowErrorPopup(true);
-  }
-};
-
-  const handleAddCategory = async () => {
-  if (!categoryName.trim()) {
-    setError("Please enter a category name");
-    setShowErrorPopup(true);
-    return;
-  }
-
-  try {
-    const token = await localforage.getItem("jwtToken");
-    if (!token) {
-      await handleUnauthorized();
-      return;
-    }
-
-    setIsLoading(true);
-    setError(null);
-
-    // Prepare payload as per new API spec
-    const payload = {
-      CategoryName: categoryName.trim(),
-     
-      ID: editId ? String(editId) : 0, // ID must be string; empty for new
-    };
-
-    const response = await axios.post(
-      `${API_BASE_URL}api/Category/AddOrUpdateCategoryInfo`,
-      payload,
-      {
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-      }
-    );
-
-    // Check success (adjust based on actual API response structure)
-    if (response.data.statusCode === 200 || response.data.success) {
-      setSuccessMessage(response.data.statusDesc );
-      setShowSuccessPopup(true);
-      await fetchCategories();
-      setCategoryName("");
-      setEditId(null);
-    } else {
-      throw new Error(response.data.statusDesc || "Failed to save category");
-    }
-  } catch (err) {
-    let errorMsg = "Network error occurred";
-    if (err.response?.status === 401) {
-      await handleUnauthorized();
-      return;
-    } else if (err.response?.data?.statusDesc) {
-      errorMsg = err.response.data.statusDesc;
-    } else if (err.response?.data?.message) {
-      errorMsg = err.response.data.message;
-    } else {
-      errorMsg = err.message;
-    }
-    setError(errorMsg);
-    setShowErrorPopup(true);
-  } finally {
-    setIsLoading(false);
-  }
-};
-
-  const handleDelete = async (id) => {
-    if (!window.confirm("Are you sure you want to delete this category?")) return;
-
+  const fetchCategories = async () => {
     try {
-      setIsLoading(true);
-      setError(null);
-      setSuccessMessage(null);
-
       const token = await localforage.getItem("jwtToken");
       if (!token) {
         await handleUnauthorized();
         return;
       }
 
+      const response = await axios.get(
+        `${API_BASE_URL}api/Category/GetCategories`,
+        {
+          headers: { Authorization: `Bearer ${token}` },
+        }
+      );
+
+      if (response.data.statusCode === 200) {
+        setCategories(response.data.data || []);
+      } else {
+        throw new Error(response.data.statusDesc || "Failed to fetch categories");
+      }
+    } catch (err) {
+      console.error("Error fetching categories:", err);
+      alert("Unable to fetch categories");
+    }
+  };
+
+  const handleAddCategory = async () => {
+    if (!categoryName.trim()) {
+      alert("Please enter a category name");
+      return;
+    }
+
+    try {
+      const token = await localforage.getItem("jwtToken");
+      if (!token) {
+        await handleUnauthorized();
+        return;
+      }
+
+      setIsLoading(true);
+
+      const payload = {
+        CategoryName: categoryName.trim(),
+        ID: editId ? String(editId) : 0,
+      };
+
       const response = await axios.post(
-        `${API_BASE_URL}api/Crackers/DeleteCategoryById`,
-        { id },
+        `${API_BASE_URL}api/Category/AddOrUpdateCategoryInfo`,
+        payload,
         {
           headers: {
             "Content-Type": "application/json",
@@ -149,9 +86,62 @@ const fetchCategories = async () => {
         }
       );
 
+      if (response.data.statusCode === 200 || response.data.success) {
+        const successMsg = response.data.statusDesc || 
+          `Category ${editId ? "updated" : "added"} successfully!`;
+        alert(successMsg); // ✅ Using native alert
+        await fetchCategories();
+        setCategoryName("");
+        setEditId(null);
+      } else {
+        throw new Error(response.data.statusDesc || "Failed to save category");
+      }
+    } catch (err) {
+      let errorMsg = "Network error occurred";
+      if (err.response?.status === 401) {
+        await handleUnauthorized();
+        return;
+      } else if (err.response?.data?.statusDesc) {
+        errorMsg = err.response.data.statusDesc;
+      } else if (err.response?.data?.message) {
+        errorMsg = err.response.data.message;
+      } else {
+        errorMsg = err.message;
+      }
+      alert(errorMsg); // ✅ Using native alert
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleDelete = async (id) => {
+    // ✅ Using native confirm dialog
+    const isConfirmed = window.confirm("Are you sure you want to delete this category?");
+    if (!isConfirmed) return;
+
+    try {
+      setIsLoading(true);
+
+      const token = await localforage.getItem("jwtToken");
+      if (!token) {
+        await handleUnauthorized();
+        return;
+      }
+
+      const response = await axios.post(
+        `${API_BASE_URL}api/Category/DeleteCategory`,
+        null,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+          params: { id },
+        }
+      );
+
       if (response.data.statusCode === 200) {
-        setSuccessMessage(response.data.statusDesc || "Category deleted successfully!");
-        setShowSuccessPopup(true);
+        const successMsg = response.data.statusDesc || "Category deleted successfully!";
+        alert(successMsg); // ✅ Using native alert
         await fetchCategories();
       } else {
         throw new Error(response.data.statusDesc || "Failed to delete category");
@@ -167,8 +157,7 @@ const fetchCategories = async () => {
       } else if (err.message) {
         errorMsg = err.message;
       }
-      setError(errorMsg);
-      setShowErrorPopup(true);
+      alert(errorMsg); // ✅ Using native alert
     } finally {
       setIsLoading(false);
     }
@@ -186,7 +175,6 @@ const fetchCategories = async () => {
       fontFamily: "'Lora', serif",
       color: "#1a1a1a",
       maxWidth: "100%",
-      
     },
     title: {
       fontSize: "24px",
@@ -244,17 +232,17 @@ const fetchCategories = async () => {
       boxShadow: "0 4px 12px rgba(212, 175, 55, 0.3)",
       minWidth: "140px",
     },
-   tableContainer: {
-  backgroundColor: "rgba(255, 255, 255, 0.85)",
-  backdropFilter: "blur(6px)",
-  WebkitBackdropFilter: "blur(6px)",
-  borderRadius: "12px",
-  overflow: "hidden",
-  boxShadow: "0 6px 20px rgba(0, 0, 0, 0.08)",
-  border: "1px solid rgba(212, 175, 55, 0.2)",
-  maxHeight: "500px", // 👈 SET MAX HEIGHT HERE
-  overflowY: "auto",  // 👈 ENABLE VERTICAL SCROLL
-},
+    tableContainer: {
+      backgroundColor: "rgba(255, 255, 255, 0.85)",
+      backdropFilter: "blur(6px)",
+      WebkitBackdropFilter: "blur(6px)",
+      borderRadius: "12px",
+      overflow: "hidden",
+      boxShadow: "0 6px 20px rgba(0, 0, 0, 0.08)",
+      border: "1px solid rgba(212, 175, 55, 0.2)",
+      maxHeight: "500px",
+      overflowY: "auto",
+    },
     table: {
       width: "100%",
       borderCollapse: "collapse",
@@ -322,123 +310,9 @@ const fetchCategories = async () => {
     },
   };
 
-  // ===== POPUPS =====
-  const Overlay = () => (
-    <div
-      style={{
-        position: "fixed",
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
-        backgroundColor: "rgba(0, 0, 0, 0.6)",
-        zIndex: 999,
-      }}
-    />
-  );
-
-  const ErrorPopup = () => (
-    <div
-      style={{
-        position: "fixed",
-        top: "50%",
-        left: "50%",
-        transform: "translate(-50%, -50%)",
-        backgroundColor: "#fff9f9",
-        color: "#c62828",
-        padding: "24px",
-        borderRadius: "12px",
-        boxShadow: "0 10px 30px rgba(0, 0, 0, 0.2)",
-        zIndex: 1000,
-        minWidth: "320px",
-        maxWidth: "90%",
-        textAlign: "center",
-        border: "1px solid #ffcdd2",
-        fontFamily: "'Lora', serif",
-      }}
-    >
-      <div style={{ fontSize: "20px", fontWeight: "700", marginBottom: "12px" }}>
-        Error
-      </div>
-      <div style={{ marginBottom: "20px", lineHeight: 1.5 }}>{error}</div>
-      <button
-        onClick={() => setShowErrorPopup(false)}
-        style={{
-          backgroundColor: "#c62828",
-          color: "white",
-          border: "none",
-          padding: "10px 20px",
-          borderRadius: "28px",
-          cursor: "pointer",
-          fontSize: "15px",
-          fontWeight: "600",
-          fontFamily: "'Montserrat', sans-serif",
-        }}
-      >
-        OK
-      </button>
-    </div>
-  );
-
-  const SuccessPopup = () => (
-    <div
-      style={{
-        position: "fixed",
-        top: "50%",
-        left: "50%",
-        transform: "translate(-50%, -50%)",
-        backgroundColor: "#f8fff8",
-        color: "#2e7d32",
-        padding: "24px",
-        borderRadius: "12px",
-        boxShadow: "0 10px 30px rgba(0, 0, 0, 0.2)",
-        zIndex: 1000,
-        minWidth: "320px",
-        maxWidth: "90%",
-        textAlign: "center",
-        border: "1px solid #c8e6c9",
-        fontFamily: "'Lora', serif",
-      }}
-    >
-      <div style={{ fontSize: "20px", fontWeight: "700", marginBottom: "12px" }}>
-        Success
-      </div>
-      <div style={{ marginBottom: "20px", lineHeight: 1.5 }}>{successMessage}</div>
-      <button
-        onClick={() => setShowSuccessPopup(false)}
-        style={{
-          backgroundColor: "#2e7d32",
-          color: "white",
-          border: "none",
-          padding: "10px 20px",
-          borderRadius: "28px",
-          cursor: "pointer",
-          fontSize: "15px",
-          fontWeight: "600",
-          fontFamily: "'Montserrat', sans-serif",
-        }}
-      >
-        OK
-      </button>
-    </div>
-  );
-
   return (
     <>
       <Layout />
-
-      {showErrorPopup && (
-        <>
-          <Overlay />
-          <ErrorPopup />
-        </>
-      )}
-      {showSuccessPopup && (
-        <>
-          <Overlay />
-          <SuccessPopup />
-        </>
-      )}
 
       <div style={styles.container}>
         <h2 style={styles.title}></h2>
@@ -472,72 +346,72 @@ const fetchCategories = async () => {
         </div>
 
         <div style={styles.tableContainer}>
-  <table style={{ ...styles.table, width: "100%", tableLayout: "fixed" }}>
-    <thead>
-      <tr>
-        <th style={styles.th}>S.No</th>
-        <th style={styles.th}>Category No</th>
-        <th style={styles.th}>Category Name</th>
-        <th style={styles.th}>Created By</th>
-        <th style={styles.th}>Action</th>
-      </tr>
-    </thead>
-  </table>
+          <table style={{ ...styles.table, width: "100%", tableLayout: "fixed" }}>
+            <thead>
+              <tr>
+                <th style={styles.th}>S.No</th>
+                <th style={styles.th}>Category No</th>
+                <th style={styles.th}>Category Name</th>
+                <th style={styles.th}>Created By</th>
+                <th style={styles.th}>Action</th>
+              </tr>
+            </thead>
+          </table>
 
-  <div style={{ 
-    maxHeight: "450px", // Slightly less than container to account for header
-    overflowY: "auto" 
-  }}>
-    <table style={{ ...styles.table, width: "100%", tableLayout: "fixed" }}>
-      <tbody>
-        {categories.length === 0 ? (
-          <tr>
-            <td colSpan="5" style={styles.noData}>
-              No categories found
-            </td>
-          </tr>
-        ) : (
-          categories.map((category, index) => (
-            <tr key={category.id}>
-              <td style={styles.td}>{index + 1}</td>
-              <td style={styles.td}>{category.categoryID}</td>
-              <td style={{ ...styles.td, ...styles.tdLeft }}>{category.categoryName}</td>
-              <td style={styles.td}>{category.crT_BY || "-"}</td>
-              <td style={styles.td}>
-                <div style={{ display: "flex", justifyContent: "center", gap: "10px" }}>
-                  <button
-                    onClick={() => handleEdit(category)}
-                    disabled={isLoading}
-                    style={{
-                      ...styles.actionButton,
-                      ...styles.editButton,
-                      opacity: isLoading ? 0.6 : 1,
-                    }}
-                    title="Edit"
-                  >
-                    <FiEdit />
-                  </button>
-                  <button
-                    onClick={() => handleDelete(category.id)}
-                    disabled={isLoading}
-                    style={{
-                      ...styles.actionButton,
-                      ...styles.deleteButton,
-                      opacity: isLoading ? 0.6 : 1,
-                    }}
-                    title="Delete"
-                  >
-                    <FiTrash />
-                  </button>
-                </div>
-              </td>
-            </tr>
-          ))
-        )}
-      </tbody>
-    </table>
-  </div>
-</div>
+          <div style={{ 
+            maxHeight: "450px",
+            overflowY: "auto" 
+          }}>
+            <table style={{ ...styles.table, width: "100%", tableLayout: "fixed" }}>
+              <tbody>
+                {categories.length === 0 ? (
+                  <tr>
+                    <td colSpan="5" style={styles.noData}>
+                      No categories found
+                    </td>
+                  </tr>
+                ) : (
+                  categories.map((category, index) => (
+                    <tr key={category.id}>
+                      <td style={styles.td}>{index + 1}</td>
+                      <td style={styles.td}>{category.categoryID}</td>
+                      <td style={{ ...styles.td, ...styles.tdLeft }}>{category.categoryName}</td>
+                      <td style={styles.td}>{category.crT_BY || "-"}</td>
+                      <td style={styles.td}>
+                        <div style={{ display: "flex", justifyContent: "center", gap: "10px" }}>
+                          <button
+                            onClick={() => handleEdit(category)}
+                            disabled={isLoading}
+                            style={{
+                              ...styles.actionButton,
+                              ...styles.editButton,
+                              opacity: isLoading ? 0.6 : 1,
+                            }}
+                            title="Edit"
+                          >
+                            <FiEdit />
+                          </button>
+                          <button
+                            onClick={() => handleDelete(category.id)}
+                            disabled={isLoading}
+                            style={{
+                              ...styles.actionButton,
+                              ...styles.deleteButton,
+                              opacity: isLoading ? 0.6 : 1,
+                            }}
+                            title="Delete"
+                          >
+                            <FiTrash />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
       </div>
     </>
   );
