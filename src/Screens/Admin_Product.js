@@ -1,30 +1,59 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import Layout from "./AdminLayouts";
-import { FiEdit, FiTrash } from "react-icons/fi";
+import { FiEdit, FiTrash, FiPlus, FiX } from "react-icons/fi";
 import axios from "axios";
 import localforage from "localforage";
 import API_BASE_URL from "./apiConfig";
+import { createPortal } from 'react-dom';
 
 const AdminProduct = () => {
   const [productName, setProductName] = useState("");
   const [productPrice, setProductPrice] = useState("");
   const [discount, setDiscount] = useState("");
-  const [image, setImage] = useState("");
+  const [existingImages, setExistingImages] = useState([]); // For existing image URLs
+  const [newImages, setNewImages] = useState([]); // For new image files
   const [expiryDate, setExpiryDate] = useState("");
-
+  const dropdownToggleRef = useRef(null);
   const [categories, setCategories] = useState([]);
   const [selectedCategory, setSelectedCategory] = useState("");
   const [isCategoryOpen, setIsCategoryOpen] = useState(false);
   const [categorySearch, setCategorySearch] = useState("");
-
   const [products, setProducts] = useState([]);
   const [editId, setEditId] = useState(null);
-
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [previewUrl, setPreviewUrl] = useState("");
+  const [previewUrls, setPreviewUrls] = useState([]);
+  const [showImageGallery, setShowImageGallery] = useState(false);
+  const [selectedProductImages, setSelectedProductImages] = useState([]);
+  const [currentImageIndex, setCurrentImageIndex] = useState(0);
+
+  const DropdownPortal = ({ children, isOpen, targetRef }) => {
+    const [mounted, setMounted] = useState(false);
+    useEffect(() => {
+      setMounted(true);
+      return () => setMounted(false);
+    }, []);
+    
+    if (!mounted || !isOpen || !targetRef?.current) return null;
+
+    const rect = targetRef.current.getBoundingClientRect();
+    return createPortal(
+      <div
+        style={{
+          position: 'fixed',
+          top: `${rect.bottom + window.scrollY}px`,
+          left: `${rect.left + window.scrollX}px`,
+          width: `${rect.width}px`,
+          zIndex: 9999,
+        }}
+      >
+        {children}
+      </div>,
+      document.body
+    );
+  };
 
   // Fetch categories
   useEffect(() => {
@@ -62,10 +91,9 @@ const AdminProduct = () => {
 
         const response = await axios.get(`${API_BASE_URL}api/Category/GetProducts`, {
           headers: { Authorization: `Bearer ${token}` },
-         
         });
 
-       setProducts(response.data?.data || []);
+        setProducts(response.data?.data || []);
       } catch (err) {
         setError("Failed to load products");
       } finally {
@@ -75,70 +103,7 @@ const AdminProduct = () => {
     fetchProducts();
   }, []);
 
-  const handleAddProduct = async () => {
-    if (!validateForm()) return;
-
-    try {
-      setIsSubmitting(true);
-      const token = await localforage.getItem("jwtToken");
-      if (!token) throw new Error("No token");
-
-      const formData = new FormData();
-      formData.append("CategoryID", selectedCategory);
-      formData.append("ProdName", productName.trim());
-      formData.append("Price", parseFloat(productPrice));
-      formData.append("DiscountPrice", parseFloat(discount) || 0);
-      
-      // Only pass ID when editing, for new product don't include it or pass 0
-      if (editId) {
-        formData.append("ID", editId);
-      } else {
-        formData.append("ID", 0); // Pass 0 for new products
-      }
-
-      if (image && typeof image !== "string") {
-        formData.append("ImageFile", image);
-      }
-      if (typeof image === "string" && image.trim() !== "") {
-        formData.append("ImageFile", image.trim());
-      }
-
-      const response = await axios.post(`${API_BASE_URL}api/Category/AddOrUpdateProductInfo`, formData, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "multipart/form-data",
-        },
-      });
-
-      // Check API response for success message
-      if (response.data && response.data.statusCode === 200) {
-        // Refresh products list
-        const productsResponse = await axios.get(`${API_BASE_URL}api/Category/GetProducts`, {
-    
-          headers: { Authorization: `Bearer ${token}` },
-        });
-
-        setProducts(productsResponse.data?.result || []);
-        resetForm();
-        
-        // Use success message from API response
-        const successMessage = response.data.statusDesc || `Product ${editId ? "updated" : "added"} successfully!`;
-        alert(successMessage);
-      } else {
-        throw new Error(response.data?.statusDesc );
-      }
-    } catch (error) {
-      if (error.response?.status === 401) {
-        alert("Session expired. Please log in again.");
-        window.location.href = "/login";
-      } else {
-        alert(error.response?.data?.statusDesc || "Failed to save product.");
-      }
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
+  // ✅ ADDED: validateForm function
   const validateForm = () => {
     if (!productName.trim()) {
       alert("Please enter a product name.");
@@ -155,64 +120,226 @@ const AdminProduct = () => {
     return true;
   };
 
-  const resetForm = () => {
-    setProductName("");
-    setProductPrice("");
-    setDiscount("");
-    setImage("");
-    setExpiryDate("");
-    setEditId(null);
-    setSelectedCategory("");
-    setPreviewUrl("");
-    const fileInput = document.querySelector('input[type="file"]');
-    if (fileInput) fileInput.value = "";
-  };
+  const handleAddProduct = async () => {
+    if (!validateForm()) return;
 
-  const handleEdit = async (id) => {
     try {
-      setIsLoading(true);
+      setIsSubmitting(true);
       const token = await localforage.getItem("jwtToken");
-      if (!token) {
-        alert("Session expired.");
-        window.location.href = "/login";
-        return;
-      }
+      if (!token) throw new Error("No token");
 
-      const response = await axios.get(`${API_BASE_URL}api/Crackers/GetProductById`, {
-        params: { productId: id },
-        headers: { Authorization: `Bearer ${token}` },
+      const formData = new FormData();
+      formData.append("CategoryID", selectedCategory);
+      formData.append("ProdName", productName.trim());
+      formData.append("Price", parseFloat(productPrice));
+      
+      // Calculate discount price from percentage
+      const discountPrice = discount && productPrice 
+        ? productPrice - (productPrice * (parseFloat(discount) / 100))
+        : productPrice;
+      formData.append("DiscountPrice", parseFloat(discountPrice) || 0);
+      
+      // For editing, pass the ID, for new product pass 0
+      formData.append("ID", editId || 0);
+
+      // ✅ Handle EXISTING IMAGES - Pass URLs via ExistingImageUrls
+      existingImages.forEach((imageUrl, index) => {
+        if (imageUrl && imageUrl.trim() !== "") {
+          formData.append("ExistingImageUrls", imageUrl.trim());
+        }
       });
 
-      if (response.data.statusCode === 200 && response.data.data) {
-        const product = response.data.data;
-        setProductName(product.prodName || "");
-        setProductPrice(product.prodPrice || "");
-        setDiscount(product.discountPercentage || "");
-        const img = product.prodImage?.trim() || "";
-        setImage(img);
-        setPreviewUrl(img);
-        setExpiryDate(product.expiryDate ? product.expiryDate.split("T")[0] : "");
-        setSelectedCategory(product.categoryId?.toString() || "");
-        setEditId(id);
+      // ✅ Handle NEW IMAGES - Pass files via ImageFiles
+      newImages.forEach((imageFile, index) => {
+        if (imageFile && typeof imageFile !== "string") {
+          formData.append("ImageFiles", imageFile);
+        }
+      });
+
+      console.log("Submitting form data:", {
+        editId,
+        productName,
+        selectedCategory,
+        price: productPrice,
+        discount,
+        discountPrice,
+        existingImageCount: existingImages.length,
+        newImageCount: newImages.length
+      });
+
+      const response = await axios.post(
+        `${API_BASE_URL}api/Category/AddOrUpdateProductInfo`, 
+        formData, 
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "multipart/form-data",
+          },
+        }
+      );
+
+      if (response.data && response.data.statusCode === 200) {
+        // Refresh products list
+        const productsResponse = await axios.get(
+          `${API_BASE_URL}api/Category/GetProducts`,
+          { headers: { Authorization: `Bearer ${token}` } }
+        );
+
+        setProducts(productsResponse.data?.data || []);
+        resetForm();
+        
+        const successMessage = response.data.statusDesc || 
+          `Product ${editId ? "updated" : "added"} successfully!`;
+        alert(successMessage);
+      } else {
+        throw new Error(response.data?.statusDesc || "Operation failed");
       }
     } catch (error) {
-      alert("Failed to load product.");
+      console.error("Save error:", error);
+      if (error.response?.status === 401) {
+        alert("Session expired. Please log in again.");
+        window.location.href = "/login";
+      } else {
+        alert(error.response?.data?.statusDesc || error.message || "Failed to save product.");
+      }
     } finally {
-      setIsLoading(false);
+      setIsSubmitting(false);
     }
   };
 
-  const handleImageChange = (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (file.size > 300 * 1024) {
-      alert("Image must be smaller than 300KB");
+const handleEdit = async (id) => {
+  try {
+    setIsLoading(true);
+    const token = await localforage.getItem("jwtToken");
+    if (!token) {
+      alert("Session expired.");
+      window.location.href = "/login";
       return;
     }
-    setImage(file);
-    setPreviewUrl(URL.createObjectURL(file));
+
+    const response = await axios.get(
+      `${API_BASE_URL}api/Category/EditProducts`,
+      {
+        headers: { Authorization: `Bearer ${token}` },
+        params: { id },
+      }
+    );
+
+    if (response.data && response.data.statusCode === 200) {
+      const product = response.data.data[0];
+      
+      if (!product) {
+        throw new Error("Product data not found in response");
+      }
+
+      // Populate form with the received data
+      setProductName(product.prodName || "");
+      setProductPrice(product.price?.toString() || "");
+      
+      // Calculate discount percentage
+      const discountPercent = product.discountPrice && product.price > 0 
+        ? (((product.price - product.discountPrice) / product.price) * 100).toFixed(1)
+        : "0";
+      setDiscount(discountPercent);
+      
+      // ✅ PARSE COMMA-SEPARATED IMAGES
+      const img = product.imagePath?.trim() || "";
+  if (img) {
+    const imageUrls = img.split(',').map(url => url.trim()).filter(Boolean);
+    setExistingImages(imageUrls);
+    // ❌ DO NOT set previewUrls for existing images
+    // setPreviewUrls([]); // Keep it empty for existing
+  } else {
+    setExistingImages([]);
+  }
+
+  setNewImages([]); // Clear new files
+  setPreviewUrls([]); // Clea
+
+    } else {
+      throw new Error(response.data?.statusDesc || "Failed to load product");
+    }
+  } catch (error) {
+    console.error("Edit fetch error:", error);
+    alert(error.message || "Failed to load product details.");
+  } finally {
+    setIsLoading(false);
+  }
+};
+// ✅ View all images from the form (existing + new)
+const handleViewAllFormImages = () => {
+  const existingFullUrls = existingImages.map(url =>
+    url.startsWith("http") ? url : `${API_BASE_URL}${url}`
+  );
+  const newImagePreviews = previewUrls; // These are blob URLs for new files
+
+  const allImageUrls = [...existingFullUrls, ...newImagePreviews].filter(Boolean);
+
+  if (allImageUrls.length === 0) return;
+
+  setSelectedProductImages(allImageUrls);
+  setCurrentImageIndex(0);
+  setShowImageGallery(true);
+};
+
+const handleImageChange = (e) => {
+  const files = Array.from(e.target.files);
+  if (files.length === 0) return;
+
+  const validFiles = files.filter(file => {
+    if (file.size > 300 * 1024) {
+      alert(`Image ${file.name} must be smaller than 300KB`);
+      return false;
+    }
+    return true;
+  });
+
+  if (validFiles.length === 0) return;
+
+  setNewImages(prev => [...prev, ...validFiles]);
+
+  // ✅ Only create previews for NEW files
+  const newPreviewUrls = validFiles.map(file => URL.createObjectURL(file));
+  setPreviewUrls(prev => [...prev, ...newPreviewUrls]); // These are ONLY for new images
+};
+
+  const handleRemoveImage = (index, type) => {
+    if (type === 'existing') {
+      // ✅ Remove from existing images
+      setExistingImages(prev => prev.filter((_, i) => i !== index));
+      setPreviewUrls(prev => prev.filter((_, i) => i !== index));
+    } else {
+      // ✅ Remove from new images
+      setNewImages(prev => prev.filter((_, i) => i !== index));
+      setPreviewUrls(prev => prev.filter((_, i) => i !== index));
+    }
   };
 
+  // ✅ ADDED: handleViewImages function
+  const handleViewImages = (product) => {
+  if (product.imagePath) {
+    const imageUrls = product.imagePath.split(',').map(url => url.trim()).filter(url => url !== "");
+    setSelectedProductImages(imageUrls);
+    setCurrentImageIndex(0);
+    setShowImageGallery(true);
+  }
+};
+
+  // ✅ ADDED: handlePrevImage function
+  const handlePrevImage = () => {
+    setCurrentImageIndex(prev => 
+      prev > 0 ? prev - 1 : selectedProductImages.length - 1
+    );
+  };
+
+  // ✅ ADDED: handleNextImage function
+  const handleNextImage = () => {
+    setCurrentImageIndex(prev => 
+      prev < selectedProductImages.length - 1 ? prev + 1 : 0
+    );
+  };
+
+  // ✅ ADDED: handleDelete function
   const handleDelete = async (id) => {
     if (!window.confirm("Are you sure you want to delete this product?")) return;
 
@@ -225,9 +352,14 @@ const AdminProduct = () => {
       }
 
       const deleteResponse = await axios.post(
-        `${API_BASE_URL}api/Crackers/DeleteProduct`,
-        { productId: id },
-        { headers: { Authorization: `Bearer ${token}` } }
+        `${API_BASE_URL}api/Category/DeleteProduct`,
+        null,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+          params: { id },
+        }
       );
 
       if (deleteResponse.data.statusCode === 200) {
@@ -241,11 +373,26 @@ const AdminProduct = () => {
     }
   };
 
+  const resetForm = () => {
+    setProductName("");
+    setProductPrice("");
+    setDiscount("");
+    setExistingImages([]);
+    setNewImages([]);
+    setExpiryDate("");
+    setEditId(null);
+    setSelectedCategory("");
+    setPreviewUrls([]);
+    setIsLoading(false);
+    const fileInput = document.querySelector('input[type="file"]');
+    if (fileInput) fileInput.value = "";
+  };
+
   const filteredCategories = categories.filter(cat =>
     cat.name.toLowerCase().includes(categorySearch.toLowerCase())
   );
 
-  // ===== HARI SILK STYLES =====
+  // ===== STYLES =====
   const styles = {
     container: {
       padding: "10px",
@@ -303,7 +450,7 @@ const AdminProduct = () => {
     },
     dropdown: {
       position: "relative",
-      width: "100%",
+      width: "85%",
     },
     dropdownToggle: {
       width: "100%",
@@ -329,7 +476,7 @@ const AdminProduct = () => {
       border: "1px solid rgba(212, 175, 55, 0.3)",
       borderRadius: "8px",
       marginTop: "4px",
-      zIndex: 1000,
+      zIndex: 9999,
       boxShadow: "0 4px 12px rgba(0,0,0,0.1)",
     },
     dropdownSearch: {
@@ -374,6 +521,7 @@ const AdminProduct = () => {
       alignItems: "center",
       gap: "10px",
       width: "100%",
+      flexWrap: "wrap",
     },
     browseButton: {
       padding: "8px 16px",
@@ -385,23 +533,63 @@ const AdminProduct = () => {
       color: "#333",
       fontFamily: "'Lora', serif",
     },
-    removeImage: {
-      fontSize: "18px",
-      color: "#c62828",
-      fontWeight: "bold",
-      cursor: "pointer",
-    },
-     tableContainer: {
-  backgroundColor: "rgba(255, 255, 255, 0.85)",
-  backdropFilter: "blur(6px)",
-  WebkitBackdropFilter: "blur(6px)",
-  borderRadius: "12px",
-  overflow: "hidden",
-  boxShadow: "0 6px 20px rgba(0, 0, 0, 0.08)",
-  border: "1px solid rgba(212, 175, 55, 0.2)",
-  maxHeight: "500px", // 👈 SET MAX HEIGHT HERE
-  overflowY: "auto",  // 👈 ENABLE VERTICAL SCROLL
+    imagePreviewContainer: {
+  display: "flex",
+  gap: "8px",
+  flexWrap: "wrap",
+  // Remove marginTop since it's now in a flex layout
 },
+    imagePreview: {
+      position: "relative",
+      width: "50px",
+      height: "50px",
+    },
+    previewImage: {
+      width: "100%",
+      height: "100%",
+      objectFit: "cover",
+      borderRadius: "4px",
+      border: "1px solid #ddd",
+    },
+    imageBadge: {
+      position: "absolute",
+      top: "-5px",
+      right: "-5px",
+      backgroundColor: "#D4AF37",
+      color: "#000",
+      borderRadius: "10px",
+      padding: "1px 4px",
+      fontSize: "8px",
+      fontWeight: "bold",
+    },
+    removeImage: {
+      position: "absolute",
+      top: "-5px",
+      right: "-5px",
+      backgroundColor: "#c62828",
+      color: "white",
+      borderRadius: "50%",
+      width: "18px",
+      height: "18px",
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+      fontSize: "12px",
+      cursor: "pointer",
+      border: "1px solid white",
+    },
+    tableContainer: {
+      backgroundColor: "rgba(255, 255, 255, 0.85)",
+      backdropFilter: "blur(6px)",
+      WebkitBackdropFilter: "blur(6px)",
+      borderRadius: "12px",
+      overflow: "hidden",
+      boxShadow: "0 6px 20px rgba(0, 0, 0, 0.08)",
+      border: "1px solid rgba(212, 175, 55, 0.2)",
+      maxHeight: "300px",
+      overflowY: "auto",
+      position: "relative", 
+    },
     table: {
       width: "100%",
       borderCollapse: "collapse",
@@ -413,11 +601,15 @@ const AdminProduct = () => {
       textAlign: "center",
       fontSize: "15px",
       fontWeight: "700",
-      padding: "14px 12px",
+      padding: "8px 5px",
       fontFamily: "'Playfair Display', serif",
+      position: "sticky",
+      top: 0,
+      zIndex: 10,
+      boxShadow: "0 2px 4px rgba(0,0,0,0.1)",
     },
     td: {
-      padding: "12px",
+      padding: "8px",
       textAlign: "center",
       fontSize: "14px",
       border: "1px solid rgba(212, 175, 55, 0.15)",
@@ -434,9 +626,29 @@ const AdminProduct = () => {
       borderRadius: "6px",
       border: "1px solid #eee",
     },
+    imageContainer: {
+      position: "relative",
+      display: "inline-block",
+    },
+    imageCountBadge: {
+      position: "absolute",
+      top: "-5px",
+      right: "-5px",
+      backgroundColor: "#D4AF37",
+      color: "#000",
+      borderRadius: "50%",
+      width: "18px",
+      height: "18px",
+      fontSize: "10px",
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+      fontWeight: "bold",
+      cursor: "pointer",
+    },
     actionButton: {
-      width: "34px",
-      height: "34px",
+      width: "24px",
+      height: "24px",
       borderRadius: "50%",
       border: "none",
       display: "flex",
@@ -461,6 +673,81 @@ const AdminProduct = () => {
       fontStyle: "italic",
       fontSize: "15px",
     },
+    // Gallery Modal Styles
+    galleryOverlay: {
+      position: "fixed",
+      top: 0,
+      left: 0,
+      right: 0,
+      bottom: 0,
+      backgroundColor: "rgba(0, 0, 0, 0.8)",
+      zIndex: 10000,
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    galleryContainer: {
+      position: "relative",
+      maxWidth: "90%",
+      maxHeight: "90%",
+      backgroundColor: "white",
+      borderRadius: "12px",
+      padding: "20px",
+    },
+    galleryImage: {
+      maxWidth: "100%",
+      maxHeight: "70vh",
+      objectFit: "contain",
+    },
+    galleryNav: {
+      position: "absolute",
+      top: "50%",
+      transform: "translateY(-50%)",
+      backgroundColor: "rgba(212, 175, 55, 0.8)",
+      border: "none",
+      borderRadius: "50%",
+      width: "40px",
+      height: "40px",
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+      cursor: "pointer",
+      fontSize: "20px",
+      color: "#000",
+    },
+    galleryPrev: {
+      left: "10px",
+    },
+    galleryNext: {
+      right: "10px",
+    },
+    galleryClose: {
+      position: "absolute",
+      top: "10px",
+      right: "10px",
+      backgroundColor: "#c62828",
+      border: "none",
+      borderRadius: "50%",
+      width: "30px",
+      height: "30px",
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+      cursor: "pointer",
+      fontSize: "16px",
+      color: "white",
+    },
+    galleryCounter: {
+      position: "absolute",
+      bottom: "10px",
+      left: "50%",
+      transform: "translateX(-50%)",
+      backgroundColor: "rgba(0, 0, 0, 0.7)",
+      color: "white",
+      padding: "5px 10px",
+      borderRadius: "20px",
+      fontSize: "14px",
+    },
   };
 
   return (
@@ -468,9 +755,7 @@ const AdminProduct = () => {
       <Layout />
 
       <div style={styles.container}>
-        <h2 style={styles.title}>Product Management</h2>
-
-        {/* Form - ALL IN ONE ROW */}
+        {/* Form */}
         <div style={styles.formContainer}>
           <div style={styles.filterRow}>
             {/* Category */}
@@ -478,6 +763,7 @@ const AdminProduct = () => {
               <label style={styles.filterLabel}>Category</label>
               <div style={styles.dropdown}>
                 <div
+                  ref={dropdownToggleRef}
                   style={styles.dropdownToggle}
                   onClick={() => setIsCategoryOpen(!isCategoryOpen)}
                 >
@@ -490,42 +776,52 @@ const AdminProduct = () => {
                 </div>
 
                 {isCategoryOpen && (
-                  <div style={styles.dropdownMenu}>
-                    <input
-                      type="text"
-                      placeholder="Search categories..."
-                      style={styles.dropdownSearch}
-                      value={categorySearch}
-                      onChange={(e) => setCategorySearch(e.target.value)}
-                    />
-                    <div>
-                      {filteredCategories.length === 0 ? (
-                        <div style={{ padding: "12px", color: "#999", textAlign: "center" }}>
-                          No categories found
-                        </div>
-                      ) : (
-                        filteredCategories.map((cat) => (
-                          <div
-                            key={cat.id}
-                            style={{
-                              ...styles.dropdownItem,
-                              backgroundColor:
-                                selectedCategory === cat.id.toString()
-                                  ? "#fdf6e3"
-                                  : "white",
-                            }}
-                            onClick={() => {
-                              setSelectedCategory(cat.id.toString());
-                              setIsCategoryOpen(false);
-                              setCategorySearch("");
-                            }}
-                          >
-                            {cat.name}
+                  <DropdownPortal isOpen={isCategoryOpen} targetRef={dropdownToggleRef}>
+                    <div style={{
+                      ...styles.dropdownMenu,
+                      position: 'static',
+                      margin: 0,
+                      boxShadow: "0 4px 12px rgba(0,0,0,0.15)",
+                      borderRadius: "8px",
+                      border: "1px solid rgba(212, 175, 55, 0.3)",
+                    }}>
+                      <input
+                        type="text"
+                        placeholder="Search categories..."
+                        style={styles.dropdownSearch}
+                        value={categorySearch}
+                        onChange={(e) => setCategorySearch(e.target.value)}
+                        autoFocus
+                      />
+                      <div>
+                        {filteredCategories.length === 0 ? (
+                          <div style={{ padding: "12px", color: "#999", textAlign: "center" }}>
+                            No categories found
                           </div>
-                        ))
-                      )}
+                        ) : (
+                          filteredCategories.map((cat) => (
+                            <div
+                              key={cat.id}
+                              style={{
+                                ...styles.dropdownItem,
+                                backgroundColor:
+                                  selectedCategory === cat.id.toString()
+                                    ? "#fdf6e3"
+                                    : "white",
+                              }}
+                              onClick={() => {
+                                setSelectedCategory(cat.id.toString());
+                                setIsCategoryOpen(false);
+                                setCategorySearch("");
+                              }}
+                            >
+                              {cat.name}
+                            </div>
+                          ))
+                        )}
+                      </div>
                     </div>
-                  </div>
+                  </DropdownPortal>
                 )}
               </div>
             </div>
@@ -539,6 +835,7 @@ const AdminProduct = () => {
                 onChange={(e) => setProductName(e.target.value)}
                 style={styles.input}
                 placeholder="Enter product name"
+                disabled={isLoading}
               />
             </div>
 
@@ -566,45 +863,72 @@ const AdminProduct = () => {
               />
             </div>
 
-            {/* Image */}
-            <div style={styles.filterGroup}>
-              <label style={styles.filterLabel}>Image</label>
-              <div style={styles.fileInputDisplay}>
-                <input
-                  type="file"
-                  accept="image/*"
-                  onChange={handleImageChange}
-                  style={{ display: "none" }}
-                  id="file-input"
-                />
-                {previewUrl ? (
-                  <>
-                    <img
-                      src={previewUrl}
-                      alt="Preview"
-                      style={{ width: "40px", height: "40px", objectFit: "cover", borderRadius: "4px" }}
-                    />
-                    <span
-                      onClick={() => {
-                        setImage("");
-                        setPreviewUrl("");
-                        document.getElementById("file-input").value = "";
-                      }}
-                      style={styles.removeImage}
-                      title="Remove image"
-                    >
-                      ×
-                    </span>
-                  </>
-                ) : (
-                  <label htmlFor="file-input" style={styles.browseButton}>
-                    Choose Image
-                  </label>
-                )}
-              </div>
-            </div>
 
-            {/* Add Product Button - Aligned to right end */}
+{/* ===== Updated Image Display in Form ===== */}
+ <div style={styles.filterGroup}>
+    <label style={styles.filterLabel}>Images</label>
+
+    <div style={{ display: 'flex', alignItems: 'flex-start', gap: '15px', flexWrap: 'wrap' }}>
+      {(existingImages.length > 0 || newImages.length > 0) && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0px', minWidth: '40px' }}>
+          <div style={styles.imageContainer}>
+            <img
+              src={
+                existingImages.length > 0
+                  ? existingImages[0].startsWith("http")
+                    ? existingImages[0]
+                    : `${API_BASE_URL}${existingImages[0]}`
+                  : previewUrls.length > 0
+                  ? previewUrls[0]
+                  : ""
+              }
+              alt="Product"
+              style={{ ...styles.productImage, cursor: 'pointer' }}
+              onClick={handleViewAllFormImages}
+            />
+            {existingImages.length + newImages.length > 1 && (
+              <div
+                style={styles.imageCountBadge}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleViewAllFormImages();
+                }}
+                title={`Click to view all ${existingImages.length + newImages.length} images`}
+              >
+                +{existingImages.length + newImages.length - 1}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', flex: 1, minWidth: '200px' }}>
+        <div style={styles.fileInputDisplay}>
+          <input
+            type="file"
+            accept="image/*"
+            onChange={handleImageChange}
+            style={{ display: "none" }}
+            id="file-input"
+            multiple
+          />
+          <label htmlFor="file-input" style={styles.browseButton}>
+            <FiPlus style={{ marginRight: "5px" }} />
+            Add New Images
+          </label>
+        </div>
+
+        {(existingImages.length > 0 || newImages.length > 0) && (
+          <div style={{ fontSize: "12px", color: "#666", fontStyle: "italic" }}>
+            {existingImages.length} existing • {newImages.length} new
+          </div>
+        )}
+      </div>
+    </div>
+  </div>
+
+
+            {/* Add Product Button */}
             <div style={styles.addButtonContainer}>
               <button
                 onClick={handleAddProduct}
@@ -632,7 +956,7 @@ const AdminProduct = () => {
                 <th style={styles.th}>Product Name</th>
                 <th style={styles.th}>Price (₹)</th>
                 <th style={styles.th}>Discount (%)</th>
-                <th style={styles.th}>Image</th>
+                <th style={styles.th}>Images</th>
                 <th style={styles.th}>Actions</th>
               </tr>
             </thead>
@@ -656,60 +980,127 @@ const AdminProduct = () => {
                   </td>
                 </tr>
               ) : (
-              products.map((product, index) => (
-  <tr key={product.id}>
-    <td style={styles.td}>{index + 1}</td>
-    <td style={styles.td}>{product.id}</td>
-    <td style={{ ...styles.td, ...styles.tdLeft }}>
-      {categories.find(c => c.id === product.categoryID)?.name || '—'}
-    </td>
-    <td style={{ ...styles.td, ...styles.tdLeft }}>{product.prodName}</td>
-    <td style={styles.td}>{parseFloat(product.price).toFixed(2)}</td>
-    <td style={styles.td}>
-      {product.discountPrice ? 
-        (((product.price - product.discountPrice) / product.price) * 100).toFixed(1) 
-        : "0"}%
-    </td>
-    <td style={styles.td}>
-      {product.imagePath?.trim() ? (
+                products.map((product, index) => {
+                  const productImages = product.imagePath ? [product.imagePath] : [];
+                  const imageCount = productImages.length;
+                  
+                  return (
+                    <tr key={product.id}>
+                      <td style={styles.td}>{index + 1}</td>
+                      <td style={styles.td}>{product.prodCode}</td>
+                      <td style={{ ...styles.td, ...styles.tdLeft }}>
+                        {categories.find(c => c.id === product.categoryID)?.name || '—'}
+                      </td>
+                      <td style={{ ...styles.td, ...styles.tdLeft }}>{product.prodName}</td>
+                      <td style={styles.td}>{parseFloat(product.price).toFixed(2)}</td>
+                      <td style={styles.td}>
+                        {product.discountPrice ? 
+                          (((product.price - product.discountPrice) / product.price) * 100).toFixed(1) 
+                          : "0"}%
+                      </td>
+                     <td style={styles.td}>
+  {product.imagePath ? (() => {
+    const imageUrls = product.imagePath.split(',').map(url => url.trim()).filter(url => url !== "");
+    const imageCount = imageUrls.length;
+    
+    if (imageCount === 0) {
+      return <span style={{ color: "#999" }}>—</span>;
+    }
+    
+    return (
+      <div style={styles.imageContainer}>
         <img
-          src={
-            product.imagePath.startsWith("http")
-              ? product.imagePath
-              : `${API_BASE_URL}${product.imagePath}`
-          }
+          src={imageUrls[0].startsWith("http") ? imageUrls[0] : `${API_BASE_URL}${imageUrls[0]}`}
           alt="Product"
-          style={styles.productImage}
+          style={{...styles.productImage, cursor: 'pointer'}}
+          onClick={() => handleViewImages(product)}
         />
-      ) : (
-        <span style={{ color: "#999" }}>—</span>
-      )}
-    </td>
-    <td style={styles.td}>
-      <div style={{ display: "flex", justifyContent: "center", gap: "10px" }}>
-        <button
-          onClick={() => handleEdit(product.id)}
-          style={{ ...styles.actionButton, ...styles.editButton }}
-          title="Edit"
-        >
-          <FiEdit />
-        </button>
-        <button
-          onClick={() => handleDelete(product.id)}
-          style={{ ...styles.actionButton, ...styles.deleteButton }}
-          title="Delete"
-        >
-          <FiTrash />
-        </button>
+        {imageCount > 1 && (
+          <div 
+            style={styles.imageCountBadge}
+            onClick={(e) => {
+              e.stopPropagation();
+              handleViewImages(product);
+            }}
+            title={`Click to view all ${imageCount} images`}
+          >
+            +{imageCount - 1}
+          </div>
+        )}
       </div>
-    </td>
-  </tr>
-))
+    );
+  })() : (
+    <span style={{ color: "#999" }}>—</span>
+  )}
+</td>
+                      <td style={styles.td}>
+                        <div style={{ display: "flex", justifyContent: "center", gap: "10px" }}>
+                          <button
+                            onClick={() => handleEdit(product.id)}
+                            style={{ ...styles.actionButton, ...styles.editButton }}
+                            title="Edit"
+                          >
+                            <FiEdit />
+                          </button>
+                          <button
+                            onClick={() => handleDelete(product.id)}
+                            style={{ ...styles.actionButton, ...styles.deleteButton }}
+                            title="Delete"
+                          >
+                            <FiTrash />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>
         </div>
       </div>
+
+      {/* Image Gallery Modal */}
+      {showImageGallery && selectedProductImages.length > 0 && (
+        <div style={styles.galleryOverlay}>
+          <div style={styles.galleryContainer}>
+            <button
+              style={styles.galleryClose}
+              onClick={() => setShowImageGallery(false)}
+            >
+              <FiX />
+            </button>
+            
+            <button
+              style={{ ...styles.galleryNav, ...styles.galleryPrev }}
+              onClick={handlePrevImage}
+            >
+              ‹
+            </button>
+            
+            <img
+              src={
+                selectedProductImages[currentImageIndex].startsWith("http")
+                  ? selectedProductImages[currentImageIndex]
+                  : `${API_BASE_URL}${selectedProductImages[currentImageIndex]}`
+              }
+              alt={`Product ${currentImageIndex + 1}`}
+              style={styles.galleryImage}
+            />
+            
+            <button
+              style={{ ...styles.galleryNav, ...styles.galleryNext }}
+              onClick={handleNextImage}
+            >
+              ›
+            </button>
+            
+            <div style={styles.galleryCounter}>
+              {currentImageIndex + 1} / {selectedProductImages.length}
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 };
