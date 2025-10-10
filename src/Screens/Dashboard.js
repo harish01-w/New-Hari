@@ -172,37 +172,56 @@ const FireworksDashboard = () => {
       <Layout />
       <div style={styles.container}>
         {/* Header Stats */}
-        <div style={styles.headerStats}>
-          <div style={styles.headerStatCard}>
-            <div style={styles.headerStatContent}>
-              <FaRupeeSign style={styles.headerStatIcon} />
-              <div>
-                <div style={styles.headerStatValue}>
-                  ₹{(dashboardData?.totalSales || 0).toLocaleString('en-IN')}
-                </div>
-                <div style={styles.headerStatLabel}>Total Sales</div>
-              </div>
-            </div>
-            <div style={styles.growthBadge}>
-               {dashboardData?.performance?.salesGrowth || 0}%
-            </div>
-          </div>
-          
-          <div style={styles.headerStatCard}>
-            <div style={styles.headerStatContent}>
-              <FaBoxes style={styles.headerStatIcon} />
-              <div>
-                <div style={styles.headerStatValue}>
-                  {dashboardData?.totalOrders || 0}
-                </div>
-                <div style={styles.headerStatLabel}>Total Orders</div>
-              </div>
-            </div>
-            <div style={styles.growthBadge}>
-             {dashboardData?.performance?.orderGrowth || 0}%
-            </div>
-          </div>
+       {/* Header Stats */}
+<div style={styles.headerStats}>
+  {/* Total Sales */}
+  <div style={styles.headerStatCard}>
+    <div style={styles.headerStatContent}>
+      <FaRupeeSign style={styles.headerStatIcon} />
+      <div>
+        <div style={styles.headerStatValue}>
+          ₹{(dashboardData?.totalSales || 0).toLocaleString('en-IN')}
         </div>
+        <div style={styles.headerStatLabel}>Total Sales</div>
+      </div>
+    </div>
+    <div style={styles.growthBadge}>
+      {dashboardData?.performance?.salesGrowth || 0}%
+    </div>
+  </div>
+
+  {/* Total Orders */}
+  <div style={styles.headerStatCard}>
+    <div style={styles.headerStatContent}>
+      <FaBoxes style={styles.headerStatIcon} />
+      <div>
+        <div style={styles.headerStatValue}>
+          {dashboardData?.totalOrders || 0}
+        </div>
+        <div style={styles.headerStatLabel}>Total Orders</div>
+      </div>
+    </div>
+    <div style={styles.growthBadge}>
+      {dashboardData?.performance?.orderGrowth || 0}%
+    </div>
+  </div>
+
+  {/* Total Customers — NEW CARD */}
+  <div style={styles.headerStatCard}>
+    <div style={styles.headerStatContent}>
+      <FaUsers style={styles.headerStatIcon} />
+      <div>
+        <div style={styles.headerStatValue}>
+          {dashboardData?.totalCustomers || 0}
+        </div>
+        <div style={styles.headerStatLabel}>Total Customers</div>
+      </div>
+    </div>
+    <div style={styles.growthBadge}>
+      {dashboardData?.performance?.customerGrowth || 0}%
+    </div>
+  </div>
+</div>
 
         {/* Main Dashboard Grid */}
         <div style={styles.dashboardGrid}>
@@ -362,12 +381,7 @@ const FireworksDashboard = () => {
         </div>
 
         {/* Footer with timestamp */}
-        <div style={styles.footer}>
-          <div style={styles.timestamp}>
-            <FaCalendarAlt style={{ marginRight: '8px' }} />
-            Date Time: Saturday 01-03-2014 12:15:40 PM
-          </div>
-        </div>
+     
       </div>
     </>
   );
@@ -450,14 +464,14 @@ const styles = {
     background: "rgba(255, 255, 255, 0.95)",
     backdropFilter: "blur(8px)",
     borderRadius: "16px",
-    padding: "20px",
+    padding: "15px",
     boxShadow: "0 6px 20px rgba(0, 0, 0, 0.08)",
     border: "1px solid rgba(212, 175, 55, 0.2)",
   },
   performanceCard: {
     background: "linear-gradient(135deg, #667eea 0%, #764ba2 100%)",
     borderRadius: "16px",
-    padding: "24px",
+    padding: "44px",
     color: "white",
     boxShadow: "0 8px 25px rgba(102, 126, 234, 0.3)",
   },
@@ -514,7 +528,7 @@ const styles = {
     gap: "4px",
   },
   chartContainer: {
-    height: "200px",
+    height: "150px",
     position: "relative",
   },
   productsList: {
