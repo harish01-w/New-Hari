@@ -116,7 +116,7 @@ const Header = () => {
             {isKanchipuramOpen && (
               <div style={compactDropdown}>
                 <ul style={compactList}>
-                   <li><Link to="/kanchipuram-silk/new-arrivals" onClick={closeMobileMenu} style={menuItemWithArrow}>View All Kanchi Silk </Link></li>
+                   <li><Link to="/ViewAllProducts" onClick={closeMobileMenu} style={menuItemWithArrow}>View All Kanchi Silk </Link></li>
                   <li><Link to="/kanchipuram-silk/new-arrivals" onClick={closeMobileMenu} style={menuItemWithArrow}>New Arrivals </Link></li>
                   <li><Link to="/kanchipuram-silk/rangh-korvai" onClick={closeMobileMenu} style={menuItemWithArrow}>Rangh – Korvai </Link></li>
                   <li><Link to="/kanchipuram-silk/reka-checks" onClick={closeMobileMenu} style={menuItemWithArrow}>Reka – Checks </Link></li>

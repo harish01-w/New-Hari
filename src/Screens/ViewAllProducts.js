@@ -7,6 +7,7 @@ import saree2 from "../assets/saree2.jpg";
 import saree3 from "../assets/saree3.jfif";
 import saree4 from "../assets/saree4.webp";
 import { FiEye, FiShoppingBag, FiHeart, FiTrash2 } from 'react-icons/fi';
+import { useNavigate } from "react-router-dom";
 
 // Mock data with color tags
 const allProducts = [
@@ -27,6 +28,8 @@ const allProducts = [
 ];
 
 const KanchipuramPattuSarees = () => {
+  const navigate = useNavigate();
+
   const [selectedColor, setSelectedColor] = useState(null);
   const [selectedPriceRanges, setSelectedPriceRanges] = useState([]);
   const [itemsPerPage, setItemsPerPage] = useState(12);
@@ -116,7 +119,7 @@ const KanchipuramPattuSarees = () => {
 
       <div style={pageContainer}>
         {/* Page Title & Intro */}
-        <h1 style={pageTitle}>Kanchipuram Pattu Sarees</h1>
+        <div style={pageTitle}>Kanchipuram Pattu Sarees</div>
         <p style={pageDescription}>
           Select from a wide range of <strong>Kanchipuram Pattu Sarees</strong>. Shop lightweight and elegant silks online in your favourite style and color. We offer silks under ₹5000 for any occasion!
         </p>
@@ -211,9 +214,17 @@ const KanchipuramPattuSarees = () => {
                     {/* Hover Icons */}
                     {hoveredCard === product.id && (
                       <div style={hoverIcons}>
-                        <button style={iconBtn} onClick={(e) => { e.stopPropagation(); alert('Quick View'); }}>
-                          <FiEye size={16} />
-                        </button>
+                        <button
+  style={iconBtn}
+  onClick={(e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    navigate(`/ViewProduct`);
+  }}
+>
+  <FiEye size={16} />
+</button>
+
                         <button style={iconBtn} onClick={(e) => { e.stopPropagation(); addToCart(product); }}>
                           <FiShoppingBag size={16} />
                         </button>
@@ -234,7 +245,81 @@ const KanchipuramPattuSarees = () => {
                   </div>
                 </div>
               ))}
+            </div>{/* Product Cards */}
+<div style={productGrid}>
+  {paginatedProducts.map((product) => (
+    <Link 
+      key={product.id} 
+      to={`/product/${product.id}`}
+      style={{ textDecoration: 'none', color: 'inherit' }}
+    >
+      <div
+        style={productCard}
+        onMouseEnter={() => setHoveredCard(product.id)}
+        onMouseLeave={() => setHoveredCard(null)}
+      >
+        <div style={productImageWrapper}>
+          <img
+            src={product.image}
+            alt={product.name}
+            style={{
+              ...productImage,
+              transform: hoveredCard === product.id ? 'scale(1.08)' : 'scale(1)'
+            }}
+          />
+          {product.discount && (
+            <div style={discountBadge}>{product.discount}</div>
+          )}
+          
+          {/* Hover Icons */}
+          {hoveredCard === product.id && (
+            <div style={hoverIcons}>
+              <button 
+                style={iconBtn} 
+                onClick={(e) => { 
+                  e.preventDefault(); 
+                  e.stopPropagation(); 
+                  // Quick view functionality can go here
+                }}
+              >
+                <FiEye size={16} />
+              </button>
+              <button 
+                style={iconBtn} 
+                onClick={(e) => { 
+                  e.preventDefault(); 
+                  e.stopPropagation(); 
+                  addToCart(product); 
+                }}
+              >
+                <FiShoppingBag size={16} />
+              </button>
+              <button 
+                style={iconBtn} 
+                onClick={(e) => { 
+                  e.preventDefault(); 
+                  e.stopPropagation(); 
+                  alert('Added to Wishlist'); 
+                }}
+              >
+                <FiHeart size={16} />
+              </button>
             </div>
+          )}
+        </div>
+        <div style={productInfo}>
+          <h4 style={productName}>{product.name}</h4>
+          <div style={priceWrapper}>
+            <span style={productPrice}>₹{parseInt(product.price).toLocaleString('en-IN')}</span>
+            {product.originalPrice && (
+              <span style={originalPrice}>₹{parseInt(product.originalPrice).toLocaleString('en-IN')}</span>
+            )}
+          </div>
+        </div>
+      </div>
+    </Link>
+  ))}
+</div>
 
             {/* Pagination */}
             <div style={pagination}>
@@ -328,7 +413,7 @@ const KanchipuramPattuSarees = () => {
 // ===== STYLES =====
 const pageContainer = {
   maxWidth: '100%',
-  margin: '2rem auto',
+  marginTop:'0px',
   padding: '0 1.5rem',
   fontFamily: "'Playfair Display', serif",
    backgroundColor: "#fdfaf5",
@@ -338,7 +423,7 @@ const pageTitle = {
   fontSize: '2.4rem',
   fontWeight: '700',
   color: '#1a1a1a',
-  marginBottom: '0.8rem',
+  marginBottom: '0.1rem',
   textAlign: 'center',
 };
 

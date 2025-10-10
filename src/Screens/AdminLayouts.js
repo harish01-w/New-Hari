@@ -26,7 +26,7 @@ function Layout() {
   return (
     <header className="header"> {/* All styles from App.css will apply */}
       <div className="logo-container">
-        <img src={logo} alt="Adhitya Crackers" />
+        <img src={logo} alt="HARI SILK" />
         <h2 style={{ margin: "0 0 0 10px", fontSize: "16px", color: "#000000ff" }}>
           HARI SILK
         </h2>
