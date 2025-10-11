@@ -1,23 +1,17 @@
+// src/components/Cart.js
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import Header from '../Screens/HeaderLayouts';
-import Footer from '../Screens/FooterLayouts';
+import Header from './HeaderLayouts';
+import Footer from './FooterLayouts';
 
 // Mock cart data — in real app, use context or API
 const mockCartItems = [
   {
     id: 1,
-    name: "Kanjivaram Silk Saree - Red",
-    price: 8999,
-    image: "https://via.placeholder.com/120/ff6347/ffffff?text=Kanjivaram",
+    name: "Yellow Banaras Tussar Saree T702757",
+    price: 11040,
+    image: "https://via.placeholder.com/80/ffd700/ffffff?text=Banaras",
     qty: 1,
-  },
-  {
-    id: 2,
-    name: "Banaras Brocade Saree - Gold",
-    price: 7499,
-    image: "https://via.placeholder.com/120/daa520/ffffff?text=Banaras",
-    qty: 2,
   },
 ];
 
@@ -69,11 +63,17 @@ const Cart = () => {
 
       <div style={styles.page}>
         <div style={styles.container}>
-          <h1 style={styles.pageTitle}>Your Shopping Cart</h1>
+          <h1 style={styles.pageTitle}>Shopping Bag</h1>
+          <p style={styles.subText}>Shipping and taxes calculated at checkout</p>
+
+          {/* Breadcrumb */}
+          <div style={styles.breadcrumb}>
+          <span style={styles.breadcrumbActive}>Shopping Bag</span>
+          </div>
 
           {cartItems.length === 0 ? (
             <div style={styles.emptyCart}>
-              <p style={styles.emptyText}>Your cart is empty.</p>
+              <p style={styles.emptyText}>Your shopping bag is empty.</p>
               <button
                 onClick={() => navigate('/')}
                 style={styles.continueBtn}
@@ -85,24 +85,27 @@ const Cart = () => {
             <div style={styles.content}>
               {/* Cart Items */}
               <div style={styles.cartItems}>
+                {/* Table Header */}
+                <div style={styles.tableHeader}>
+                  <div style={styles.headerCol}>Product</div>
+                  <div style={styles.headerCol}>Quantity</div>
+                  <div style={styles.headerCol}>Price</div>
+                </div>
+
+                {/* Cart Rows */}
                 {cartItems.map((item) => (
-                  <div key={item.id} style={styles.cartItem}>
-                    <img
-                      src={item.image}
-                      alt={item.name}
-                      style={styles.itemImage}
-                    />
-                    <div style={styles.itemDetails}>
-                      <h3 style={styles.itemName}>{item.name}</h3>
-                      <p style={styles.itemPrice}>₹{item.price.toLocaleString()}</p>
+                  <div key={item.id} style={styles.cartRow}>
+                    <div style={styles.productCol}>
+                      <img
+                        src={item.image}
+                        alt={item.name}
+                        style={styles.itemImage}
+                      />
+                      <div style={styles.itemDetails}>
+                        <h3 style={styles.itemName}>{item.name}</h3>
+                      </div>
                     </div>
-                    <div style={styles.quantityControl}>
-                      <button
-                        onClick={() => updateQuantity(item.id, item.qty - 1)}
-                        style={styles.qtyBtn}
-                      >
-                        -
-                      </button>
+                    <div style={styles.quantityCol}>
                       <input
                         type="number"
                         min="1"
@@ -110,26 +113,27 @@ const Cart = () => {
                         onChange={(e) => updateQuantity(item.id, Number(e.target.value))}
                         style={styles.qtyInput}
                       />
+                    </div>
+                    <div style={styles.priceCol}>
+                      <span style={styles.itemPrice}>₹{item.price.toLocaleString()}</span>
                       <button
-                        onClick={() => updateQuantity(item.id, item.qty + 1)}
-                        style={styles.qtyBtn}
+                        onClick={() => removeFromCart(item.id)}
+                        style={styles.removeBtn}
                       >
-                        +
+                        🗑️
                       </button>
                     </div>
-                    <button
-                      onClick={() => removeFromCart(item.id)}
-                      style={styles.removeBtn}
-                    >
-                      🗑️
-                    </button>
                   </div>
                 ))}
               </div>
 
               {/* Order Summary */}
               <div style={styles.orderSummary}>
-                <h2 style={styles.summaryTitle}>Order Summary</h2>
+                <div style={styles.summaryHeader}>
+                  <h2 style={styles.summaryTitle}>Bag Total</h2>
+                  <span style={styles.itemCount}>({cartItems.length} Item)</span>
+                </div>
+
                 <div style={styles.summaryRow}>
                   <span>Subtotal</span>
                   <span>₹{subtotal.toLocaleString()}</span>
@@ -138,16 +142,34 @@ const Cart = () => {
                   <span>Shipping</span>
                   <span>FREE</span>
                 </div>
-                <div style={{ ...styles.summaryRow, borderTop: '1px solid #eee', paddingTop: '12px', marginTop: '12px' }}>
+                <div style={styles.summaryRowTotal}>
                   <strong>Total</strong>
                   <strong style={{ color: '#D4AF37' }}>₹{total.toLocaleString()}</strong>
+                </div>
+
+                {/* Delivery Options */}
+                <div style={styles.deliveryOptions}>
+                  <div style={styles.deliveryOption}>
+                    <div style={styles.deliveryIcon}>🚚</div>
+                    <div>
+                      <div style={styles.deliveryLabel}>Delivery</div>
+                      <div style={styles.deliveryDesc}>Get it delivered to your doorstep</div>
+                    </div>
+                  </div>
+                  <div style={styles.deliveryOption}>
+                    <div style={styles.deliveryIcon}>🏪</div>
+                    <div>
+                      <div style={styles.deliveryLabel}>Store pickup</div>
+                      <div style={styles.deliveryDesc}>Pick up from our store</div>
+                    </div>
+                  </div>
                 </div>
 
                 <button
                   onClick={() => alert('Redirect to checkout')}
                   style={styles.checkoutBtn}
                 >
-                  Proceed to Checkout
+                  Checkout
                 </button>
 
                 <button
@@ -186,8 +208,241 @@ const styles = {
     fontSize: "28px",
     fontWeight: "700",
     color: "#222",
-    textAlign: "center",
+    textAlign: "left",
+    marginBottom: "10px",
+  },
+
+  subText: {
+    fontSize: "14px",
+    color: "#666",
+    marginBottom: "20px",
+  },
+
+  breadcrumb: {
+    fontSize: "14px",
+    color: "#666",
     marginBottom: "30px",
+  },
+
+  breadcrumbLink: {
+    color: "#D4AF37",
+    textDecoration: "none",
+  },
+
+  breadcrumbActive: {
+    color: "#222",
+    fontWeight: "600",
+  },
+
+  content: {
+    display: "flex",
+    gap: "40px",
+    flexWrap: "wrap",
+    justifyContent: "space-between",
+    marginBottom: "40px",
+  },
+
+  cartItems: {
+    flex: "2",
+    minWidth: "300px",
+    backgroundColor: "#fff",
+    padding: "25px",
+    borderRadius: "12px",
+    boxShadow: "0 4px 16px rgba(0,0,0,0.06)",
+  },
+
+  tableHeader: {
+    display: "flex",
+    borderBottom: "1px solid #eee",
+    paddingBottom: "12px",
+    marginBottom: "12px",
+    fontSize: "14px",
+    fontWeight: "600",
+    color: "#222",
+  },
+
+  headerCol: {
+    flex: 1,
+    padding: "0 10px",
+  },
+
+  cartRow: {
+    display: "flex",
+    alignItems: "center",
+    padding: "16px 0",
+    borderBottom: "1px solid #f0e8d5",
+  },
+
+  productCol: {
+    flex: 2,
+    display: "flex",
+    alignItems: "center",
+    gap: "16px",
+  },
+
+  itemImage: {
+    width: "80px",
+    height: "80px",
+    objectFit: "cover",
+    borderRadius: "6px",
+  },
+
+  itemDetails: {
+    flex: 1,
+  },
+
+  itemName: {
+    fontSize: "14px",
+    fontWeight: "600",
+    color: "#222",
+    margin: 0,
+    lineHeight: "1.4",
+  },
+
+  quantityCol: {
+    flex: 1,
+    textAlign: "center",
+  },
+
+  qtyInput: {
+    width: "50px",
+    height: "32px",
+    textAlign: "center",
+    border: "1px solid #ddd",
+    borderRadius: "4px",
+    fontSize: "14px",
+  },
+
+  priceCol: {
+    flex: 1,
+    display: "flex",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+
+  itemPrice: {
+    fontSize: "14px",
+    color: "#D4AF37",
+    fontWeight: "700",
+    margin: 0,
+  },
+
+  removeBtn: {
+    background: "none",
+    border: "none",
+    fontSize: "18px",
+    cursor: "pointer",
+    color: "#888",
+  },
+
+  orderSummary: {
+    flex: "1",
+    minWidth: "280px",
+    backgroundColor: "#fff",
+    padding: "25px",
+    borderRadius: "12px",
+    boxShadow: "0 4px 16px rgba(0,0,0,0.06)",
+  },
+
+  summaryHeader: {
+    display: "flex",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: "20px",
+  },
+
+  summaryTitle: {
+    fontSize: "20px",
+    fontWeight: "700",
+    color: "#222",
+    margin: 0,
+  },
+
+  itemCount: {
+    fontSize: "14px",
+    color: "#666",
+  },
+
+  summaryRow: {
+    display: "flex",
+    justifyContent: "space-between",
+    padding: "8px 0",
+    fontSize: "14px",
+    color: "#333",
+  },
+
+  summaryRowTotal: {
+    display: "flex",
+    justifyContent: "space-between",
+    padding: "12px 0",
+    borderTop: "1px solid #eee",
+    marginTop: "12px",
+    fontSize: "16px",
+    fontWeight: "700",
+    color: "#222",
+  },
+
+  deliveryOptions: {
+    display: "flex",
+    gap: "10px",
+    marginTop: "20px",
+  },
+
+  deliveryOption: {
+    flex: 1,
+    padding: "12px",
+    backgroundColor: "#f9f9f9",
+    borderRadius: "8px",
+    border: "1px solid #eee",
+    display: "flex",
+    alignItems: "center",
+    gap: "10px",
+    cursor: "pointer",
+    transition: "background 0.3s",
+  },
+
+  deliveryIcon: {
+    fontSize: "20px",
+    color: "#D4AF37",
+  },
+
+  deliveryLabel: {
+    fontSize: "14px",
+    fontWeight: "600",
+    color: "#222",
+  },
+
+  deliveryDesc: {
+    fontSize: "12px",
+    color: "#666",
+  },
+
+  checkoutBtn: {
+    width: "100%",
+    padding: "14px",
+    backgroundColor: "#000",
+    color: "#fff",
+    border: "none",
+    borderRadius: "8px",
+    fontSize: "16px",
+    fontWeight: "700",
+    cursor: "pointer",
+    marginTop: "20px",
+    transition: "background 0.3s",
+  },
+
+  continueShoppingBtn: {
+    width: "100%",
+    padding: "12px",
+    backgroundColor: "transparent",
+    color: "#D4AF37",
+    border: "1px solid #D4AF37",
+    borderRadius: "8px",
+    fontSize: "15px",
+    fontWeight: "600",
+    cursor: "pointer",
+    marginTop: "12px",
+    transition: "background 0.3s",
   },
 
   emptyCart: {
@@ -215,148 +470,6 @@ const styles = {
     fontSize: "16px",
     fontWeight: "600",
     cursor: "pointer",
-    transition: "background 0.3s",
-  },
-
-  content: {
-    display: "flex",
-    gap: "40px",
-    flexWrap: "wrap",
-    justifyContent: "space-between",
-    marginBottom: "40px",
-  },
-
-  cartItems: {
-    flex: "2",
-    minWidth: "300px",
-    backgroundColor: "#fff",
-    padding: "25px",
-    borderRadius: "12px",
-    boxShadow: "0 4px 16px rgba(0,0,0,0.06)",
-  },
-
-  cartItem: {
-    display: "flex",
-    alignItems: "center",
-    padding: "16px 0",
-    borderBottom: "1px solid #f0e8d5",
-  },
-
-  itemImage: {
-    width: "90px",
-    height: "90px",
-    objectFit: "cover",
-    borderRadius: "6px",
-    marginRight: "16px",
-  },
-
-  itemDetails: {
-    flex: 1,
-  },
-
-  itemName: {
-    fontSize: "16px",
-    fontWeight: "600",
-    color: "#222",
-    margin: "0 0 8px",
-    lineHeight: "1.4",
-  },
-
-  itemPrice: {
-    fontSize: "16px",
-    color: "#D4AF37",
-    fontWeight: "700",
-    margin: 0,
-  },
-
-  quantityControl: {
-    display: "flex",
-    alignItems: "center",
-    gap: "8px",
-    marginRight: "16px",
-  },
-
-  qtyBtn: {
-    width: "32px",
-    height: "32px",
-    border: "1px solid #ddd",
-    backgroundColor: "#fff",
-    borderRadius: "4px",
-    fontSize: "16px",
-    cursor: "pointer",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-
-  qtyInput: {
-    width: "50px",
-    height: "32px",
-    textAlign: "center",
-    border: "1px solid #ddd",
-    borderRadius: "4px",
-    fontSize: "14px",
-  },
-
-  removeBtn: {
-    background: "none",
-    border: "none",
-    fontSize: "18px",
-    cursor: "pointer",
-    color: "#888",
-    marginLeft: "auto",
-  },
-
-  orderSummary: {
-    flex: "1",
-    minWidth: "280px",
-    backgroundColor: "#fff",
-    padding: "25px",
-    borderRadius: "12px",
-    boxShadow: "0 4px 16px rgba(0,0,0,0.06)",
-  },
-
-  summaryTitle: {
-    fontSize: "20px",
-    fontWeight: "700",
-    color: "#222",
-    marginBottom: "20px",
-    textAlign: "center",
-  },
-
-  summaryRow: {
-    display: "flex",
-    justifyContent: "space-between",
-    padding: "8px 0",
-    fontSize: "16px",
-    color: "#333",
-  },
-
-  checkoutBtn: {
-    width: "100%",
-    padding: "14px",
-    backgroundColor: "#D4AF37",
-    color: "#fff",
-    border: "none",
-    borderRadius: "8px",
-    fontSize: "16px",
-    fontWeight: "700",
-    cursor: "pointer",
-    marginTop: "20px",
-    transition: "background 0.3s",
-  },
-
-  continueShoppingBtn: {
-    width: "100%",
-    padding: "12px",
-    backgroundColor: "transparent",
-    color: "#D4AF37",
-    border: "1px solid #D4AF37",
-    borderRadius: "8px",
-    fontSize: "15px",
-    fontWeight: "600",
-    cursor: "pointer",
-    marginTop: "12px",
     transition: "background 0.3s",
   },
 };

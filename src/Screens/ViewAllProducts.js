@@ -112,7 +112,12 @@ const KanchipuramPattuSarees = () => {
     );
     setCurrentPage(1);
   };
-
+const handleCheckout = () => {
+    // Optionally save cart data in localStorage or context
+    localStorage.setItem("cartItems", JSON.stringify(cart));
+    // Navigate to viewcart page
+    navigate("/viewcart");
+  };
   return (
     <>
       <Header />
@@ -396,10 +401,12 @@ const KanchipuramPattuSarees = () => {
                 ))
               )}
             </div>
-            {cart.length > 0 && (
-              <div style={checkoutBar}>
-                <button style={checkoutBtn}>Proceed to Checkout</button>
-              </div>
+           {cart.length > 0 && (
+        <div style={checkoutBar}>
+          <button style={checkoutBtn} onClick={handleCheckout}>
+            Proceed to Checkout
+          </button>
+        </div>
             )}
           </div>
         </div>

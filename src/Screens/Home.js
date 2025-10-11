@@ -1,6 +1,6 @@
 // src/components/Home.js
 import { Link } from 'react-router-dom';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useRef,useEffect } from 'react';
 import { FiStar, FiShoppingBag, FiEye } from 'react-icons/fi';
 import Header from './HeaderLayouts';
 import Footer from './FooterLayouts';
@@ -32,133 +32,135 @@ import ourcollection4 from  "../assets/ourcollection4.jpeg";
 import sareeimg10 from "../assets/sareeimg10.jpg";
 import sareeimg11 from "../assets/sareeimg11.jpg";
 
-
 const heroSlides = [sareebanner1, sareebanner2, sareebanner3, sareebanner4];
 const newArrivalImgs = [saree5, saree2, saree3, saree4];
 const bestsellerImgs = [saree2, saree3, saree5, saree4];
 const categoryImgs = [saree5, saree2, saree3, saree4];
 
+
+
 function Home() {
   const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
   const [currentSlide, setCurrentSlide] = useState(0);
   const [hoveredCard, setHoveredCard] = useState(null);
-
+const sectionRefs = useRef({});
   useEffect(() => {
     const handleResize = () => setIsMobile(window.innerWidth < 768);
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
   }, []);
-const sections = [
-  {
-    id: 'our-collection',
-    title: 'Our Collection',
-    subtitle: 'Curated with love, crafted for you',
-    bgColor: '#fcfaf7', // Very light beige
-     items: [
+
+  const sections = [
+    {
+      id: 'our-collection',
+      title: 'Our Collection',
+      subtitle: 'Curated with love, crafted for you',
+      bgColor: '#fcfaf7',
+      items: [
         { img: ourcollection2, title: 'Banarasi Silk', price: '₹9,499' },
         { img: ourcollection6, title: 'Kanjivaram', price: '₹11,299' },
         { img: ourcollection3, title: 'Chanderi', price: '₹6,899' },
         { img: ourcollection4, title: 'Mysore Silk', price: '₹8,799' },
+        { img: ourcollection2, title: 'Banarasi Silk', price: '₹9,499' },
       ],
-  },
-  {
-    id: 'new-arrivals',
-    title: 'New Arrivals',
-    subtitle: 'Fresh off the loom — just for you',
-    bgColor: '#ffffff', // Pure white
-  items: [
+    },
+    {
+      id: 'new-arrivals',
+      title: 'New Arrivals',
+      subtitle: 'Fresh off the loom — just for you',
+      bgColor: '#ffffff',
+      items: [
         { img: saree5, title: 'Golden Zari', price: '₹12,500' },
         { img: saree2, title: 'Emerald Green', price: '₹9,299' },
         { img: sareeimg10, title: 'Royal Blue', price: '₹7,899' },
         { img: saree4, title: 'Crimson Bridal', price: '₹14,999' },
+        { img: saree5, title: 'Golden Zari', price: '₹12,500' },
       ],
-  },
-  // {
-  //   id: 'occasions',
-  //   title: 'Shop by Occasion',
-  //   subtitle: 'From weddings to festivals',
-  //   bgColor: '#fdf9f3', // Warm off-white
-  //    items: [
-  //       { img: saree2, title: 'Wedding', price: 'From ₹8,999' },
-  //       { img: saree3, title: 'Festivals', price: 'From ₹4,299' },
-  //       { img: saree4, title: 'Party Wear', price: 'From ₹6,499' },
-  //       { img: saree5, title: 'Daily Elegance', price: 'From ₹3,999' },
-  //     ],
-  // },
-  {
-    id: 'trending',
-    title: 'Trending Collection',
-    subtitle: 'What everyone is wearing',
-    bgColor: '#f8f5f0', // Soft cream
-       items: [
+    },
+    {
+      id: 'trending',
+      title: 'Trending Collection',
+      subtitle: 'What everyone is wearing',
+      bgColor: '#f8f5f0',
+      items: [
         { img: saree_img_1, title: 'Pastel Dreams', price: '₹7,499' },
         { img: saree_img_4, title: 'Floral Banarasi', price: '₹10,299' },
         { img: saree_img_3, title: 'Modern Kanjivaram', price: '₹11,999' },
         { img: saree_img_2, title: 'Minimalist Silk', price: '₹5,899' },
+        { img: saree_img_1, title: 'Pastel Dreams', price: '₹7,499' },
       ],
-  },
-  {
-    id: 'signature',
-    title: 'Signature Sarees',
-    subtitle: 'Our most iconic weaves',
-    bgColor: '#fcfcfa', // Nearly white
-    items: [
+    },
+    {
+      id: 'signature',
+      title: 'Signature Sarees',
+      subtitle: 'Our most iconic weaves',
+      bgColor: '#fcfcfa',
+      items: [
         { img: signsaree1, title: 'Heritage Red', price: '₹15,999' },
         { img: signsaree2, title: 'Gold Brocade', price: '₹18,500' },
         { img: signsaree3, title: 'Temple Border', price: '₹13,299' },
         { img: signsaree4, title: 'Royal Ivory', price: '₹16,799' },
+       { img: signsaree1, title: 'Heritage Red', price: '₹15,999' },
       ],
-  },
-  // {
-  //   id: 'featured',
-  //   title: 'Featured Collection',
-  //   subtitle: 'Editor’s picks of the season',
-  //   bgColor: '#fdfcf8', // Light ivory
-  //    items: [
-  //       { img: saree5, title: 'Monsoon Special', price: '₹8,299' },
-  //       { img: saree2, title: 'Summer Linen', price: '₹5,499' },
-  //       { img: saree3, title: 'Winter Velvet', price: '₹12,999' },
-  //       { img: saree4, title: 'Diwali Edition', price: '₹14,299' },
-  //     ],
-  // },
-  // {
-  //   id: 'kids',
-  //   title: 'Silk Collection for Kids',
-  //   subtitle: 'Mini elegance for little ones',
-  //   bgColor: '#fffaf5', // Delicate peach tone
-  //    items: [
-  //       { img: saree2, title: 'Kids Banarasi', price: '₹3,499' },
-  //       { img: saree3, title: 'Festive Set', price: '₹2,899' },
-  //       { img: saree4, title: 'Cotton Silk', price: '₹2,299' },
-  //       { img: saree5, title: 'Party Wear', price: '₹3,199' },
-  //     ],
-  // },
-  {
-    id: 'weaves',
-    title: 'The Art of Weaves',
-    subtitle: 'Celebrating India’s textile legacy',
-    bgColor: '#f9f7f2', // Subtle parchment
-     items: [
+    },
+    {
+      id: 'weaves',
+      title: 'The Art of Weaves',
+      subtitle: 'Celebrating India\'s textile legacy',
+      bgColor: '#f9f7f2',
+      items: [
         { img: Artsaree4, title: 'Jamdani', price: 'From ₹9,999' },
         { img: Artsaree1, title: 'Baluchari', price: 'From ₹12,499' },
         { img: Artsaree2, title: 'Patola', price: 'From ₹22,999' },
         { img: Artsaree3, title: 'Ikat', price: 'From ₹7,899' },
+         { img: Artsaree4, title: 'Jamdani', price: 'From ₹9,999' },
       ],
-  },
-];
+    },
+  ];
+const carouselArrowLeft = {
+  position: 'absolute',
+  left: isMobile ? '0.5rem' : '0',
+  top: '50%',
+  transform: 'translateY(-50%)',
+  background: 'white',
+  border: '2px solid #e0e0e0',
+  borderRadius: '50%',
+  width: isMobile ? '36px' : '44px',
+  height: isMobile ? '36px' : '44px',
+  fontSize: isMobile ? '1.1rem' : '1.4rem',
+  fontWeight: 'bold',
+  cursor: 'pointer',
+  zIndex: 3,
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  boxShadow: '0 2px 8px rgba(0,0,0,0.1)',
+  color: '#333',
+};
+
+const carouselArrowRight = {
+  ...carouselArrowLeft,
+  left: 'auto',
+  right: isMobile ? '0.5rem' : '0',
+};
 const CollectionCard = ({ 
   img, title, price, 
   imageStyle, cardStyle, contentStyle,
   hoverStyle = {} 
 }) => {
   const [isHovered, setIsHovered] = useState(false);
-  const finalCardStyle = isHovered ? { ...cardStyle, ...hoverStyle } : cardStyle;
+  
+  // Only apply hover on desktop
+  const shouldApplyHover = !isMobile && hoverStyle && Object.keys(hoverStyle).length > 0;
+  const finalCardStyle = shouldApplyHover && isHovered 
+    ? { ...cardStyle, ...hoverStyle } 
+    : cardStyle;
 
   return (
     <div 
       style={{ ...collectionCard, ...finalCardStyle }}
-      onMouseEnter={() => hoverStyle && setIsHovered(true)}
-      onMouseLeave={() => hoverStyle && setIsHovered(false)}
+      onMouseEnter={() => shouldApplyHover && setIsHovered(true)}
+      onMouseLeave={() => shouldApplyHover && setIsHovered(false)}
     >
       <div style={{ ...imageWrapper, ...imageStyle }}>
         <img
@@ -174,6 +176,7 @@ const CollectionCard = ({
     </div>
   );
 };
+
   useEffect(() => {
     const interval = setInterval(() => {
       setCurrentSlide((prev) => (prev + 1) % heroSlides.length);
@@ -220,7 +223,75 @@ const CollectionCard = ({
       </div>
     </div>
   );
+const renderSection = (section) => {
+  if (!section) return null;
+  const styles = sectionStyles[section.id] || {};
 
+  if (!sectionRefs.current[section.id]) {
+    sectionRefs.current[section.id] = React.createRef();
+  }
+  const scrollRef = sectionRefs.current[section.id];
+
+  const scrollLeft = () => scrollRef.current?.scrollBy({ left: -300, behavior: 'smooth' });
+  const scrollRight = () => scrollRef.current?.scrollBy({ left: 300, behavior: 'smooth' });
+  const showArrows = section.items.length > (isMobile ? 1 : 4);
+
+  return (
+    <section key={section.id} style={{ ...sectionStyle, backgroundColor: section.bgColor }}>
+      <div style={container}>
+        <div style={traditionalBorder}>
+          <div style={borderPattern}></div>
+          <div style={sectionHeader}>
+            <h2 style={sectionTitle}>{section.title}</h2>
+            <p style={sectionSubtitle}>{section.subtitle}</p>
+          </div>
+          <div style={borderPattern}></div>
+        </div>
+
+        <div style={{ position: 'relative', marginBottom: '1rem' }}>
+          {showArrows && (
+            <>
+              <button onClick={scrollLeft} style={carouselArrowLeft}>‹</button>
+              <button onClick={scrollRight} style={carouselArrowRight}>›</button>
+            </>
+          )}
+          <div
+            ref={scrollRef}
+            className="hide-scrollbar"
+            style={{
+              display: 'flex',
+              overflowX: 'hidden',
+              scrollBehavior: 'smooth',
+              gap: isMobile ? '1.2rem' : '2.5rem',
+              padding: isMobile ? '0 1rem' : '0 2rem',
+              WebkitOverflowScrolling: 'touch',
+            }}
+          >
+           {section.items.map((item, i) => (
+  <div
+    key={i}
+    style={{
+      flex: isMobile ? '0 0 100%' : '0 0 22%', // ✅ FIXED: 95% for mobile
+      minWidth: 0,
+    }}
+  >
+    <CollectionCard
+      img={item.img}
+      title={item.title}
+      price={item.price}
+      cardStyle={styles.card}
+      imageStyle={styles.image}
+      contentStyle={styles.content}
+      hoverStyle={styles.hoverStyle}
+    />
+  </div>
+))}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+};
   const CategoryCard = ({ img, name }) => (
     <div style={isMobile ? mobileCategoryCard : categoryCard}>
       <img src={img} alt={name} style={categoryImage} />
@@ -266,43 +337,89 @@ const CollectionCard = ({
           ))}
         </div>
       </section>
-{sections.map((section) => {
-  const styles = sectionStyles[section.id] || {};
-  return (
-    <section
-      key={section.id}
-      style={{
-        ...sectionStyle,
-        backgroundColor: section.bgColor || '#ffffff',
-      }}
-    >
-      <div style={container}>
-        <div style={sectionHeader}>
-          <h2 style={sectionTitle}>{section.title}</h2>
-          <p style={sectionSubtitle}>{section.subtitle}</p>
-        </div>
-        <div style={collectionGrid}>
-          {section.items.map((item, i) => (
-            <CollectionCard
-              key={i}
-              img={item.img}
-              title={item.title}
-              price={item.price}
-              cardStyle={styles.card}
-              imageStyle={styles.image}
-              contentStyle={styles.content}
-            />
-          ))}
-        </div>
-        <div style={viewAllButtonWrapper}>
-          <Link to={`/${section.id}`} style={secondaryButton}>
-            View All
-          </Link>
-        </div>
+
+      {/* Collection Sections with Traditional Designs */}
+ {/* Our Collection */}
+{renderSection(sections.find(s => s.id === 'our-collection'))}
+
+{/* 30 Years Banner */}
+<section style={yearsBannerSection}>
+  <div style={container}>
+    <div style={yearsBannerContent}>
+      <h2 style={yearsBannerTitle}>30 Years of Timeless Excellence, Where Every Saree Is Truly Unique</h2>
+      <p style={yearsBannerText}>
+        For over 30 years, Hari Silk has been weaving tradition into every saree, with each uniquely handcrafted piece reflecting a legacy of timeless elegance and unmatched craftsmanship.
+      </p>
+      <Link to="/about" style={secondaryButton}>Learn More</Link>
+    </div>
+  </div>
+</section>
+
+{/* Signature Sarees */}
+{renderSection(sections.find(s => s.id === 'signature'))}
+
+{/* Our Story */}
+<section style={ourStorySection}>
+  <div style={container}>
+    <div style={ourStoryContainer}>
+      <div style={ourStoryImageWrapper}>
+        <img src={sareebanner3} alt="Hari Silk Store" style={ourStoryImage} />
       </div>
-    </section>
-  );
-})}
+      <div style={ourStoryTextWrapper}>
+        <h2 style={ourStoryTitle}>Our Story</h2>
+        <p style={ourStoryText}>
+          Established in 1993, Hari Silk has been a trusted name in Chennai for timeless silk sarees and traditional wear...
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+{/* The Art of Weaves */}
+{renderSection(sections.find(s => s.id === 'weaves'))}
+{/* Gift Voucher */}
+<section style={giftVoucherSection}>
+  <div style={container}>
+    <div style={giftVoucherContainer}>
+      <div style={giftVoucherTextWrapper}>
+        <h2 style={giftVoucherTitle}>Gift Voucher</h2>
+        <p style={giftVoucherSubtitle}>Celebrate elegance, gift tradition</p>
+        <p style={giftVoucherText}>
+          Delight your loved ones with the timeless charm of handwoven sarees from Hari Silk. 
+          Whether it’s a wedding, festival, or just a heartfelt gesture, our gift voucher lets them choose something truly special.
+        </p>
+        <Link to="/gift-cards" style={primaryButton}>Shop Now</Link>
+      </div>
+      <div style={giftVoucherImageWrapper}>
+        <img src={sareebanner1} alt="Gift Cards" style={giftVoucherImage} />
+      </div>
+    </div>
+  </div>
+</section>
+{/* Trending Collection */}
+{renderSection(sections.find(s => s.id === 'trending'))}
+
+{/* New Arrivals */}
+{renderSection(sections.find(s => s.id === 'new-arrivals'))}
+{/* Visit Our Store */}
+<section style={visitStoreSection}>
+  
+    <h2 style={visitStoreTitle}>Visit Our Store</h2>
+    <p style={visitStoreSubtitle}>Walk into a world of heritage, silk, and style</p>
+    <div style={mapWrapper}>
+      <iframe
+        src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3887.047965474755!2d80.2024445757638!3d13.03485988759873!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x3a5265e5b42c5c7d%3A0xd5d09b70132549d6!2sTulsi%20Silks!5e0!3m2!1sen!2sin!4v1733890748972!5m2!1sen!2sin"
+        width="100%"
+        height="450"
+        style={{ border: '0', borderRadius: '12px' }}
+        allowFullScreen=""
+        loading="lazy"
+        referrerPolicy="no-referrer-when-downgrade"
+        title="Tulsi Silks Store Location"
+      ></iframe>
+    </div>
+ 
+</section>
 
 
       {/* CTA */}
@@ -318,9 +435,61 @@ const CollectionCard = ({
   );
 }
 
-// ===== TULSI SILKS–INSPIRED STYLES =====
+// ===== STYLES =====
+// ===== GIFT VOUCHER STYLES =====
+const giftVoucherSection = {
+  padding: '1rem 0',
+  background: '#f8f8f8',
+};
 
+const giftVoucherContainer = {
+  display: 'flex',
+  alignItems: 'center',
+  gap: '3rem',
+  flexWrap: 'wrap',
+};
 
+const giftVoucherTextWrapper = {
+  flex: '1 1 400px',
+  textAlign: 'left',
+};
+
+const giftVoucherTitle = {
+  fontSize: '2.2rem',
+  fontWeight: '700',
+  color: '#1a1a1a',
+  marginBottom: '0.5rem',
+  fontFamily: "'Playfair Display', serif",
+};
+
+const giftVoucherSubtitle = {
+  fontSize: '1.2rem',
+  color: '#666',
+  marginBottom: '1rem',
+  fontFamily: "'Lora', serif",
+  fontStyle: 'italic',
+};
+
+const giftVoucherText = {
+  fontSize: '1.1rem',
+  color: '#555',
+  lineHeight: 1.6,
+  marginBottom: '1.5rem',
+  fontFamily: "'Lora', serif",
+};
+
+const giftVoucherImageWrapper = {
+  flex: '1 1 400px',
+  overflow: 'hidden',
+  borderRadius: '12px',
+  boxShadow: '0 6px 20px rgba(0,0,0,0.08)',
+};
+
+const giftVoucherImage = {
+  width: '100%',
+  height: 'auto',
+  objectFit: 'cover',
+};
 const heroSectionStyle = {
   height: '70vh',
   position: 'relative',
@@ -353,10 +522,39 @@ const heroOverlay = {
   background: 'linear-gradient(to bottom, rgba(90, 82, 82, 0.2), rgba(113, 97, 97, 0.6))',
   zIndex: 1,
 };
+// ===== VISIT OUR STORE STYLES =====
+const visitStoreSection = {
+  padding: '0.2rem 0',
+  background: '#fff',
+  textAlign: 'center',
+};
 
+const visitStoreTitle = {
+  fontSize: '2.5rem',
+  fontWeight: '700',
+  color: '#1a1a1a',
+  marginBottom: '0.1rem',
+  fontFamily: "'Playfair Display', serif",
+};
+
+const visitStoreSubtitle = {
+  fontSize: '1.2rem',
+  color: '#666',
+  marginBottom: '2rem',
+  fontFamily: "'Lora', serif",
+  fontStyle: 'italic',
+};
+
+const mapWrapper = {
+  maxWidth: '100%',
+  overflow: 'hidden',
+  borderRadius: '12px',
+  boxShadow: '0 8px 30px rgba(0,0,0,0.1)',
+  margin:'50px'
+};
 const heroContentWrapper = {
   position: 'relative',
-  zIndex: 3,
+  zIndex: 4,
   padding: '0 2rem',
   display: 'flex',
   flexDirection: 'column',
@@ -373,6 +571,7 @@ const heroTitle = {
   fontFamily: "'Playfair Display', serif",
   letterSpacing: '1.5px',
 };
+
 const heroSubtitle = {
   fontSize: '1.4rem',
   maxWidth: '750px',
@@ -381,12 +580,87 @@ const heroSubtitle = {
   opacity: 0.95,
   fontFamily: "'Lora', serif",
 };
+// ===== 30 YEARS BANNER STYLES =====
+const yearsBannerSection = {
+  padding: '1rem 0',
+  background: '#fffaf0', // soft cream
+  textAlign: 'center',
+};
 
+const yearsBannerContent = {
+  maxWidth: '800px',
+  margin: '0 auto',
+  padding: '2rem',
+  background: '#ffffffff', // lighter cream
+  borderRadius: '12px',
+  boxShadow: '0 4px 20px rgba(0,0,0,0.05)',
+};
 
+const yearsBannerTitle = {
+  fontSize: '2.2rem',
+  fontWeight: '700',
+  color: '#1a1a1a',
+  marginBottom: '1rem',
+  fontFamily: "'Playfair Display', serif",
+  lineHeight: 1.4,
+};
 
+const yearsBannerText = {
+  fontSize: '1.1rem',
+  color: '#555',
+  marginBottom: '1.5rem',
+  fontFamily: "'Lora', serif",
+  lineHeight: 1.6,
+};
+
+// ===== OUR STORY SECTION STYLES =====
+const ourStorySection = {
+  padding: '1rem 0',
+  background: '#f8f8f8',
+};
+
+const ourStoryContainer = {
+  display: 'flex',
+  alignItems: 'center',
+  gap: '3rem',
+  flexWrap: 'wrap',
+};
+
+const ourStoryImageWrapper = {
+  flex: '1 1 400px',
+  overflow: 'hidden',
+  borderRadius: '12px',
+  boxShadow: '0 6px 20px rgba(0,0,0,0.08)',
+};
+
+const ourStoryImage = {
+  width: '100%',
+  height: 'auto',
+  objectFit: 'cover',
+};
+
+const ourStoryTextWrapper = {
+  flex: '1 1 400px',
+  textAlign: 'left',
+};
+
+const ourStoryTitle = {
+  fontSize: '2.2rem',
+  fontWeight: '700',
+  color: '#1a1a1a',
+  marginBottom: '1rem',
+  fontFamily: "'Playfair Display', serif",
+};
+
+const ourStoryText = {
+  fontSize: '1.1rem',
+  color: '#555',
+  lineHeight: 1.6,
+  fontFamily: "'Lora', serif",
+};
 const primaryButton = {
   padding: '14px 40px',
-  backgroundColor: '#D4AF37', // Traditional gold
+  backgroundColor: '#D4AF37',
   color: '#000',
   textDecoration: 'none',
   borderRadius: '30px',
@@ -397,13 +671,6 @@ const primaryButton = {
   boxShadow: '0 4px 10px rgba(212, 175, 55, 0.25)',
   fontFamily: "'Montserrat', sans-serif",
 };
-primaryButton[':hover'] = {
-  backgroundColor: '#c19a2a',
-  transform: 'translateY(-3px)',
-  boxShadow: '0 6px 15px rgba(212, 175, 55, 0.35)',
-};
-
-
 
 const productGrid = {
   display: 'grid',
@@ -425,22 +692,18 @@ const productCard = {
   overflow: 'hidden',
   boxShadow: '0 6px 20px rgba(0,0,0,0.06)',
   transition: 'transform 0.4s ease, box-shadow 0.4s ease',
-  maxWidth: '280px',
+  maxWidth: '100px',
   margin: '0 auto',
   position: 'relative',
   display: 'flex',
   flexDirection: 'column',
-  height: '490px',
-};
-productCard[':hover'] = {
-  transform: 'translateY(-10px)',
-  boxShadow: '0 14px 35px rgba(0,0,0,0.12)',
+  height: '200px',
 };
 
 const mobileProductCard = { 
   ...productCard, 
   height: 'auto',
-  maxWidth: '100%',
+  maxWidth: '120%',
   transform: 'none',
 };
 
@@ -471,12 +734,14 @@ const newBadge = {
   boxShadow: '0 2px 5px rgba(0,0,0,0.15)',
   fontFamily: "'Montserrat', sans-serif",
 };
+
 const ctaSection = {
   padding: '3rem 0',
-  background: '#000', // Keep this
-  color: '#fff',
+  background: '#ede7c0ff',
+  color: '#000000ff',
   textAlign: 'center',
 };
+
 const hoverActions = {
   position: 'absolute',
   bottom: '20px',
@@ -499,11 +764,6 @@ const iconBtn = {
   cursor: 'pointer',
   boxShadow: '0 4px 12px rgba(0,0,0,0.2)',
   transition: 'all 0.3s ease',
-};
-iconBtn[':hover'] = {
-  transform: 'scale(1.12)',
-  background: '#D4AF37',
-  color: '#000',
 };
 
 const productInfo = {
@@ -551,10 +811,6 @@ const categoryCard = {
   flexDirection: 'column',
   justifyContent: 'center',
 };
-categoryCard[':hover'] = {
-  transform: 'translateY(-8px)',
-  boxShadow: '0 12px 28px rgba(0,0,0,0.1)',
-};
 
 const mobileCategoryCard = { ...categoryCard, height: 'auto' };
 
@@ -600,121 +856,78 @@ const dotStyle = {
   transition: 'all 0.3s ease',
   backgroundColor: '#ffffff80',
 };
-const container = { maxWidth: '1280px', margin: '0 auto', padding: '0 2rem' };
-const sectionStyle = { padding: '2rem 0' };
-// ===== SECTION-SPECIFIC STYLES =====
 
-const sectionStyles = {
-  'our-collection': {
-    card: { border: '2px solid #e0d6c9', borderRadius: '16px' },
-    image: { height: '340px' },
-    content: { backgroundColor: '#fcfaf7' }
-  },
-  'new-arrivals': {
-    card: { 
-      boxShadow: '0 8px 25px rgba(212, 175, 55, 0.15)',
-      borderRadius: '20px'
-    },
-    image: { 
-      height: '300px',
-      filter: 'brightness(1.05)'
-    },
-    content: { 
-      textAlign: 'center',
-      background: 'linear-gradient(to bottom, #fff9f0, #ffffff)'
-    }
-  },
-  'occasions': {
-    card: { 
-      background: 'linear-gradient(135deg, #fff8f0 0%, #ffffff 100%)',
-      border: '1px solid #f0e6db'
-    },
-    image: { height: '280px', objectFit: 'contain', padding: '10px' },
-    content: { fontWeight: '700', color: '#8B5A2B' }
-  },
-  'trending': {
-  card: { transform: 'rotate(-1deg)' },
-  hoverStyle: { transform: 'rotate(0) scale(1.05)' },
-  image: { height: '310px' },
-  content: { fontFamily: "'Playfair Display', serif" }
-},
-  'signature': {
-    card: { 
-      border: '3px solid #D4AF37',
-      borderRadius: '8px'
-    },
-    image: { height: '330px' },
-    content: { color: '#5a4a3a', fontWeight: '800' }
-  },
-  'featured': {
-    card: { 
-      background: '#fdfcf8',
-      borderRadius: '24px',
-      overflow: 'hidden'
-    },
-    image: { height: '290px' },
-    content: { padding: '1.5rem' }
-  },
-  'kids': {
-    card: { 
-      background: '#fffaf5',
-      borderRadius: '18px',
-      boxShadow: '0 4px 12px rgba(255, 200, 180, 0.2)'
-    },
-    image: { height: '270px', borderRadius: '12px' },
-    content: { color: '#c27b5c' }
-  },
-  'weaves': {
-    card: { 
-      background: '#f9f7f2',
-      textAlign: 'center',
-      borderLeft: '4px solid #D4AF37'
-    },
-    image: { height: '300px' },
-    content: { 
-      fontFamily: "'Cormorant Garamond', serif",
-      fontStyle: 'italic'
-    }
-  }
+const container = { maxWidth: '1280px', padding: '1rem' };
+const sectionStyle = { padding: '0.5rem 0' };
+
+// ===== TRADITIONAL DESIGN STYLES =====
+const traditionalBorder = {
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  gap: '30px',
+  marginBottom: '1rem',
 };
-const sectionHeader = { textAlign: 'center', marginBottom: '2.5rem' };
+
+const borderPattern = {
+  flex: 1,
+  height: '3px',
+  background: 'linear-gradient(90deg, transparent, #D4AF37, #c19a2a, #D4AF37, transparent)',
+  borderRadius: '2px',
+  position: 'relative',
+};
+
+// ===== SECTION HEADER STYLES =====
+const sectionHeader = { 
+  textAlign: 'center', 
+  marginBottom: '0',
+  padding: '0 20px',
+};
+
 const sectionTitle = {
-  fontSize: '2.6rem',
+  fontSize: '2.8rem',
   color: '#1a1a1a',
-  margin: '0 0 0.8rem',
+  margin: '0 0 1rem',
   fontWeight: '700',
   fontFamily: "'Playfair Display', serif",
+  textTransform: 'uppercase',
+  letterSpacing: '1px',
 };
+
 const sectionSubtitle = {
-  fontSize: '1.2rem',
+  fontSize: '1.3rem',
   color: '#666',
   maxWidth: '650px',
   margin: '0 auto',
   fontWeight: '400',
   fontFamily: "'Lora', serif",
+  fontStyle: 'italic',
 };
 
+// ===== COLLECTION STYLES =====
 const collectionGrid = {
   display: 'grid',
-  gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
-  gap: '2.2rem',
-  marginBottom: '2.5rem',
+  gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+  gap: '2.5rem',
+  marginBottom: '1rem',
 };
-
 const collectionCard = {
   background: '#fff',
-  borderRadius: '12px',
+  borderRadius: '16px',
   overflow: 'hidden',
-  boxShadow: '0 6px 20px rgba(0,0,0,0.06)',
+  boxShadow: '0 8px 30px rgba(0,0,0,0.08)',
   transition: 'transform 0.4s ease, box-shadow 0.4s ease',
   display: 'flex',
   flexDirection: 'column',
-  height: '460px',
+  height: '300px', // ← Increased
+  transition: 'transform 0.4s ease, box-shadow 0.4s ease',
+  willChange: 'transform, box-shadow',
 };
 
 const imageWrapper = {
-  height: '320px',
+  height: '300px', // ← Reduced to fit
   overflow: 'hidden',
+  position: 'relative',
 };
 
 const collectionImage = {
@@ -723,33 +936,30 @@ const collectionImage = {
   objectFit: 'cover',
   transition: 'transform 0.5s ease',
 };
-// Hover zoom (only on desktop)
-collectionImage[':hover'] = {
-  transform: 'scale(1.08)',
-};
 
 const cardContent = {
-  padding: '1.3rem 1rem',
-  textAlign: 'center', // ← CENTERED
+  padding: '1.5rem 1rem',
+  textAlign: 'center',
   flexGrow: 1,
   display: 'flex',
   flexDirection: 'column',
   justifyContent: 'center',
+  background: 'linear-gradient(135deg, #fffaf0 0%, #ffffff 100%)',
 };
 
 const cardTitle = {
-  fontSize: '1.25rem',
+  fontSize: '1.3rem',
   fontWeight: '600',
   color: '#1a1a1a',
-  margin: '0 0 0.6rem',
+  margin: '0 0 0.8rem',
   fontFamily: "'Lora', serif",
   lineHeight: 1.4,
 };
 
 const cardPrice = {
-  fontSize: '1.3rem',
+  fontSize: '1.4rem',
   fontWeight: '800',
-  color: '#D4AF37', // Gold accent
+  color: '#D4AF37',
   margin: 0,
   fontFamily: "'Montserrat', sans-serif",
 };
@@ -767,14 +977,74 @@ const secondaryButton = {
   transition: 'all 0.3s ease',
   fontFamily: "'Montserrat', sans-serif",
 };
-secondaryButton[':hover'] = {
-  backgroundColor: '#1a1a1a',
-  color: '#fff',
-  transform: 'translateY(-3px)',
-};
 
 const viewAllButtonWrapper = {
   textAlign: 'center',
-  marginTop: '1.5rem',
+  marginTop: '2rem',
 };
+
+// ===== SECTION-SPECIFIC STYLES =====
+const sectionStyles = {
+  'our-collection': {
+    card: { 
+      border: '2px solid #e0d6c9', 
+      borderRadius: '16px',
+      background: 'linear-gradient(135deg, #fffaf0 0%, #ffffff 100%)'
+    },
+    image: { height: '340px' },
+    content: { backgroundColor: 'transparent' },
+    hoverStyle: { transform: 'translateY(-8px)', boxShadow: '0 20px 40px rgba(0,0,0,0.15)' }
+  },
+  'new-arrivals': {
+    card: { 
+      boxShadow: '0 8px 25px rgba(212, 175, 55, 0.15)',
+      borderRadius: '20px',
+      border: '1px solid #f4e4a6'
+    },
+    image: { 
+      height: '320px',
+      filter: 'brightness(1.05)'
+    },
+    content: { 
+      textAlign: 'center',
+      background: 'linear-gradient(to bottom, #fff9f0, #ffffff)'
+    },
+    hoverStyle: { transform: 'translateY(-8px) scale(1.02)', boxShadow: '0 15px 35px rgba(212, 175, 55, 0.25)' }
+  },
+  'trending': {
+    card: { 
+      transform: 'rotate(-1deg)',
+      background: 'linear-gradient(135deg, #f8f5f0 0%, #ffffff 100%)'
+    },
+    hoverStyle: { transform: 'rotate(0) translateY(-8px) scale(1.05)' },
+    image: { height: '320px' },
+    content: { fontFamily: "'Playfair Display', serif" }
+  },
+  'signature': {
+    card: { 
+      border: '3px solid #D4AF37',
+      borderRadius: '12px',
+      background: 'linear-gradient(135deg, #fffaf0 0%, #ffffff 100%)'
+    },
+    image: { height: '340px' },
+    content: { color: '#5a4a3a', fontWeight: '800' },
+    hoverStyle: { transform: 'translateY(-8px)', boxShadow: '0 20px 40px rgba(212, 175, 55, 0.2)' }
+  },
+  'weaves': {
+    card: { 
+      background: '#f9f7f2',
+      textAlign: 'center',
+      borderLeft: '4px solid #D4AF37',
+      borderRadius: '12px'
+    },
+    image: { height: '320px' },
+    content: { 
+      fontFamily: "'Cormorant Garamond', serif",
+      fontStyle: 'italic',
+      background: 'transparent'
+    },
+    hoverStyle: { transform: 'translateY(-8px)', boxShadow: '0 15px 35px rgba(0,0,0,0.1)' }
+  }
+};
+
 export default Home;

@@ -1,8 +1,10 @@
+// src/Screens/Account.js
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import Header from './HeaderLayouts';
 import Footer from './FooterLayouts';
 import localforage from "localforage";
+import API_BASE_URL from "./apiConfig";
 
 const Account = () => {
   const [name, setName] = useState("");
@@ -11,8 +13,11 @@ const Account = () => {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
-  const [isLoggedIn, setIsLoggedIn] = useState(null); // null = loading, true/false = result
+  const [successMessage, setSuccessMessage] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
+  const [isLoggedIn, setIsLoggedIn] = useState(null);
   const navigate = useNavigate();
+  const [mobile, setMobile] = useState("");
 
   // Check if user is logged in on mount
   useEffect(() => {
@@ -23,15 +28,78 @@ const Account = () => {
     checkAuth();
   }, []);
 
-  const handleSignUp = (e) => {
+  const handleSignUp = async (e) => {
     e.preventDefault();
+    
+    // Reset messages
+    setErrorMessage("");
+    setSuccessMessage("");
+    
+    // Basic mobile validation: 10 digits, only numbers
+    const mobileRegex = /^[6-9]\d{9}$/;
+    if (!mobileRegex.test(mobile)) {
+      setErrorMessage("Please enter a valid 10-digit Indian mobile number");
+      return;
+    }
+
+    // Password validation
+    if (password.length < 6) {
+      setErrorMessage("Password must be at least 6 characters long");
+      return;
+    }
+
     if (password !== confirmPassword) {
       setErrorMessage("Passwords do not match");
       return;
     }
-    console.log({ name, email, password });
-    alert("Sign up successful!");
-    navigate("/login");
+
+    setIsLoading(true);
+    
+    try {
+      // Create FormData object
+      const formData = new FormData();
+      formData.append("Name", name);
+      formData.append("Email", email);
+      formData.append("MobileNo", mobile);
+      formData.append("Password", password);
+      formData.append("CompanyId", "1"); // Always pass CompanyId = 1
+
+      const response = await fetch(`${API_BASE_URL}api/Category/AddCustomer`, {
+        method: "POST",
+        body: formData
+      });
+
+      const data = await response.json();
+      
+      if (response.ok) {
+        // Store token if received (adjust based on your API response)
+        if (data.token) {
+          await localforage.setItem("jwtToken", data.token);
+        }
+        
+        setSuccessMessage("Account created successfully! Redirecting to login...");
+        // Reset form
+        setName("");
+        setEmail("");
+        setMobile("");
+        setPassword("");
+        setConfirmPassword("");
+        
+        // Redirect after success
+        setTimeout(() => {
+          navigate("/login");
+        }, 2000);
+      } else {
+        // Handle API errors
+        const errorMsg = data.message || "Failed to create account. Please try again.";
+        setErrorMessage(errorMsg);
+      }
+    } catch (error) {
+      console.error("Signup error:", error);
+      setErrorMessage("Network error. Please check your connection and try again.");
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const togglePassword = () => setShowPassword(!showPassword);
@@ -40,15 +108,15 @@ const Account = () => {
     await localforage.removeItem("jwtToken");
     await localforage.removeItem("userRole");
     setIsLoggedIn(false);
-    navigate("/account"); // reload to show login form
+    navigate("/account");
   };
 
-  // While checking auth, show nothing or loader
+  // While checking auth, show loader with background
   if (isLoggedIn === null) {
     return (
       <>
         <Header />
-        <div style={styles.page}>
+        <div style={styles.pageWithBackground}>
           <main style={styles.main}>
             <div style={{ textAlign: "center", padding: "40px" }}>
               <p>Loading...</p>
@@ -65,19 +133,17 @@ const Account = () => {
     return (
       <>
         <Header />
-        <div style={styles.page}>
+        <div style={styles.pageWithBackground}>
           <main style={styles.main}>
             <div style={styles.dashboardCard}>
               <h2 style={styles.heading}>My Account</h2>
               <p style={styles.subheading}>Manage your info and orders here</p>
 
-              {/* Breadcrumb */}
               <div style={styles.breadcrumb}>
                 <span onClick={() => navigate("/")} style={styles.breadcrumbLink}>Home</span> 
                 <span style={styles.breadcrumbCurrent}> My Account</span>
               </div>
 
-              {/* Account Options Grid */}
               <div style={styles.optionsGrid}>
                 <div style={styles.optionCard} onClick={() => navigate("/orders")}>
                   <div style={styles.iconBox}>📋</div>
@@ -112,7 +178,6 @@ const Account = () => {
                 </div>
               </div>
 
-              {/* Logout Button */}
               <button onClick={handleLogout} style={styles.logoutBtn}>
                 Logout
               </button>
@@ -124,11 +189,11 @@ const Account = () => {
     );
   }
 
-  // If NOT logged in → Show Sign Up Form
+  // If NOT logged in → Show Sign Up Form with background
   return (
     <>
       <Header />
-      <div style={styles.page}>
+      <div style={styles.pageWithBackground}>
         <main style={styles.main}>
           <div style={styles.formCard}>
             <h2 style={styles.heading}>Sign up</h2>
@@ -142,6 +207,20 @@ const Account = () => {
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   style={styles.input}
+                  placeholder='Enter the Name'
+                  required
+                />
+              </div>
+
+              {/* Mobile Number */}
+              <div style={styles.inputGroup}>
+                <label style={styles.label}>Mobile Number</label>
+                <input
+                  type="tel"
+                  value={mobile}
+                  onChange={(e) => setMobile(e.target.value)}
+                  style={styles.input}
+                  placeholder="e.g. 98903543210"
                   required
                 />
               </div>
@@ -154,6 +233,7 @@ const Account = () => {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   style={styles.input}
+                  placeholder='Enter the E-mail'
                   required
                 />
               </div>
@@ -168,37 +248,38 @@ const Account = () => {
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       style={styles.input}
+                      placeholder='Enter the pwd'
                       required
                     />
                     <span onClick={togglePassword} style={styles.eyeIcon}>
-                      👁️
+                      {showPassword ? "🙈" : "👁️"}
                     </span>
                   </div>
                 </div>
 
                 <div style={{ ...styles.inputGroup, marginBottom: "12px" }}>
-                  <label style={styles.label}>Re-Type Password</label>
+                  <label style={styles.label}>Re-Pwd</label>
                   <input
                     type="password"
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     style={styles.input}
+                    placeholder='Enter the re-pwd'
                     required
                   />
                 </div>
               </div>
 
               {errorMessage && <p style={styles.error}>{errorMessage}</p>}
+              {successMessage && <p style={styles.success}>{successMessage}</p>}
+              {isLoading && <p style={styles.loading}>Creating account...</p>}
 
-              <div style={styles.signinLink}>
-                Already a member?{" "}
-                <span onClick={() => navigate("/login")} style={styles.link}>
-                  Sign in
-                </span>
-              </div>
-
-              <button type="submit" style={styles.submitBtn}>
-                Sign Up
+              <button 
+                type="submit" 
+                style={styles.submitBtn}
+                disabled={isLoading}
+              >
+                {isLoading ? "Signing Up..." : "Sign Up"}
               </button>
             </form>
           </div>
@@ -211,42 +292,53 @@ const Account = () => {
 
 // ===== STYLES =====
 const styles = {
-  page: {
+  // Background image style for all states
+  pageWithBackground: {
     fontFamily: "'Lora', serif",
     backgroundColor: "#fcfaf7",
+    backgroundImage: "url('https://via.placeholder.com/1920x1080/f5f0e6/999999?text=Hari+Silk+Background')", // Replace with your actual background image URL
+    backgroundSize: "cover",
+    backgroundPosition: "center",
+    backgroundAttachment: "fixed",
     minHeight: "100vh",
     margin: 0,
     padding: 0,
+    position: "relative",
   },
 
   main: {
     display: "flex",
     justifyContent: "center",
-    padding: "30px 20px",
+    padding: "40px 15px",
+    minHeight: "100vh",
+    // Add semi-transparent overlay for better text readability
+    background: "rgba(252, 250, 247, 0.85)",
   },
 
   // ——— SIGN UP FORM ———
   formCard: {
     width: "100%",
-    maxWidth: "800px",
+    maxWidth: "400px",
     padding: "28px",
     backgroundColor: "#fff",
     boxShadow: "0 6px 20px rgba(0,0,0,0.05)",
     borderRadius: "12px",
     textAlign: "center",
+    position: "relative",
+    zIndex: 2,
   },
 
   heading: {
-    fontSize: "24px",
+    fontSize: "20px",
     fontWeight: "700",
-    marginBottom: "8px",
+    marginBottom: "2px",
     color: "#1a1a1a",
     fontFamily: "'Playfair Display', serif",
   },
   subheading: {
     fontSize: "14px",
     color: "#666",
-    marginBottom: "20px",
+    marginBottom: "10px",
     fontFamily: "'Lora', serif",
   },
 
@@ -280,7 +372,7 @@ const styles = {
 
   passwordRow: {
     display: "flex",
-    gap: "12px",
+    gap: "30px",
   },
 
   passwordField: {
@@ -297,20 +389,6 @@ const styles = {
     fontSize: "16px",
   },
 
-  signinLink: {
-    textAlign: "center",
-    margin: "12px 0",
-    fontSize: "13px",
-    fontFamily: "'Lora', serif",
-  },
-
-  link: {
-    color: "#D4AF37",
-    textDecoration: "none",
-    fontWeight: "600",
-    cursor: "pointer",
-  },
-
   submitBtn: {
     width: "100%",
     padding: "12px",
@@ -325,10 +403,6 @@ const styles = {
     transition: "all 0.3s ease",
     boxShadow: "0 4px 12px rgba(212, 175, 55, 0.25)",
   },
-  submitBtnHover: {
-    backgroundColor: "#c19a2a",
-    transform: "translateY(-2px)",
-  },
 
   error: {
     color: "#c62828",
@@ -342,6 +416,26 @@ const styles = {
     fontFamily: "'Lora', serif",
   },
 
+  success: {
+    color: "#2e7d32",
+    fontSize: "13px",
+    margin: "8px 0",
+    padding: "8px 12px",
+    backgroundColor: "rgba(46, 125, 50, 0.1)",
+    borderRadius: "6px",
+    textAlign: "center",
+    border: "1px solid rgba(46, 125, 50, 0.2)",
+    fontFamily: "'Lora', serif",
+  },
+
+  loading: {
+    color: "#1a237e",
+    fontSize: "13px",
+    margin: "8px 0",
+    fontStyle: "italic",
+    fontFamily: "'Lora', serif",
+  },
+
   // ——— ACCOUNT DASHBOARD ———
   dashboardCard: {
     width: "100%",
@@ -351,6 +445,8 @@ const styles = {
     boxShadow: "0 6px 20px rgba(0,0,0,0.05)",
     borderRadius: "12px",
     textAlign: "left",
+    position: "relative",
+    zIndex: 2,
   },
 
   breadcrumb: {
@@ -387,11 +483,6 @@ const styles = {
     transition: "all 0.3s ease",
     gap: "16px",
   },
-  optionCardHover: {
-    background: "#f0f0f0",
-    borderColor: "#ddd",
-    transform: "translateY(-2px)",
-  },
 
   iconBox: {
     fontSize: "24px",
@@ -425,11 +516,6 @@ const styles = {
     cursor: "pointer",
     transition: "all 0.3s ease",
     marginTop: "20px",
-
-  },
-  logoutBtnHover: {
-    backgroundColor: "#333",
-    transform: "translateY(-2px)",
   },
 };
 

@@ -2,23 +2,9 @@ import React, { useState, useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import Header from './HeaderLayouts';
 import Footer from './FooterLayouts';
-import { FiHeart, FiShoppingBag } from 'react-icons/fi'; // Make sure react-icons is installed
-
-// 🔁 Replace this with your real API later
-const fetchProducts = async (query) => {
-  await new Promise(resolve => setTimeout(resolve, 600));
-  const mockProducts = [
-    { id: 1, name: "Kanjivaram Silk Saree - Red", price: 8999, image: "https://via.placeholder.com/250/ff6347/ffffff?text=Kanjivaram" },
-    { id: 2, name: "Banaras Brocade Saree - Gold", price: 7499, image: "https://via.placeholder.com/250/daa520/ffffff?text=Banaras" },
-    { id: 3, name: "Tussar Silk Saree - Green", price: 5999, image: "https://via.placeholder.com/250/228b22/ffffff?text=Tussar" },
-    { id: 4, name: "Raw Silk Saree - Maroon", price: 4299, image: "https://via.placeholder.com/250/800000/ffffff?text=Raw+Silk" },
-    { id: 5, name: "Soft Silk Saree - Navy Blue", price: 6799, image: "https://via.placeholder.com/250/000080/ffffff?text=Soft+Silk" },
-  ];
-  if (!query) return [];
-  return mockProducts.filter(product =>
-    product.name.toLowerCase().includes(query.toLowerCase())
-  );
-};
+import { FiHeart, FiShoppingBag } from 'react-icons/fi';
+import axios from "axios";
+import API_BASE_URL from "./apiConfig";
 
 const SearchPage = () => {
   const [searchQuery, setSearchQuery] = useState("");
@@ -41,21 +27,30 @@ const SearchPage = () => {
     }
   }, []);
 
-  // Save wishlist to localStorage whenever it changes
+  // Save wishlist to localStorage
   useEffect(() => {
     localStorage.setItem('wishlist', JSON.stringify([...wishlist]));
   }, [wishlist]);
 
-  // On initial load, check if there's a ?q= query param
+  // Handle URL query param on load
   useEffect(() => {
     const params = new URLSearchParams(location.search);
     const q = params.get("q");
     if (q) {
       setSearchQuery(q);
-      performSearch(q);
     }
   }, [location.search]);
 
+  // Debounced search
+  const [debouncedQuery, setDebouncedQuery] = useState("");
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedQuery(searchQuery);
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
+  // Perform actual API search
   const performSearch = async (query) => {
     if (!query.trim()) {
       setProducts([]);
@@ -65,9 +60,32 @@ const SearchPage = () => {
     setLoading(true);
     setError("");
     try {
-      const results = await fetchProducts(query);
-      setProducts(results);
+      const response = await axios.get(`${API_BASE_URL}api/Category/SearchProducts`, {
+        params: { searchpro: query }
+      });
+
+      // ✅ Correctly extract products from { statusCode, data: [...] }
+      const apiProducts = response.data?.data || [];
+
+      // ✅ Map API fields to expected UI fields
+      const mappedProducts = apiProducts.map(item => {
+        // Split imagePath and take first valid URL (trim spaces)
+        const images = (item.imagePath || "").split(",").map(img => img.trim()).filter(img => img);
+        const firstImage = images[0] || "https://via.placeholder.com/250/e0e0e0/999999?text=No+Image";
+
+        return {
+          id: item.id,
+          name: item.prodName || "Unnamed Product",
+          price: item.discountPrice ?? item.price ?? 0, // Use discounted price if available
+          image: firstImage,
+          originalPrice: item.price,
+          inStock: item.stockQty !== 0 // optional
+        };
+      });
+
+      setProducts(mappedProducts);
     } catch (err) {
+      console.error("Search API Error:", err);
       setError("Failed to load products. Please try again.");
       setProducts([]);
     } finally {
@@ -75,11 +93,25 @@ const SearchPage = () => {
     }
   };
 
+  // Trigger search when debounced query changes
+  useEffect(() => {
+    if (debouncedQuery.trim()) {
+      performSearch(debouncedQuery.trim());
+      // Also update URL for shareability
+      navigate(`/search?q=${encodeURIComponent(debouncedQuery.trim())}`, { replace: true });
+    } else {
+      setProducts([]);
+      if (location.search) {
+        navigate("/search", { replace: true }); // clear query if empty
+      }
+    }
+  }, [debouncedQuery, navigate]);
+
   const handleSearch = (e) => {
     e.preventDefault();
     if (searchQuery.trim()) {
-      navigate(`/search?q=${encodeURIComponent(searchQuery.trim())}`);
-      performSearch(searchQuery.trim());
+      // This will be handled by the debounced effect above
+      // No need to call performSearch directly
     }
   };
 
@@ -143,6 +175,9 @@ const SearchPage = () => {
                           src={product.image}
                           alt={product.name}
                           style={styles.productImage}
+                          onError={(e) => {
+                            e.target.src = "https://via.placeholder.com/250/e0e0e0/999999?text=Image+Error";
+                          }}
                         />
                         <button
                           onClick={(e) => {
@@ -184,8 +219,7 @@ const SearchPage = () => {
                     key={index}
                     onClick={() => {
                       setSearchQuery(term);
-                      navigate(`/search?q=${encodeURIComponent(term)}`);
-                      performSearch(term);
+                      // Debounced effect will trigger search
                     }}
                     style={styles.term}
                   >
@@ -208,7 +242,6 @@ const SearchPage = () => {
     </>
   );
 };
-
 // ✅ ELEGANT STYLES (Gold & Serif Theme)
 const styles = {
   page: {
@@ -227,7 +260,7 @@ const styles = {
 
   searchContainer: {
     width: "100%",
-    maxWidth: "900px",
+   
     padding: "30px",
     backgroundColor: "#fff",
     boxShadow: "0 6px 20px rgba(0,0,0,0.06)",
@@ -365,7 +398,7 @@ const styles = {
 
   productImage: {
     width: "100%",
-    height: "220px",
+    height: "100px",
     objectFit: "cover",
     borderRadius: "8px",
     backgroundColor: "#f9f5ee",
