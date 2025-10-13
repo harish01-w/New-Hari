@@ -19,6 +19,7 @@ const Account = () => {
   const [isLoginMode, setIsLoginMode] = useState(false);
   const navigate = useNavigate();
   const [mobile, setMobile] = useState("");
+  const [customerData, setCustomerData] = useState(null);
 
   // Function to decode JWT token and get customer ID
   const getCustomerIdFromToken = (token) => {
@@ -48,7 +49,9 @@ const Account = () => {
         return {
           customerId: payload.CustomerId,
           companyId: payload.CompanyId,
-          email: payload.Email
+          email: payload.Email,
+          name: payload.Name,
+          mobileNo: payload.MobileNo
         };
       }
       return null;
@@ -66,7 +69,7 @@ const Account = () => {
         const customerData = getCustomerDataFromToken(token);
         if (customerData) {
           setIsLoggedIn(true);
-          // You can store customer data in state if needed
+          setCustomerData(customerData);
           console.log('Customer Data:', customerData);
         } else {
           setIsLoggedIn(false);
@@ -211,6 +214,7 @@ const Account = () => {
           
           setSuccessMessage("Login successful! Redirecting...");
           setIsLoggedIn(true);
+          setCustomerData(customerData);
           
           setTimeout(() => {
             navigate("/account");
@@ -230,40 +234,13 @@ const Account = () => {
     }
   };
 
-  // Function to get current customer ID (for use in other components)
-  const getCurrentCustomerId = async () => {
-    try {
-      const token = await localforage.getItem("jwtToken");
-      if (token) {
-        return getCustomerIdFromToken(token);
-      }
-      return null;
-    } catch (error) {
-      console.error('Error getting customer ID:', error);
-      return null;
-    }
-  };
-
-  // Function to get current customer data
-  const getCurrentCustomerData = async () => {
-    try {
-      const token = await localforage.getItem("jwtToken");
-      if (token) {
-        return getCustomerDataFromToken(token);
-      }
-      return null;
-    } catch (error) {
-      console.error('Error getting customer data:', error);
-      return null;
-    }
-  };
-
   const togglePassword = () => setShowPassword(!showPassword);
 
   const handleLogout = async () => {
     await localforage.removeItem("jwtToken");
     await localforage.removeItem("customerId");
     setIsLoggedIn(false);
+    setCustomerData(null);
     navigate("/account");
   };
 
@@ -303,8 +280,28 @@ const Account = () => {
         <div style={styles.pageWithBackground}>
           <main style={styles.main}>
             <div style={styles.dashboardCard}>
-              <h2 style={styles.heading}>My Account</h2>
-              <p style={styles.subheading}>Manage your info and orders here</p>
+              {/* Top Section with Welcome and Logout */}
+              <div style={styles.topSection}>
+                <div style={styles.welcomeSection}>
+                  <h2 style={styles.heading}>My Account</h2>
+                  <p style={styles.subheading}>Manage your info and orders here</p>
+                  {customerData && customerData.name && (
+                    <div style={styles.welcomeUser}>
+                      <span style={styles.welcomeIcon}>👋</span>
+                      <span style={styles.welcomeText}>
+                        Welcome back, <strong>{customerData.name}</strong>!
+                      </span>
+                    </div>
+                  )}
+                </div>
+                
+                <div style={styles.logoutSection}>
+                  <button onClick={handleLogout} style={styles.logoutBtnTop}>
+                    <span style={styles.logoutIcon}>🚪</span>
+                    Logout
+                  </button>
+                </div>
+              </div>
 
               <div style={styles.breadcrumb}>
                 <span onClick={() => navigate("/")} style={styles.breadcrumbLink}>Home</span> 
@@ -345,9 +342,7 @@ const Account = () => {
                 </div>
               </div>
 
-              <button onClick={handleLogout} style={styles.logoutBtn}>
-                Logout
-              </button>
+             
             </div>
           </main>
         </div>
@@ -413,15 +408,6 @@ const Account = () => {
                   required={!isLoginMode}
                 />
               </div>
-
-              {/* In login mode, show note about email/mobile */}
-              {/* {isLoginMode && (
-                <div style={styles.note}>
-                  <small style={styles.noteText}>
-                    You can login with your registered email or mobile number
-                  </small>
-                </div>
-              )} */}
 
               {/* Password Row */}
               <div style={isLoginMode ? styles.singlePassword : styles.passwordRow}>
@@ -691,6 +677,69 @@ const styles = {
     zIndex: 2,
   },
 
+  // New styles for top section with welcome and logout
+  topSection: {
+    display: "flex",
+    justifyContent: "space-between",
+    alignItems: "flex-start",
+    marginBottom: "15px",
+    flexWrap: "wrap",
+    gap: "15px",
+  },
+
+  welcomeSection: {
+    flex: 1,
+    minWidth: "250px",
+  },
+
+  welcomeUser: {
+    display: "flex",
+    alignItems: "center",
+    gap: "8px",
+    marginTop: "8px",
+    padding: "8px 12px",
+    backgroundColor: "rgba(212, 175, 55, 0.1)",
+    borderRadius: "8px",
+    border: "1px solid rgba(212, 175, 55, 0.2)",
+  },
+
+  welcomeIcon: {
+    fontSize: "16px",
+  },
+
+  welcomeText: {
+    fontSize: "14px",
+    color: "#333",
+    fontFamily: "'Lora', serif",
+  },
+
+  logoutSection: {
+    display: "flex",
+    alignItems: "flex-start",
+  },
+
+  logoutBtnTop: {
+    display: "flex",
+    alignItems: "center",
+    gap: "6px",
+    padding: "8px 16px",
+    backgroundColor: "#000",
+    color: "#fff",
+    border: "none",
+    borderRadius: "20px",
+    fontSize: "13px",
+    fontWeight: "600",
+    fontFamily: "'Montserrat', sans-serif",
+    cursor: "pointer",
+    transition: "all 0.3s ease",
+    boxShadow: "0 2px 8px rgba(0,0,0,0.2)",
+    whiteSpace: "nowrap",
+  },
+
+  logoutIcon: {
+    fontSize: "14px",
+  },
+
   breadcrumb: {
     fontSize: "12px",
     color: "#888",
@@ -745,7 +794,7 @@ const styles = {
     fontFamily: "'Lora', serif",
   },
 
-  logoutBtn: {
+  logoutBtnBottom: {
     width: "50%",
     padding: "12px",
     backgroundColor: "#000",

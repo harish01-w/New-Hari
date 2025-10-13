@@ -51,47 +51,47 @@ const SearchPage = () => {
   }, [searchQuery]);
 
   // Perform actual API search
-  const performSearch = async (query) => {
-    if (!query.trim()) {
-      setProducts([]);
-      return;
-    }
+const performSearch = async (query) => {
+  if (!query.trim()) {
+    setProducts([]);
+    return;
+  }
 
-    setLoading(true);
-    setError("");
-    try {
-      const response = await axios.get(`${API_BASE_URL}api/Category/SearchProducts`, {
-        params: { searchpro: query }
-      });
+  setLoading(true);
+  setError("");
+  try {
+    const response = await axios.get(`${API_BASE_URL}api/Category/SearchProducts`, {
+      params: { 
+        searchpro: query,
+        companyId: 1  // 👈 Always send companyId=1
+      }
+    });
 
-      // ✅ Correctly extract products from { statusCode, data: [...] }
-      const apiProducts = response.data?.data || [];
+    const apiProducts = response.data?.data || [];
 
-      // ✅ Map API fields to expected UI fields
-      const mappedProducts = apiProducts.map(item => {
-        // Split imagePath and take first valid URL (trim spaces)
-        const images = (item.imagePath || "").split(",").map(img => img.trim()).filter(img => img);
-        const firstImage = images[0] || "https://via.placeholder.com/250/e0e0e0/999999?text=No+Image";
+    const mappedProducts = apiProducts.map(item => {
+      const images = (item.imagePath || "").split(",").map(img => img.trim()).filter(img => img);
+      const firstImage = images[0] || "https://via.placeholder.com/250/e0e0e0/999999?text=No+Image";
 
-        return {
-          id: item.id,
-          name: item.prodName || "Unnamed Product",
-          price: item.discountPrice ?? item.price ?? 0, // Use discounted price if available
-          image: firstImage,
-          originalPrice: item.price,
-          inStock: item.stockQty !== 0 // optional
-        };
-      });
+      return {
+        id: item.id,
+        name: item.prodName || "Unnamed Product",
+        price: item.discountPrice ?? item.price ?? 0,
+        image: firstImage,
+        originalPrice: item.price,
+        inStock: item.stockQty !== 0
+      };
+    });
 
-      setProducts(mappedProducts);
-    } catch (err) {
-      console.error("Search API Error:", err);
-      setError("Failed to load products. Please try again.");
-      setProducts([]);
-    } finally {
-      setLoading(false);
-    }
-  };
+    setProducts(mappedProducts);
+  } catch (err) {
+    console.error("Search API Error:", err);
+    setError("Failed to load products. Please try again.");
+    setProducts([]);
+  } finally {
+    setLoading(false);
+  }
+};
 
   // Trigger search when debounced query changes
   useEffect(() => {
