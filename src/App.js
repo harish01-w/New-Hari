@@ -41,9 +41,11 @@ function App() {
         <Route path="/admin/order/:id" element={<Admin_OrderView />} />
         <Route path="/quick-purchase" element={<QuickPurchase />} />
          <Route path="/Admin_Reports" element={<Admin_Reports />} />
+         <Route path="/ViewAllProducts/:categoryId" element={<ViewAllProducts />} />
         <Route path="/search" element={<Search />} />
         <Route path="/account" element={<Account />} />
-        <Route path="/ViewProduct" element={<ViewProduct />} />
+       <Route path="/ViewProduct" element={<Navigate to="/product/:id" replace />} />
+<Route path="/product/:id" element={<ViewProduct />} />
         <Route path="*" element={<Navigate to="/" />} />
       </Routes>
     </div>

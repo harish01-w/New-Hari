@@ -1,34 +1,22 @@
-import React, { useState, useMemo } from "react";
-import { Link } from "react-router-dom";
+import React, { useState, useMemo, useEffect } from "react";
+import { useLocation, useNavigate, Link } from "react-router-dom";
 import Header from './HeaderLayouts';
 import Footer from './FooterLayouts';
-import saree5 from "../assets/saree5.webp";
-import saree2 from "../assets/saree2.jpg";
-import saree3 from "../assets/saree3.jfif";
-import saree4 from "../assets/saree4.webp";
 import { FiEye, FiShoppingBag, FiHeart, FiTrash2 } from 'react-icons/fi';
-import { useNavigate } from "react-router-dom";
-
-// Mock data with color tags
-const allProducts = [
-  { id: 1, name: "Light Pink Floral Jaal Silk Blend", price: "1560", image: saree5, originalPrice: "1950", discount: "-20%", color: "#ffc0cb" },
-  { id: 2, name: "Lavender Gold Floral Jaal", price: "1560", image: saree2, originalPrice: "1950", discount: "-20%", color: "#e6e6fa" },
-  { id: 3, name: "Pista Green Floral Jaal", price: "1560", image: saree3, originalPrice: "1950", discount: "-20%", color: "#93c572" },
-  { id: 4, name: "Mustard Yellow Buttis", price: "1750", image: saree4, originalPrice: "2499", discount: "-30%", color: "#ffdb58" },
-  // Add duplicates for pagination demo
-  ...Array(12).fill(null).map((_, i) => ({
-    id: 5 + i,
-    name: `Elegant Kanchipuram ${i + 1}`,
-    price: (1500 + (i * 100)).toString(),
-    image: [saree2, saree3, saree4, saree5][i % 4],
-    originalPrice: (2000 + (i * 150)).toString(),
-    discount: "-25%",
-    color: ['#ffc0cb', '#e6e6fa', '#93c572', '#ffdb58', '#8b0000', '#4b0082'][i % 6]
-  }))
-];
+import axios from "axios";
+import API_BASE_URL from "./apiConfig";
 
 const KanchipuramPattuSarees = () => {
+  const location = useLocation();
   const navigate = useNavigate();
+
+  // Parse categoryId from URL query
+  const getCategoryIdFromUrl = () => {
+    const params = new URLSearchParams(location.search);
+    return params.get('categoryId') || '13'; // fallback to 13 if not provided
+  };
+
+  const [categoryId] = useState(getCategoryIdFromUrl()); // static after mount
 
   const [selectedColor, setSelectedColor] = useState(null);
   const [selectedPriceRanges, setSelectedPriceRanges] = useState([]);
@@ -39,6 +27,65 @@ const KanchipuramPattuSarees = () => {
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [hoveredCard, setHoveredCard] = useState(null);
   const [hoveredCartItem, setHoveredCartItem] = useState(null);
+  const [allProducts, setAllProducts] = useState([]); // Will hold API data
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    const fetchProducts = async () => {
+      try {
+        setLoading(true);
+        setError(null);
+
+        const response = await axios.get(`${API_BASE_URL}api/Category/GetProductsByCategory`, {
+          params: { 
+            categoryId,
+            companyId: 1
+          }
+        });
+
+        const apiProducts = Array.isArray(response.data?.data) ? response.data.data : [];
+
+        const mappedProducts = apiProducts.map((item) => {
+          // Clean up imagePath (trim whitespace from URLs)
+          const images = (item.imagePath || "")
+            .split(",")
+            .map(img => img.trim())
+            .filter(img => img.length > 0);
+          
+          const firstImage = images[0] || "https://via.placeholder.com/300/e0e0e0/999999?text=No+Image";
+
+          // Calculate discount percentage
+          let discount = null;
+          if (item.discountPrice !== null && item.price !== null && item.price > 0) {
+            const discountPercent = Math.round(((item.price - item.discountPrice) / item.price) * 100);
+            discount = `- ${discountPercent}%`;
+          }
+
+          return {
+            id: item.id,
+            name: item.prodName || "Unnamed Product",
+            price: String(item.discountPrice ?? item.price ?? 0),
+            originalPrice: item.price ? String(item.price) : null,
+            discount: discount,
+            image: firstImage,
+            // Note: API doesn't provide color, so color filter won't work
+          };
+        });
+
+        setAllProducts(mappedProducts);
+      } catch (err) {
+        console.error("Failed to fetch products:", err);
+        setError("Unable to load products. Please try again.");
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    if (categoryId) {
+      fetchProducts();
+    }
+  }, [categoryId]);
 
   // Filtering & Sorting
   const filteredProducts = useMemo(() => {
@@ -46,7 +93,7 @@ const KanchipuramPattuSarees = () => {
 
     // Color filter
     if (selectedColor) {
-      result = result.filter(p => p.color.toLowerCase() === selectedColor.toLowerCase());
+      result = result.filter(p => p.color?.toLowerCase() === selectedColor.toLowerCase());
     }
 
     // Price filter
@@ -71,7 +118,7 @@ const KanchipuramPattuSarees = () => {
     }
 
     return result;
-  }, [selectedColor, selectedPriceRanges, sortOrder]);
+  }, [selectedColor, selectedPriceRanges, sortOrder, allProducts]);
 
   // Pagination
   const totalPages = Math.ceil(filteredProducts.length / itemsPerPage);
@@ -112,12 +159,38 @@ const KanchipuramPattuSarees = () => {
     );
     setCurrentPage(1);
   };
-const handleCheckout = () => {
+
+  const handleCheckout = () => {
     // Optionally save cart data in localStorage or context
     localStorage.setItem("cartItems", JSON.stringify(cart));
     // Navigate to viewcart page
     navigate("/viewcart");
   };
+
+  if (loading) {
+    return (
+      <>
+        <Header />
+        <div style={pageContainer}>
+          <div style={{ textAlign: 'center', padding: '2rem' }}>Loading products...</div>
+        </div>
+        <Footer />
+      </>
+    );
+  }
+
+  if (error) {
+    return (
+      <>
+        <Header />
+        <div style={pageContainer}>
+          <div style={{ textAlign: 'center', padding: '2rem', color: 'red' }}>{error}</div>
+        </div>
+        <Footer />
+      </>
+    );
+  }
+
   return (
     <>
       <Header />
@@ -194,137 +267,81 @@ const handleCheckout = () => {
               <span style={itemCount}>{filteredProducts.length} items</span>
             </div>
 
-            {/* Product Cards */}
+            {/* Product Cards - ONLY ONE GRID NOW */}
             <div style={productGrid}>
               {paginatedProducts.map((product) => (
-                <div
-                  key={product.id}
-                  style={productCard}
-                  onMouseEnter={() => setHoveredCard(product.id)}
-                  onMouseLeave={() => setHoveredCard(null)}
+                <Link 
+                  key={product.id} 
+                  to={`/product/${product.id}`}
+                  style={{ textDecoration: 'none', color: 'inherit' }}
                 >
-                  <div style={productImageWrapper}>
-                    <img
-                      src={product.image}
-                      alt={product.name}
-                      style={{
-                        ...productImage,
-                        transform: hoveredCard === product.id ? 'scale(1.08)' : 'scale(1)'
-                      }}
-                    />
-                    {product.discount && (
-                      <div style={discountBadge}>{product.discount}</div>
-                    )}
-                    
-                    {/* Hover Icons */}
-                    {hoveredCard === product.id && (
-                      <div style={hoverIcons}>
-                        <button
-  style={iconBtn}
-  onClick={(e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    navigate(`/ViewProduct`);
-  }}
->
-  <FiEye size={16} />
-</button>
-
-                        <button style={iconBtn} onClick={(e) => { e.stopPropagation(); addToCart(product); }}>
-                          <FiShoppingBag size={16} />
-                        </button>
-                        <button style={iconBtn} onClick={(e) => { e.stopPropagation(); alert('Added to Wishlist'); }}>
-                          <FiHeart size={16} />
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                  <div style={productInfo}>
-                    <h4 style={productName}>{product.name}</h4>
-                    <div style={priceWrapper}>
-                      <span style={productPrice}>₹{parseInt(product.price).toLocaleString('en-IN')}</span>
-                      {product.originalPrice && (
-                        <span style={originalPrice}>₹{parseInt(product.originalPrice).toLocaleString('en-IN')}</span>
+                  <div
+                    style={productCard}
+                    onMouseEnter={() => setHoveredCard(product.id)}
+                    onMouseLeave={() => setHoveredCard(null)}
+                  >
+                    <div style={productImageWrapper}>
+                      <img
+                        src={product.image}
+                        alt={product.name}
+                        style={{
+                          ...productImage,
+                          transform: hoveredCard === product.id ? 'scale(1.08)' : 'scale(1)'
+                        }}
+                      />
+                      {product.discount && (
+                        <div style={discountBadge}>{product.discount}</div>
+                      )}
+                      
+                      {/* Hover Icons */}
+                      {hoveredCard === product.id && (
+                        <div style={hoverIcons}>
+                          <button 
+                            style={iconBtn} 
+                            onClick={(e) => { 
+                              e.preventDefault(); 
+                              e.stopPropagation(); 
+                              navigate(`/product/${product.id}`);
+                            }}
+                          >
+                            <FiEye size={16} />
+                          </button>
+                          <button 
+                            style={iconBtn} 
+                            onClick={(e) => { 
+                              e.preventDefault(); 
+                              e.stopPropagation(); 
+                              addToCart(product); 
+                            }}
+                          >
+                            <FiShoppingBag size={16} />
+                          </button>
+                          <button 
+                            style={iconBtn} 
+                            onClick={(e) => { 
+                              e.preventDefault(); 
+                              e.stopPropagation(); 
+                              alert('Added to Wishlist'); 
+                            }}
+                          >
+                            <FiHeart size={16} />
+                          </button>
+                        </div>
                       )}
                     </div>
+                    <div style={productInfo}>
+                      <h4 style={productName}>{product.name}</h4>
+                      <div style={priceWrapper}>
+                        <span style={productPrice}>₹{parseInt(product.price).toLocaleString('en-IN')}</span>
+                        {product.originalPrice && (
+                          <span style={originalPrice}>₹{parseInt(product.originalPrice).toLocaleString('en-IN')}</span>
+                        )}
+                      </div>
+                    </div>
                   </div>
-                </div>
+                </Link>
               ))}
-            </div>{/* Product Cards */}
-<div style={productGrid}>
-  {paginatedProducts.map((product) => (
-    <Link 
-      key={product.id} 
-      to={`/product/${product.id}`}
-      style={{ textDecoration: 'none', color: 'inherit' }}
-    >
-      <div
-        style={productCard}
-        onMouseEnter={() => setHoveredCard(product.id)}
-        onMouseLeave={() => setHoveredCard(null)}
-      >
-        <div style={productImageWrapper}>
-          <img
-            src={product.image}
-            alt={product.name}
-            style={{
-              ...productImage,
-              transform: hoveredCard === product.id ? 'scale(1.08)' : 'scale(1)'
-            }}
-          />
-          {product.discount && (
-            <div style={discountBadge}>{product.discount}</div>
-          )}
-          
-          {/* Hover Icons */}
-          {hoveredCard === product.id && (
-            <div style={hoverIcons}>
-              <button 
-                style={iconBtn} 
-                onClick={(e) => { 
-                  e.preventDefault(); 
-                  e.stopPropagation(); 
-                  // Quick view functionality can go here
-                }}
-              >
-                <FiEye size={16} />
-              </button>
-              <button 
-                style={iconBtn} 
-                onClick={(e) => { 
-                  e.preventDefault(); 
-                  e.stopPropagation(); 
-                  addToCart(product); 
-                }}
-              >
-                <FiShoppingBag size={16} />
-              </button>
-              <button 
-                style={iconBtn} 
-                onClick={(e) => { 
-                  e.preventDefault(); 
-                  e.stopPropagation(); 
-                  alert('Added to Wishlist'); 
-                }}
-              >
-                <FiHeart size={16} />
-              </button>
             </div>
-          )}
-        </div>
-        <div style={productInfo}>
-          <h4 style={productName}>{product.name}</h4>
-          <div style={priceWrapper}>
-            <span style={productPrice}>₹{parseInt(product.price).toLocaleString('en-IN')}</span>
-            {product.originalPrice && (
-              <span style={originalPrice}>₹{parseInt(product.originalPrice).toLocaleString('en-IN')}</span>
-            )}
-          </div>
-        </div>
-      </div>
-    </Link>
-  ))}
-</div>
 
             {/* Pagination */}
             <div style={pagination}>
@@ -401,12 +418,12 @@ const handleCheckout = () => {
                 ))
               )}
             </div>
-           {cart.length > 0 && (
-        <div style={checkoutBar}>
-          <button style={checkoutBtn} onClick={handleCheckout}>
-            Proceed to Checkout
-          </button>
-        </div>
+            {cart.length > 0 && (
+              <div style={checkoutBar}>
+                <button style={checkoutBtn} onClick={handleCheckout}>
+                  Proceed to Checkout
+                </button>
+              </div>
             )}
           </div>
         </div>
@@ -762,10 +779,6 @@ const checkoutBtn = {
   fontWeight: '700',
   cursor: 'pointer',
   transition: 'background 0.3s',
-};
-
-checkoutBtn[':hover'] = {
-  backgroundColor: '#e6c229',
 };
 
 export default KanchipuramPattuSarees;
