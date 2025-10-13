@@ -21,6 +21,7 @@ import useScrollToTop from './Hooks/useScrollToTop';
 import Search from "./Screens/Search";
 import Account from "./Screens/Account";
  import ViewProduct from "./Screens/ViewProduct";
+ import Profile from "./Screens/Profile";
 function App() {
   useScrollToTop();
   return (
@@ -44,6 +45,7 @@ function App() {
          <Route path="/ViewAllProducts/:categoryId" element={<ViewAllProducts />} />
         <Route path="/search" element={<Search />} />
         <Route path="/account" element={<Account />} />
+        <Route path="/Profile" element={<Profile />} />
        <Route path="/ViewProduct" element={<Navigate to="/product/:id" replace />} />
 <Route path="/product/:id" element={<ViewProduct />} />
         <Route path="*" element={<Navigate to="/" />} />
