@@ -5,6 +5,7 @@ import Header from './HeaderLayouts';
 import Footer from './FooterLayouts';
 import localforage from "localforage";
 import API_BASE_URL from "./apiConfig";
+import backgroundImage from "../assets/AdminLog_bg.jpg";
 
 const Account = () => {
   const [name, setName] = useState("");
@@ -359,7 +360,7 @@ const Account = () => {
         <main style={styles.main}>
           <div style={{
             ...styles.formCard,
-            minHeight: isLoginMode ? "380px" : "520px"
+            minHeight: isLoginMode ? "250px" : "300px"
           }}>
             <h2 style={styles.heading}>{isLoginMode ? "Login" : "Sign up"}</h2>
 
@@ -479,10 +480,10 @@ const styles = {
   pageWithBackground: {
     fontFamily: "'Lora', serif",
     backgroundColor: "#fcfaf7",
-    backgroundImage: "url('https://via.placeholder.com/1920x1080/f5f0e6/999999?text=Hari+Silk+Background')",
+   backgroundImage: `url(${backgroundImage})`,
     backgroundSize: "cover",
     backgroundPosition: "center",
-    backgroundAttachment: "fixed",
+    // backgroundAttachment: "fixed",
     minHeight: "100vh",
     margin: 0,
     padding: 0,
@@ -494,8 +495,8 @@ const styles = {
     justifyContent: "center",
     alignItems: "center",
     padding: "40px 15px",
-    minHeight: "70vh",
-    background: "rgba(252, 250, 247, 0.85)",
+    minHeight: "50vh",
+    background: "trasparent",
   },
 
   // Dynamic form card with height based on mode
@@ -503,6 +504,7 @@ const styles = {
     width: "100%",
     maxWidth: "350px",
     padding: "30px 25px",
+    minHeight:"200px",
     backgroundColor: "#fff",
     boxShadow: "0 6px 20px rgba(0,0,0,0.05)",
     borderRadius: "12px",
@@ -531,20 +533,21 @@ const styles = {
   form: {
     display: "flex",
     flexDirection: "column",
-    gap: "8px",
-    padding: "10px 0 0 0",
+    gap: "10px",
+    padding: "5px 0 0 0",
     flex: 1,
-    justifyContent: "space-between",
+    minHeight:"200px",
+   
   },
 
   inputGroup: {
     textAlign: "left",
-    marginBottom: "5px",
+    marginBottom: "1px",
   },
 
   label: {
     display: "block",
-    marginBottom: "3px",
+    marginBottom: "1px",
     fontSize: "13px",
     color: "#0d0d0d",
     fontFamily: "'Lora', serif",
