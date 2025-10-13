@@ -5,6 +5,7 @@ import Footer from './FooterLayouts';
 import { FiEye, FiShoppingBag, FiHeart, FiTrash2 } from 'react-icons/fi';
 import axios from "axios";
 import API_BASE_URL from "./apiConfig";
+import localforage from "localforage";
 
 const KanchipuramPattuSarees = () => {
   const location = useLocation();
@@ -16,8 +17,7 @@ const KanchipuramPattuSarees = () => {
     return params.get('categoryId') || '13'; // fallback to 13 if not provided
   };
 
-  const [categoryId] = useState(getCategoryIdFromUrl()); // static after mount
-
+  const [categoryId] = useState(getCategoryIdFromUrl());
   const [selectedColor, setSelectedColor] = useState(null);
   const [selectedPriceRanges, setSelectedPriceRanges] = useState([]);
   const [itemsPerPage, setItemsPerPage] = useState(12);
@@ -27,9 +27,101 @@ const KanchipuramPattuSarees = () => {
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [hoveredCard, setHoveredCard] = useState(null);
   const [hoveredCartItem, setHoveredCartItem] = useState(null);
-  const [allProducts, setAllProducts] = useState([]); // Will hold API data
+  const [allProducts, setAllProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [wishlistLoading, setWishlistLoading] = useState(null);
+  const [wishlistMessage, setWishlistMessage] = useState("");
+
+  // Function to get customer ID from token (similar to Account.js)
+  const getCustomerIdFromToken = async () => {
+    try {
+      const token = await localforage.getItem("jwtToken");
+      if (!token) return null;
+      
+      const tokenParts = token.split('.');
+      if (tokenParts.length === 3) {
+        const payload = JSON.parse(atob(tokenParts[1]));
+        return payload.CustomerId || null;
+      }
+      return null;
+    } catch (error) {
+      console.error('Error decoding token:', error);
+      return null;
+    }
+  };
+
+  // Function to add product to wishlist
+  const addToWishlist = async (productId) => {
+    try {
+      setWishlistLoading(productId);
+      setWishlistMessage("");
+
+      // Get customer ID from token
+      const customerId = await getCustomerIdFromToken();
+      
+      if (!customerId) {
+        setWishlistMessage("Please login to add items to wishlist");
+        setTimeout(() => {
+          setWishlistMessage("");
+          navigate("/account");
+        }, 2000);
+        return;
+      }
+
+      // Prepare request data according to API documentation
+      const wishlistData = {
+        companyId: 1,
+        productId: productId,
+        customerIds: [customerId]
+      };
+
+      // Get JWT token for authorization
+      const token = await localforage.getItem("jwtToken");
+      
+      const response = await axios.post(
+        `${API_BASE_URL}api/Category/AddToWishlist`,
+        wishlistData,
+        {
+          headers: {
+            'Authorization': `Bearer ${token}`,
+            'Content-Type': 'application/json'
+          }
+        }
+      );
+
+      if (response.data.statusCode === 200 || response.data.statusCode === 209) {
+        setWishlistMessage("Added to wishlist successfully!");
+        
+        // Clear message after 2 seconds
+        setTimeout(() => {
+          setWishlistMessage("");
+        }, 2000);
+      } else {
+        throw new Error(response.data.message || "Failed to add to wishlist");
+      }
+
+    } catch (error) {
+      console.error("Wishlist error:", error);
+      
+      if (error.response?.status === 401) {
+        setWishlistMessage("Please login to add items to wishlist");
+        setTimeout(() => {
+          setWishlistMessage("");
+          navigate("/account");
+        }, 2000);
+      } else {
+        setWishlistMessage(error.response?.data?.message || "Failed to add to wishlist");
+        
+        // Clear error message after 3 seconds
+        setTimeout(() => {
+          setWishlistMessage("");
+        }, 3000);
+      }
+    } finally {
+      setWishlistLoading(null);
+    }
+  };
 
   useEffect(() => {
     const fetchProducts = async () => {
@@ -47,7 +139,6 @@ const KanchipuramPattuSarees = () => {
         const apiProducts = Array.isArray(response.data?.data) ? response.data.data : [];
 
         const mappedProducts = apiProducts.map((item) => {
-          // Clean up imagePath (trim whitespace from URLs)
           const images = (item.imagePath || "")
             .split(",")
             .map(img => img.trim())
@@ -55,7 +146,6 @@ const KanchipuramPattuSarees = () => {
           
           const firstImage = images[0] || "https://via.placeholder.com/300/e0e0e0/999999?text=No+Image";
 
-          // Calculate discount percentage
           let discount = null;
           if (item.discountPrice !== null && item.price !== null && item.price > 0) {
             const discountPercent = Math.round(((item.price - item.discountPrice) / item.price) * 100);
@@ -69,7 +159,6 @@ const KanchipuramPattuSarees = () => {
             originalPrice: item.price ? String(item.price) : null,
             discount: discount,
             image: firstImage,
-            // Note: API doesn't provide color, so color filter won't work
           };
         });
 
@@ -91,12 +180,10 @@ const KanchipuramPattuSarees = () => {
   const filteredProducts = useMemo(() => {
     let result = [...allProducts];
 
-    // Color filter
     if (selectedColor) {
       result = result.filter(p => p.color?.toLowerCase() === selectedColor.toLowerCase());
     }
 
-    // Price filter
     if (selectedPriceRanges.length > 0) {
       result = result.filter(p => {
         const price = parseInt(p.price);
@@ -110,7 +197,6 @@ const KanchipuramPattuSarees = () => {
       });
     }
 
-    // Sorting
     if (sortOrder === 'low') {
       result.sort((a, b) => parseInt(a.price) - parseInt(b.price));
     } else if (sortOrder === 'high') {
@@ -161,9 +247,7 @@ const KanchipuramPattuSarees = () => {
   };
 
   const handleCheckout = () => {
-    // Optionally save cart data in localStorage or context
     localStorage.setItem("cartItems", JSON.stringify(cart));
-    // Navigate to viewcart page
     navigate("/viewcart");
   };
 
@@ -194,6 +278,13 @@ const KanchipuramPattuSarees = () => {
   return (
     <>
       <Header />
+
+      {/* Wishlist Message Toast */}
+      {wishlistMessage && (
+        <div style={toastStyle}>
+          {wishlistMessage}
+        </div>
+      )}
 
       <div style={pageContainer}>
         {/* Page Title & Intro */}
@@ -267,7 +358,7 @@ const KanchipuramPattuSarees = () => {
               <span style={itemCount}>{filteredProducts.length} items</span>
             </div>
 
-            {/* Product Cards - ONLY ONE GRID NOW */}
+            {/* Product Cards */}
             <div style={productGrid}>
               {paginatedProducts.map((product) => (
                 <Link 
@@ -317,14 +408,22 @@ const KanchipuramPattuSarees = () => {
                             <FiShoppingBag size={16} />
                           </button>
                           <button 
-                            style={iconBtn} 
+                            style={{
+                              ...iconBtn,
+                              backgroundColor: wishlistLoading === product.id ? '#F4D03F' : 'white'
+                            }}
                             onClick={(e) => { 
                               e.preventDefault(); 
                               e.stopPropagation(); 
-                              alert('Added to Wishlist'); 
+                              addToWishlist(product.id);
                             }}
+                            disabled={wishlistLoading === product.id}
                           >
-                            <FiHeart size={16} />
+                            {wishlistLoading === product.id ? (
+                              <div style={loadingSpinner}></div>
+                            ) : (
+                              <FiHeart size={16} />
+                            )}
                           </button>
                         </div>
                       )}
@@ -594,6 +693,15 @@ const iconBtn = {
   transition: 'all 0.3s ease',
 };
 
+const loadingSpinner = {
+  width: '16px',
+  height: '16px',
+  border: '2px solid transparent',
+  borderTop: '2px solid #F4D03F',
+  borderRadius: '50%',
+  animation: 'spin 1s linear infinite',
+};
+
 const discountBadge = {
   position: 'absolute',
   top: '16px',
@@ -666,6 +774,23 @@ const paginationActive = {
   color: '#1a1a1a',
   fontWeight: '700',
   border: '1px solid #F4D03F',
+};
+
+// Toast notification style
+const toastStyle = {
+  position: 'fixed',
+  top: '100px',
+  right: '20px',
+  backgroundColor: '#333',
+  color: 'white',
+  padding: '12px 20px',
+  borderRadius: '8px',
+  zIndex: 3000,
+  boxShadow: '0 4px 12px rgba(0,0,0,0.3)',
+  fontSize: '14px',
+  fontWeight: '500',
+  maxWidth: '300px',
+  wordWrap: 'break-word',
 };
 
 // Cart Styles
@@ -780,5 +905,18 @@ const checkoutBtn = {
   cursor: 'pointer',
   transition: 'background 0.3s',
 };
+
+// Add CSS animation for spinner
+const styles = `
+@keyframes spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+`;
+
+// Inject styles
+const styleSheet = document.createElement("style");
+styleSheet.innerText = styles;
+document.head.appendChild(styleSheet);
 
 export default KanchipuramPattuSarees;
