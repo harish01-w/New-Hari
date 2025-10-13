@@ -229,39 +229,48 @@ const handleEdit = async (id) => {
       const product = response.data.data[0];
       
       if (!product) {
-        throw new Error("Product data not found in response");
+        throw new Error("Product not found");
       }
 
-      // Populate form with the received data
+      // ✅ Set form fields
+      setEditId(id); // Crucial: enables "Update" mode
       setProductName(product.prodName || "");
       setProductPrice(product.price?.toString() || "");
-      
-      // Calculate discount percentage
-      const discountPercent = product.discountPrice && product.price > 0 
-        ? (((product.price - product.discountPrice) / product.price) * 100).toFixed(1)
-        : "0";
+      setSelectedCategory(product.categoryID?.toString() || ""); // Store category ID
+
+      // ✅ Calculate discount percentage from price & discountAmnt (if available)
+      let discountPercent = "0";
+      if (product.discountAmnt !== null && product.price > 0) {
+        // If API provides discountAmnt (absolute discount)
+        discountPercent = (((product.discountAmnt) / product.price) * 100).toFixed(1);
+      } else if (product.discount !== null && product.price > 0) {
+        // If API provides discount as percentage (less common)
+        discountPercent = product.discount.toString();
+      }
       setDiscount(discountPercent);
-      
-      // ✅ PARSE COMMA-SEPARATED IMAGES
-      const img = product.imagePath?.trim() || "";
-  if (img) {
-    const imageUrls = img.split(',').map(url => url.trim()).filter(Boolean);
-    setExistingImages(imageUrls);
-    // ❌ DO NOT set previewUrls for existing images
-    // setPreviewUrls([]); // Keep it empty for existing
-  } else {
-    setExistingImages([]);
-  }
 
-  setNewImages([]); // Clear new files
-  setPreviewUrls([]); // Clea
+      // ✅ Handle existing images: split comma-separated URLs and clean
+      const rawImagePath = product.imagePath?.trim() || "";
+      let imageUrls = [];
+      if (rawImagePath) {
+        // Split by comma, trim each, and filter out empty strings
+        imageUrls = rawImagePath
+          .split(',')
+          .map(url => url.trim())
+          .filter(url => url !== "");
+      }
+      setExistingImages(imageUrls); // Store clean URLs
+      setNewImages([]);             // Clear new file uploads
+      setPreviewUrls([]);           // Clear preview blobs
 
+      // Optional: Scroll to form
+      document.querySelector('form')?.scrollIntoView({ behavior: 'smooth' });
     } else {
       throw new Error(response.data?.statusDesc || "Failed to load product");
     }
   } catch (error) {
     console.error("Edit fetch error:", error);
-    alert(error.message || "Failed to load product details.");
+    alert(error.message || "Failed to load product details. Please try again.");
   } finally {
     setIsLoading(false);
   }
@@ -303,18 +312,14 @@ const handleImageChange = (e) => {
   setPreviewUrls(prev => [...prev, ...newPreviewUrls]); // These are ONLY for new images
 };
 
-  const handleRemoveImage = (index, type) => {
-    if (type === 'existing') {
-      // ✅ Remove from existing images
-      setExistingImages(prev => prev.filter((_, i) => i !== index));
-      setPreviewUrls(prev => prev.filter((_, i) => i !== index));
-    } else {
-      // ✅ Remove from new images
-      setNewImages(prev => prev.filter((_, i) => i !== index));
-      setPreviewUrls(prev => prev.filter((_, i) => i !== index));
-    }
-  };
-
+const handleRemoveImage = (index, type) => {
+  if (type === 'existing') {
+    setExistingImages(prev => prev.filter((_, i) => i !== index));
+  } else {
+    setNewImages(prev => prev.filter((_, i) => i !== index));
+    setPreviewUrls(prev => prev.filter((_, i) => i !== index));
+  }
+};
   // ✅ ADDED: handleViewImages function
   const handleViewImages = (product) => {
   if (product.imagePath) {
@@ -531,6 +536,7 @@ const handleImageChange = (e) => {
       cursor: "pointer",
       fontSize: "14px",
       color: "#333",
+      marginBottom:"0px",
       fontFamily: "'Lora', serif",
     },
     imagePreviewContainer: {
@@ -721,6 +727,11 @@ const handleImageChange = (e) => {
     galleryNext: {
       right: "10px",
     },
+    imagePreviewContainer: {
+  display: "flex",
+  gap: "8px",
+  flexWrap: "wrap",
+},
     galleryClose: {
       position: "absolute",
       top: "10px",
@@ -749,7 +760,24 @@ const handleImageChange = (e) => {
       fontSize: "14px",
     },
   };
-
+// Inside your component, or better in global CSS
+useEffect(() => {
+  const style = document.createElement('style');
+  style.textContent = `
+    .image-scroll-container::-webkit-scrollbar {
+      height: 6px;
+    }
+    .image-scroll-container::-webkit-scrollbar-thumb {
+      background: #D4AF37;
+      border-radius: 3px;
+    }
+    .image-scroll-container::-webkit-scrollbar-track {
+      background: #f1f1f1;
+    }
+  `;
+  document.head.appendChild(style);
+  return () => document.head.removeChild(style);
+}, []);
   return (
     <>
       <Layout />
@@ -864,68 +892,152 @@ const handleImageChange = (e) => {
             </div>
 
 
-{/* ===== Updated Image Display in Form ===== */}
- <div style={styles.filterGroup}>
-    <label style={styles.filterLabel}>Images</label>
+{/* ===== Scrollable Image Gallery in Form ===== */}
+{/* ===== Aligned Image Input Field ===== */}
+<div style={styles.filterGroup}>
+  <label style={styles.filterLabel}>Images</label>
+  
+  {/* Mimic standard input style */}
+  <div style={{
+    ...styles.input,
+    display: 'flex',
+    alignItems: 'center',
+    padding: '4px 8px', // slightly less vertical padding to fit content
+    minHeight: 'auto',
+    height: 'auto',
+    backgroundColor: '#fff',
+    boxSizing: 'border-box',
+  }}>
+    {/* Add Button */}
+    <div style={{ flexShrink: 0, marginRight: '8px' }}>
+      <input
+        type="file"
+        accept="image/*"
+        onChange={handleImageChange}
+        style={{ display: "none" }}
+        id="file-input"
+        multiple
+      />
+      <label htmlFor="file-input" style={{
+        ...styles.browseButton,
+        padding: '4px 10px',
+        fontSize: '13px',
+        backgroundColor: '#f0f0f0',
+        border: '1px solid #ccc',
+        borderRadius: '4px',
+      }}>
+        <FiPlus size={12} style={{ marginRight: "4px" }} />
+        Add
+      </label>
+    </div>
 
-    <div style={{ display: 'flex', alignItems: 'flex-start', gap: '15px', flexWrap: 'wrap' }}>
-      {(existingImages.length > 0 || newImages.length > 0) && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0px', minWidth: '40px' }}>
-          <div style={styles.imageContainer}>
-            <img
-              src={
-                existingImages.length > 0
-                  ? existingImages[0].startsWith("http")
-                    ? existingImages[0]
-                    : `${API_BASE_URL}${existingImages[0]}`
-                  : previewUrls.length > 0
-                  ? previewUrls[0]
-                  : ""
-              }
-              alt="Product"
-              style={{ ...styles.productImage, cursor: 'pointer' }}
-              onClick={handleViewAllFormImages}
-            />
-            {existingImages.length + newImages.length > 1 && (
-              <div
-                style={styles.imageCountBadge}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleViewAllFormImages();
+    {/* Scrollable Image Previews */}
+    <div style={{
+      display: 'flex',
+      overflowX: 'auto',
+      gap: '6px',
+      padding: '2px 0',
+      flex: 1,
+      minHeight: '30px', // matches input height minus padding
+      alignItems: 'center',
+      scrollbarWidth: 'thin',
+      scrollbarColor: '#D4AF37 transparent',
+    }}>
+      {existingImages.length === 0 && newImages.length === 0 ? (
+        <span style={{ color: '#999', fontSize: '13px', fontStyle: 'italic' }}>
+          No images
+        </span>
+      ) : (
+        <>
+          {existingImages.map((url, index) => (
+            <div key={`existing-${index}`} style={{
+              position: 'relative',
+              width: '25px',
+              height: '25px',
+              flexShrink: 0,
+            }}>
+              <img 
+                src={url.startsWith("http") ? url : `${API_BASE_URL}${url}`} 
+                alt={`Existing ${index}`}
+                style={{
+                  width: '100%',
+                  height: '100%',
+                  objectFit: 'cover',
+                  borderRadius: '4px',
+                  border: '1px solid #ddd',
                 }}
-                title={`Click to view all ${existingImages.length + newImages.length} images`}
+              />
+              <div 
+                style={{
+                  position: 'absolute',
+                  top: '-6px',
+                  right: '-6px',
+                  backgroundColor: '#c62828',
+                  color: 'white',
+                  borderRadius: '50%',
+                  width: '16px',
+                  height: '16px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: '10px',
+                  cursor: 'pointer',
+                  border: '1px solid white',
+                }}
+                onClick={() => handleRemoveImage(index, 'existing')}
+                title="Remove image"
               >
-                +{existingImages.length + newImages.length - 1}
+                <FiX size={8} />
               </div>
-            )}
-          </div>
-        </div>
+            </div>
+          ))}
+          {previewUrls.map((url, index) => (
+            <div key={`new-${index}`} style={{
+              position: 'relative',
+              width: '25px',
+              height: '25px',
+              flexShrink: 0,
+            }}>
+              <img 
+                src={url} 
+                alt={`New ${index}`}
+                style={{
+                  width: '100%',
+                  height: '100%',
+                  objectFit: 'cover',
+                  borderRadius: '4px',
+                  border: '1px solid #ddd',
+                }}
+              />
+              <div 
+                style={{
+                  position: 'absolute',
+                  top: '-6px',
+                  right: '-6px',
+                  backgroundColor: '#1976d2',
+                  color: 'white',
+                  borderRadius: '50%',
+                  width: '16px',
+                  height: '16px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: '10px',
+                  cursor: 'pointer',
+                  border: '1px solid white',
+                }}
+                onClick={() => handleRemoveImage(index, 'new')}
+                title="Remove new image"
+              >
+                <FiX size={8} />
+              </div>
+            </div>
+          ))}
+        </>
       )}
-
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', flex: 1, minWidth: '200px' }}>
-        <div style={styles.fileInputDisplay}>
-          <input
-            type="file"
-            accept="image/*"
-            onChange={handleImageChange}
-            style={{ display: "none" }}
-            id="file-input"
-            multiple
-          />
-          <label htmlFor="file-input" style={styles.browseButton}>
-            <FiPlus style={{ marginRight: "5px" }} />
-            Add New Images
-          </label>
-        </div>
-
-        {(existingImages.length > 0 || newImages.length > 0) && (
-          <div style={{ fontSize: "12px", color: "#666", fontStyle: "italic" }}>
-            {existingImages.length} existing • {newImages.length} new
-          </div>
-        )}
-      </div>
     </div>
   </div>
+</div>
 
 
             {/* Add Product Button */}
