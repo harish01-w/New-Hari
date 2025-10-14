@@ -118,6 +118,7 @@ const KanchipuramPattuSarees = () => {
         setWishlistMessage("Please login to add items to wishlist");
         setTimeout(() => {
           setWishlistMessage("");
+
           navigate("/account");
         }, 2000);
         return;
@@ -202,29 +203,46 @@ const KanchipuramPattuSarees = () => {
 
         const apiProducts = Array.isArray(response.data?.data) ? response.data.data : [];
 
-        const mappedProducts = apiProducts.map((item) => {
-          const images = (item.imagePath || "")
-            .split(",")
-            .map(img => img.trim())
-            .filter(img => img.length > 0);
-          
-          const firstImage = images[0] || "https://via.placeholder.com/300/e0e0e0/999999?text=No+Image";
+       const mappedProducts = apiProducts.map((item) => {
+  const images = (item.imagePath || "")
+    .split(",")
+    .map(img => img.trim())
+    .filter(img => img.length > 0);
+  
+  const firstImage = images[0] || "https://via.placeholder.com/300/e0e0e0/999999?text=No+Image";
 
-          let discount = null;
-          if (item.discountPrice !== null && item.price !== null && item.price > 0) {
-            const discountPercent = Math.round(((item.price - item.discountPrice) / item.price) * 100);
-            discount = `- ${discountPercent}%`;
-          }
+  // Robust discount calculation
+  let discount = null;
+  let displayPrice = String(item.price ?? 0);
+  let originalPrice = null;
 
-          return {
-            id: item.id,
-            name: item.prodName || "Unnamed Product",
-            price: String(item.discountPrice ?? item.price ?? 0),
-            originalPrice: item.price ? String(item.price) : null,
-            discount: discount,
-            image: firstImage,
-          };
-        });
+  // Check if we have valid discount conditions
+  if (item.discountPrice !== null && 
+      item.discountPrice !== undefined && 
+      item.price !== null && 
+      item.price !== undefined && 
+      item.price > 0 && 
+      item.discountPrice < item.price) {
+    
+    const discountPercent = Math.round(((item.price - item.discountPrice) / item.price) * 100);
+    
+    // Only show discount if it's meaningful (at least 1%)
+    if (discountPercent >= 1) {
+      discount = `${discountPercent}% OFF`;
+      displayPrice = String(item.discountPrice);
+      originalPrice = String(item.price);
+    }
+  }
+
+  return {
+    id: item.id,
+    name: item.prodName || "Unnamed Product",
+    price: displayPrice,
+    originalPrice: originalPrice,
+    discount: discount,
+    image: firstImage,
+  };
+});
 
         setAllProducts(mappedProducts);
       } catch (err) {
