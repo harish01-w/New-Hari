@@ -10,7 +10,7 @@ import { FiEye, FiShoppingBag, FiHeart } from "react-icons/fi";
 const ProductDetail = () => {
   const { id } = useParams();
   const navigate = useNavigate();
-
+const [wishlist, setWishlist] = useState([]); // Store wishlist data
   const [product, setProduct] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -20,15 +20,109 @@ const ProductDetail = () => {
   const [openSection, setOpenSection] = useState(null);
   const [notification, setNotification] = useState({ show: false, message: '', type: '' });
   const [showQuickActions, setShowQuickActions] = useState(false);
+  const [wishlistItems, setWishlistItems] = useState([]); // Store wishlist items
+  const [wishlistLoadingState, setWishlistLoadingState] = useState(false);
+  const [cartLoading, setCartLoading] = useState(false);
 
-  // Check authentication status
+  // Better fallback image using data URI
+  const getFallbackImage = () => {
+    return "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300' viewBox='0 0 300 300'%3E%3Crect width='300' height='300' fill='%23f5f5f5'/%3E%3Cpath d='M150 100L120 150L150 200L180 150L150 100Z' fill='%23ddd'/%3E%3Ctext x='150' y='250' text-anchor='middle' font-family='Arial' font-size='12' fill='%23999'%3ENo Image%3C/text%3E%3C/svg%3E";
+  };
+ // Fetch wishlist when component mounts and when customer logs in/out
   useEffect(() => {
-    const checkAuth = async () => {
-      const token = await localforage.getItem("jwtToken");
-      setIsLoggedIn(!!token);
-    };
-    checkAuth();
+    fetchWishlist();
   }, []);
+  // Check authentication status and fetch wishlist
+  useEffect(() => {
+    const checkAuthAndFetchWishlist = async () => {
+      const token = await localforage.getItem("jwtToken");
+      const isAuthenticated = !!token;
+      setIsLoggedIn(isAuthenticated);
+
+      if (isAuthenticated) {
+        await fetchWishlistItems();
+      }
+    };
+    checkAuthAndFetchWishlist();
+  }, []);
+  const fetchWishlist = async () => {
+    try {
+      const customerId = await getCustomerIdFromToken();
+      
+      if (!customerId) {
+        setWishlist([]);
+        return;
+      }
+
+      const token = await localforage.getItem("jwtToken");
+      
+      const response = await axios.get(
+        `${API_BASE_URL}api/Category/GetCurrentWishlist`,
+        {
+          params: {
+            customerId: customerId,
+            companyId: 1
+          },
+          headers: {
+            'Authorization': `Bearer ${token}`,
+            'Content-Type': 'application/json'
+          }
+        }
+      );
+
+      if (response.data.statusCode === 200 || response.data.statusCode === 260) {
+        // Filter only active wishlist items
+        const activeWishlist = response.data.wishlist.filter(item => item.isActive);
+        setWishlist(activeWishlist);
+      } else {
+        setWishlist([]);
+      }
+    } catch (error) {
+      console.error("Error fetching wishlist:", error);
+      setWishlist([]);
+    }
+  };
+  // Fetch wishlist items from API
+  const fetchWishlistItems = async () => {
+    try {
+      setWishlistLoadingState(true);
+      const customerId = await getCustomerIdFromToken();
+      const token = await getAuthToken();
+      const companyId = getCompanyId();
+
+      if (!customerId || !token) {
+        return;
+      }
+
+      const response = await axios.get(
+        `${API_BASE_URL}api/Category/GetCurrentWishlist`,
+        {
+          params: {
+            companyId: companyId,
+            customerId: parseInt(customerId)
+          },
+          headers: {
+            'Authorization': `Bearer ${token}`
+          }
+        }
+      );
+
+      if (response.data && response.data.data) {
+        // Extract product IDs from wishlist response
+        const wishlistProductIds = response.data.data.map(item => item.productId);
+        setWishlistItems(wishlistProductIds);
+      }
+    } catch (error) {
+      console.error('Error fetching wishlist:', error);
+    } finally {
+      setWishlistLoadingState(false);
+    }
+  };
+
+  // Check if product is in wishlist
+  const isProductInWishlist = (productId) => {
+    return wishlistItems.includes(productId);
+  };
 
   // Fetch product data
   useEffect(() => {
@@ -72,12 +166,12 @@ const ProductDetail = () => {
               discountPrice: item.discountPrice || null,
               image: (item.imagePath || "")
                 .split(",")[0]
-                ?.trim() || "https://via.placeholder.com/250/e0e0e0/999999?text=No+Image",
+                ?.trim() || getFallbackImage(),
             }))
           : [];
 
         setProduct({ ...mainProduct, related });
-        setSelectedImage(mainProduct.images[0] || "");
+        setSelectedImage(mainProduct.images[0] || getFallbackImage());
       } catch (err) {
         console.error("Failed to fetch product:", err);
         setError("Unable to load product details. Please try again.");
@@ -93,21 +187,143 @@ const ProductDetail = () => {
     setOpenSection(openSection === section ? null : section);
   };
 
-  const addToCart = () => {
-    alert(`Added ${product.name} to cart!`);
+  const addToCart = async () => {
+    if (!product || !id) {
+      showCustomNotification('Product information is missing!', 'error');
+      return;
+    }
+
+    try {
+      setCartLoading(true);
+      
+      const token = await localforage.getItem("jwtToken");
+      // Check if user is logged in (has token)
+      if (!token) {
+        showCustomNotification('Please login to add items to cart', 'error');
+        setTimeout(() => {
+          navigate("/account");
+        }, 2000);
+        return;
+      }
+
+      const customerId = await getCustomerIdFromToken();
+      if (!customerId) {
+        showCustomNotification('Please login to add items to cart', 'error');
+        setTimeout(() => {
+          navigate("/account");
+        }, 2000);
+        return;
+      }
+
+      const cartData = {
+        companyId: 1,
+        productId: parseInt(id),
+        customerIds: [parseInt(customerId)],
+        quantity: 1
+      };
+
+      const response = await axios.post(
+        `${API_BASE_URL}api/Category/AddToCart`,
+        cartData,
+        {
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          }
+        }
+      );
+
+      if (response.data.statusCode === 200 || response.data.success) {
+        showCustomNotification(`Added ${product.name} to cart!`, 'success');
+      } else {
+        showCustomNotification('Failed to add to cart', 'error');
+      }
+
+    } catch (error) {
+      console.error('Add to cart error:', error);
+      if (error.response?.status === 401) {
+        showCustomNotification('Please login to add items to cart', 'error');
+        setTimeout(() => {
+          navigate("/account");
+        }, 2000);
+      } else {
+        showCustomNotification('Failed to add to cart', 'error');
+      }
+    } finally {
+      setCartLoading(false);
+    }
   };
 
   // Quick add to cart function
-  const handleQuickAddToCart = (productId, productName) => {
-    showCustomNotification(`Added ${productName} to cart!`, 'success');
-    // Add your cart logic here
+  const handleQuickAddToCart = async (productId, productName) => {
+    try {
+      setCartLoading(true);
+      
+      const token = await localforage.getItem("jwtToken");
+      if (!token) {
+        showCustomNotification('Please login to add items to cart', 'error');
+        setTimeout(() => {
+          navigate("/account");
+        }, 2000);
+        return;
+      }
+
+      const customerId = await getCustomerIdFromToken();
+      if (!customerId) {
+        showCustomNotification('Please login to add items to cart', 'error');
+        setTimeout(() => {
+          navigate("/account");
+        }, 2000);
+        return;
+      }
+
+      const cartData = {
+        companyId: 1,
+        productId: parseInt(productId),
+        customerIds: [parseInt(customerId)],
+        quantity: 1
+      };
+
+      const response = await axios.post(
+        `${API_BASE_URL}api/Category/AddToCart`,
+        cartData,
+        {
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          }
+        }
+      );
+
+      if (response.data.statusCode === 200 || response.data.success) {
+        showCustomNotification(`Added ${productName} to cart!`, 'success');
+      } else {
+        showCustomNotification('Failed to add to cart', 'error');
+      }
+
+    } catch (error) {
+      console.error('Quick add to cart error:', error);
+      if (error.response?.status === 401) {
+        showCustomNotification('Please login to add items to cart', 'error');
+        setTimeout(() => {
+          navigate("/account");
+        }, 2000);
+      } else {
+        showCustomNotification('Failed to add to cart', 'error');
+      }
+    } finally {
+      setCartLoading(false);
+    }
   };
 
   // Quick add to wishlist function
   const handleQuickAddToWishlist = async (productId, productName) => {
-    if (!isLoggedIn) {
-      showCustomNotification('Please login to add items to wishlist!', 'error');
-      setTimeout(() => navigate('/login'), 1500);
+    const token = await localforage.getItem("jwtToken");
+    if (!token) {
+      showCustomNotification('Please login to add items to wishlist', 'error');
+      setTimeout(() => {
+        navigate("/account");
+      }, 2000);
       return;
     }
 
@@ -119,8 +335,10 @@ const ProductDetail = () => {
       const companyId = getCompanyId();
 
       if (!customerId || !authToken) {
-        showCustomNotification('Please login to add items to wishlist!', 'error');
-        setTimeout(() => navigate('/login'), 1500);
+        showCustomNotification('Please login to add items to wishlist', 'error');
+        setTimeout(() => {
+          navigate("/account");
+        }, 2000);
         return;
       }
 
@@ -143,13 +361,22 @@ const ProductDetail = () => {
 
       if (response.data.statusCode === 200 || response.data.success) {
         showCustomNotification(`❤️ ${productName} added to wishlist!`, 'success');
+        // Refresh wishlist items after adding
+        await fetchWishlistItems();
       } else {
         showCustomNotification('Failed to add to wishlist', 'error');
       }
 
     } catch (error) {
       console.error('Quick wishlist error:', error);
-      showCustomNotification('Failed to add to wishlist', 'error');
+      if (error.response?.status === 401) {
+        showCustomNotification('Please login to add items to wishlist', 'error');
+        setTimeout(() => {
+          navigate("/account");
+        }, 2000);
+      } else {
+        showCustomNotification('Failed to add to wishlist', 'error');
+      }
     } finally {
       setWishlistLoading(false);
     }
@@ -222,20 +449,25 @@ const ProductDetail = () => {
 
       const customerId = await getCustomerIdFromToken();
       const authToken = await getAuthToken();
-      const companyId = getCompanyId();
       
-      if (!customerId) {
-        showCustomNotification('Unable to identify user. Please login again!', 'error');
-        setTimeout(() => navigate('/login'), 1500);
-        return;
-      }
-
+      // Check if user is logged in (has token)
       if (!authToken) {
-        showCustomNotification('Please login to add items to wishlist!', 'error');
-        setTimeout(() => navigate('/login'), 1500);
+        showCustomNotification('Please login to add items to wishlist', 'error');
+        setTimeout(() => {
+          navigate("/account");
+        }, 2000);
         return;
       }
 
+      if (!customerId) {
+        showCustomNotification('Please login to add items to wishlist', 'error');
+        setTimeout(() => {
+          navigate("/account");
+        }, 2000);
+        return;
+      }
+
+      const companyId = getCompanyId();
       const wishlistData = {
         companyId: companyId,
         productId: parseInt(id),
@@ -256,6 +488,8 @@ const ProductDetail = () => {
 
       if (response.data.statusCode === 200 || response.data.success) {
         showCustomNotification('✅ Product added to wishlist successfully!', 'success');
+        // Refresh wishlist items after adding
+        await fetchWishlistItems();
         
         const localWishlist = JSON.parse(localStorage.getItem('wishlist')) || [];
         if (!localWishlist.some(item => item.id === product.id)) {
@@ -268,28 +502,13 @@ const ProductDetail = () => {
     } catch (error) {
       console.error('Error adding to wishlist:', error);
       
-      if (error.response) {
-        const status = error.response.status;
-        const errorMessage = error.response.data?.message || 'Failed to add to wishlist';
-        
-        if (status === 401) {
-          showCustomNotification('🔐 Session expired. Please login again!', 'error');
-          setTimeout(() => navigate('/login'), 1500);
-        } else if (status === 400) {
-          showCustomNotification('❌ ' + (errorMessage || 'Invalid request data'), 'error');
-        } else if (status === 404) {
-          showCustomNotification('❌ Wishlist service not found', 'error');
-        } else if (status === 500) {
-          showCustomNotification('❌ Server error. Please try again later.', 'error');
-        } else {
-          showCustomNotification('❌ ' + errorMessage, 'error');
-        }
-      } else if (error.request) {
-        showCustomNotification('🌐 Network error. Please check your internet connection.', 'error');
-      } else if (error.code === 'ECONNABORTED') {
-        showCustomNotification('⏰ Request timeout. Please try again.', 'error');
+      if (error.response?.status === 401) {
+        showCustomNotification('Please login to add items to wishlist', 'error');
+        setTimeout(() => {
+          navigate("/account");
+        }, 2000);
       } else {
-        showCustomNotification('❌ An unexpected error occurred. Please try again.', 'error');
+        showCustomNotification('❌ ' + (error.response?.data?.message || 'Failed to add to wishlist'), 'error');
       }
     } finally {
       setWishlistLoading(false);
@@ -317,68 +536,93 @@ const ProductDetail = () => {
     );
   };
 
-  // Related Product Card Component with Quick Actions
-  const RelatedProductCard = ({ item }) => (
-    <div 
-      style={styles.relatedCard}
-      onMouseEnter={() => setShowQuickActions(item.id)}
-      onMouseLeave={() => setShowQuickActions(false)}
-    >
-      <div style={styles.imageContainer}>
-        <img
-          src={item.image}
-          alt={item.name}
-          style={styles.relatedImage}
-          onError={(e) => {
-            e.target.src = "https://via.placeholder.com/200/e0e0e0/999999?text=Related";
-          }}
-        />
-        
-        {/* Quick Actions Overlay */}
-        {showQuickActions === item.id && (
-          <div style={styles.quickActions}>
-            <button 
-              style={styles.quickActionBtn}
-              onClick={(e) => { 
-                e.preventDefault(); 
-                e.stopPropagation(); 
-                navigate(`/product/${item.id}`);
-              }}
-              title="Quick View"
-            >
-              <FiEye size={16} />
-            </button>
-            <button 
-              style={styles.quickActionBtn}
-              onClick={() => handleQuickAddToCart(item.id, item.name)}
-              title="Add to Cart"
-            >
-              <FiShoppingBag size={16} />
-            </button>
-            <button 
-              style={styles.quickActionBtn}
-              onClick={() => handleQuickAddToWishlist(item.id, item.name)}
-              title="Add to Wishlist"
-              disabled={wishlistLoading}
-            >
-              <FiHeart size={16} />
-            </button>
-          </div>
-        )}
-      </div>
-      
-      <h3 style={styles.relatedName}>{item.name.substring(0, 20)}...</h3>
-      
-      {renderPrice(item.price, item.discountPrice)}
-      
-      <button 
-        style={styles.relatedBuyBtn}
-        onClick={() => navigate(`/product/${item.id}`)}
+  const RelatedProductCard = ({ item }) => {
+    const isInWishlist = isProductInWishlist(item.id);
+    
+    return (
+      <div 
+        style={styles.relatedCard}
+        onMouseEnter={() => setShowQuickActions(item.id)}
+        onMouseLeave={() => setShowQuickActions(null)}
       >
-        BUY NOW
-      </button>
-    </div>
-  );
+        <div style={styles.imageContainer}>
+          <img
+            src={item.image}
+            alt={item.name}
+            style={styles.relatedImage}
+            onError={(e) => {
+              e.target.src = getFallbackImage();
+            }}
+          />
+          
+          {/* Quick Actions Overlay - now positioned above image */}
+          {showQuickActions === item.id && (
+            <div style={styles.quickActions}>
+              <button 
+                style={styles.quickActionBtn}
+                onClick={(e) => { 
+                  e.preventDefault(); 
+                  e.stopPropagation(); 
+                  navigate(`/product/${item.id}`);
+                }}
+                title="Quick View"
+              >
+                <FiEye size={16} />
+              </button>
+              <button 
+                style={styles.quickActionBtn}
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  handleQuickAddToCart(item.id, item.name);
+                }}
+                title="Add to Cart"
+                disabled={cartLoading}
+              >
+                <FiShoppingBag size={16} />
+              </button>
+              <button 
+                style={{
+                  ...styles.quickActionBtn,
+                  color: isInWishlist ? '#ff4444' : '#D4AF37'
+                }}
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  handleQuickAddToWishlist(item.id, item.name);
+                }}
+                title={isInWishlist ? "Remove from Wishlist" : "Add to Wishlist"}
+                disabled={wishlistLoading}
+              >
+                <FiHeart 
+                  size={16} 
+                  fill={isInWishlist ? '#ff4444' : 'none'}
+                />
+              </button>
+            </div>
+          )}
+
+          {/* Wishlist indicator badge */}
+          {isInWishlist && (
+            <div style={styles.wishlistBadge}>
+              <FiHeart size={12} fill="#ff4444" color="#ff4444" />
+            </div>
+          )}
+        </div>
+        
+        <h3 style={styles.relatedName}>{item.name.substring(0, 20)}...</h3>
+        
+        {renderPrice(item.price, item.discountPrice)}
+        
+        <button 
+          style={styles.relatedBuyBtn}
+          onClick={() => navigate(`/product/${item.id}`)}
+        >
+          BUY NOW
+        </button>
+      </div>
+    );
+  };
 
   return (
     <>
@@ -419,7 +663,7 @@ const ProductDetail = () => {
                     alt={product.name}
                     style={styles.mainImage}
                     onError={(e) => {
-                      e.target.src = "https://via.placeholder.com/600/e0e0e0/999999?text=Image+Error";
+                      e.target.src = getFallbackImage();
                     }}
                   />
                   <div style={styles.thumbnailGrid}>
@@ -433,7 +677,7 @@ const ProductDetail = () => {
                           border: selectedImage === img ? '2px solid #D4AF37' : '2px solid transparent'
                         }}
                         onError={(e) => {
-                          e.target.src = "https://via.placeholder.com/80/e0e0e0/999999?text=Thumb";
+                          e.target.src = getFallbackImage();
                         }}
                         onClick={() => setSelectedImage(img)}
                       />
@@ -453,7 +697,17 @@ const ProductDetail = () => {
                   {/* Buttons */}
                   <div style={styles.buttonGroup}>
                     <button style={styles.buyNowBtn}>BUY NOW</button>
-                    <button onClick={addToCart} style={styles.addToCartBtn}>ADD TO CART</button>
+                    <button 
+                      onClick={addToCart} 
+                      style={{
+                        ...styles.addToCartBtn,
+                        opacity: cartLoading ? 0.7 : 1,
+                        cursor: cartLoading ? 'not-allowed' : 'pointer'
+                      }}
+                      disabled={cartLoading}
+                    >
+                      {cartLoading ? 'ADDING...' : 'ADD TO CART'}
+                    </button>
                   </div>
 
                   <div style={styles.customizeSection}>
@@ -466,7 +720,8 @@ const ProductDetail = () => {
                       style={{
                         ...styles.wishlistBtn,
                         opacity: wishlistLoading ? 0.7 : 1,
-                        cursor: wishlistLoading ? 'not-allowed' : 'pointer'
+                        cursor: wishlistLoading ? 'not-allowed' : 'pointer',
+                        color: isProductInWishlist(product.id) ? '#ff4444' : '#D4AF37'
                       }}
                       disabled={wishlistLoading}
                     >
@@ -475,6 +730,8 @@ const ProductDetail = () => {
                           <span style={{ marginRight: '8px' }}>⏳</span>
                           ADDING TO WISHLIST...
                         </>
+                      ) : isProductInWishlist(product.id) ? (
+                        '❤️ ADDED TO WISHLIST'
                       ) : (
                         '❤️ ADD TO WISHLIST'
                       )}
@@ -739,13 +996,13 @@ const styles = {
     background: "none",
     border: "none",
     fontSize: "15px",
-    color: "#D4AF37",
     cursor: "pointer",
     fontWeight: "600",
     display: "flex",
     alignItems: "center",
     gap: "6px",
     padding: "8px 0",
+    transition: "color 0.3s",
   },
 
   loadingText: {
@@ -814,13 +1071,13 @@ const styles = {
     position: "relative",
     overflow: "hidden",
     borderRadius: "6px",
+    marginBottom: "12px",
   },
 
   relatedImage: {
     width: "100%",
     height: "200px",
     objectFit: "cover",
-    marginBottom: "12px",
     borderRadius: "6px",
     transition: "transform 0.3s",
   },
@@ -836,6 +1093,7 @@ const styles = {
     padding: "10px",
     borderRadius: "8px",
     boxShadow: "0 4px 12px rgba(0,0,0,0.1)",
+    zIndex: 10,
   },
 
   quickActionBtn: {
@@ -845,10 +1103,24 @@ const styles = {
     cursor: "pointer",
     padding: "8px",
     borderRadius: "4px",
-    transition: "background 0.3s",
+    transition: "background 0.3s, color 0.3s",
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
+  },
+
+  wishlistBadge: {
+    position: "absolute",
+    top: "8px",
+    right: "8px",
+    backgroundColor: "rgba(255, 255, 255, 0.9)",
+    borderRadius: "50%",
+    width: "24px",
+    height: "24px",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    boxShadow: "0 2px 8px rgba(0,0,0,0.2)",
   },
 
   relatedName: {
