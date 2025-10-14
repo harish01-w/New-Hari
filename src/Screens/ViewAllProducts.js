@@ -239,7 +239,66 @@ const KanchipuramPattuSarees = () => {
       fetchProducts();
     }
   }, [categoryId]);
+// Add this function inside your component (after addToWishlist)
+const handleAddToCart = async (product) => {
+  try {
+    const customerId = await getCustomerIdFromToken();
+    if (!customerId) {
+      setWishlistMessage("Please login to add items to cart");
+      setTimeout(() => {
+        setWishlistMessage("");
+        navigate("/account");
+      }, 2000);
+      return;
+    }
 
+    const token = await localforage.getItem("jwtToken");
+    if (!token) {
+      navigate("/account");
+      return;
+    }
+
+    const cartData = {
+      companyId: 1,
+      productId: parseInt(product.id),
+      customerIds: [parseInt(customerId)],
+      quantity: 1
+    };
+
+    const response = await axios.post(
+      `${API_BASE_URL}api/Category/AddToCart`,
+      cartData,
+      {
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        }
+      }
+    );
+
+    // Show success toast (reuse wishlistMessage state)
+    if (response.data?.statusCode === 200 || response.status === 200) {
+      setWishlistMessage("Added to cart!");
+      setTimeout(() => setWishlistMessage(""), 2000);
+    } else {
+      throw new Error(response.data?.message || "Failed to add to cart");
+    }
+
+  } catch (error) {
+    console.error("Add to cart error:", error);
+    const msg = error.response?.status === 401
+      ? "Please login to add items to cart"
+      : error.response?.data?.message || "Failed to add to cart";
+
+    setWishlistMessage(msg);
+    setTimeout(() => {
+      setWishlistMessage("");
+      if (error.response?.status === 401) {
+        navigate("/account");
+      }
+    }, 3000);
+  }
+};
   // Fetch wishlist when component mounts and when customer logs in/out
   useEffect(() => {
     fetchWishlist();
@@ -479,15 +538,15 @@ const KanchipuramPattuSarees = () => {
                               <FiEye size={16} />
                             </button>
                             <button 
-                              style={iconBtn} 
-                              onClick={(e) => { 
-                                e.preventDefault(); 
-                                e.stopPropagation(); 
-                                addToCart(product); 
-                              }}
-                            >
-                              <FiShoppingBag size={16} />
-                            </button>
+  style={iconBtn} 
+  onClick={(e) => { 
+    e.preventDefault(); 
+    e.stopPropagation(); 
+    handleAddToCart(product); 
+  }}
+>
+  <FiShoppingBag size={16} />
+</button>
                             <button 
                               style={{
                                 ...iconBtn,
