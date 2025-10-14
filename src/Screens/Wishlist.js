@@ -134,7 +134,7 @@ const removeFromWishlist = async (wishlistId, productId) => {
       <div style={styles.page}>
         <div style={styles.headerSection}>
           <h1 style={styles.title}>My Wishlist</h1>
-          <p style={styles.subtitle}>This is your wishlist</p>
+          {/* <p style={styles.subtitle}>This is your wishlist</p> */}
           <div style={styles.breadcrumb}>
             <span onClick={() => navigate("/")} style={styles.breadcrumbLink}>Home</span>
             <span style={styles.breadcrumbSeparator}>/</span>

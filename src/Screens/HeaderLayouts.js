@@ -1,9 +1,15 @@
 // src/Screens/HeaderLayouts.js
 import React, { useState, useEffect } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { FiMenu, FiX, FiShoppingBag, FiSearch, FiUser, FiHeart, FiChevronRight, FiMoreVertical } from "react-icons/fi";
+import localforage from "localforage";
 
 const Header = () => {
+  const navigate = useNavigate();
+  const [showLoginPopup, setShowLoginPopup] = useState(false);
+  const [popupMessage, setPopupMessage] = useState("");
+  const [cartCount, setCartCount] = useState(0); // State for cart count
+
   // Inject mobile CSS
   useEffect(() => {
     const mobileCSS = `
@@ -164,6 +170,118 @@ const Header = () => {
   const [isSalwarOpen, setIsSalwarOpen] = useState(false);
   const [isRasaOpen, setIsRasaOpen] = useState(false);
 
+  // Fetch cart count function
+  const fetchCartCount = async () => {
+    try {
+      const customerId = await localforage.getItem("customerId");
+      
+      if (!customerId) {
+        setCartCount(0);
+        return;
+      }
+
+      const response = await fetch(`${process.env.REACT_APP_DEVURL || ''}api/Category/GetCustomerCartDetails?customerId=${customerId}`);
+      
+      if (response.ok) {
+        const data = await response.json();
+        
+        if (data.statusCode === 200) {
+          setCartCount(data.productCount || 0);
+        } else {
+          setCartCount(0);
+        }
+      } else {
+        setCartCount(0);
+      }
+    } catch (error) {
+      console.error('Error fetching cart count:', error);
+      setCartCount(0);
+    }
+  };
+
+  // Check if user is authenticated
+  const checkAuth = async () => {
+    try {
+      const token = await localforage.getItem("jwtToken");
+      return !!token;
+    } catch (error) {
+      console.error('Error checking auth:', error);
+      return false;
+    }
+  };
+
+  // Authentication requirement function
+  const requireAuth = async (message) => {
+    const isAuthenticated = await checkAuth();
+    
+    if (!isAuthenticated) {
+      setPopupMessage(message);
+      setShowLoginPopup(true);
+      return false;
+    }
+    
+    return true;
+  };
+
+  // Handle wishlist click
+  const handleWishlistClick = async (e) => {
+    e.preventDefault();
+    console.log('Wishlist clicked, checking auth...');
+    
+    const authSuccess = await requireAuth("Please login to access your wishlist");
+    if (!authSuccess) {
+      console.log('Auth failed, not navigating to wishlist');
+      return;
+    }
+    
+    console.log('Auth passed, navigating to wishlist');
+    navigate('/wishlist');
+    closeMobileMenu();
+  };
+
+  // Handle cart click
+  const handleCartClick = async (e) => {
+    e.preventDefault();
+    console.log('Cart clicked, checking auth...');
+    
+    const authSuccess = await requireAuth("Please login to access your cart");
+    if (!authSuccess) {
+      console.log('Auth failed, not navigating to cart');
+      return;
+    }
+    
+    console.log('Auth passed, navigating to cart');
+    navigate('/ViewCart');
+    closeMobileMenu();
+  };
+
+  // Handle account click
+  const handleAccountClick = async (e) => {
+    e.preventDefault();
+    console.log('Account clicked, checking auth...');
+    
+    const authSuccess = await checkAuth();
+    if (authSuccess) {
+      // User is logged in, go to account page
+      navigate('/account');
+    } else {
+      // User is not logged in, go to login page
+      navigate('/account');
+    }
+    closeMobileMenu();
+  };
+
+  // Handle login from popup
+  const handleLogin = () => {
+    setShowLoginPopup(false);
+    navigate('/account');
+  };
+
+  // Handle cancel from popup
+  const handleCancel = () => {
+    setShowLoginPopup(false);
+  };
+
   const closeAllDropdowns = () => {
     setIsKanchipuramOpen(false);
     setIsSareesOpen(false);
@@ -204,6 +322,16 @@ const Header = () => {
     return () => document.removeEventListener('click', handleClickOutside);
   }, []);
 
+  // Fetch cart count on component mount and when authentication state might change
+  useEffect(() => {
+    fetchCartCount();
+    
+    // Set up interval to refresh cart count periodically (optional)
+    const interval = setInterval(fetchCartCount, 30000); // Refresh every 30 seconds
+    
+    return () => clearInterval(interval);
+  }, []);
+
   const toggleMobileDropdown = (setter, isOpen) => {
     if (window.innerWidth <= 768) {
       setter(!isOpen);
@@ -212,6 +340,32 @@ const Header = () => {
 
   return (
     <header style={headerStyle}>
+      {/* Login Popup Modal */}
+      {showLoginPopup && (
+        <div style={popupOverlay}>
+          <div style={popupContainer}>
+            <div style={popupContent}>
+              <h3 style={popupTitle}>Login Required</h3>
+              <p style={popupMessageStyle}>{popupMessage}</p>
+              <div style={popupButtons}>
+                <button 
+                  style={loginButton} 
+                  onClick={handleLogin}
+                >
+                  Login to Your Account
+                </button>
+                <button 
+                  style={cancelButton} 
+                  onClick={handleCancel}
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Left Side - Mobile Icons Toggle */}
       <div style={leftSectionStyle}>
         <button
@@ -247,19 +401,31 @@ const Header = () => {
           <FiSearch size={15} />
           <span className="mobile-icon-label">Search</span>
         </Link>
-        <Link to="/account" className="mobile-icon-item" onClick={closeMobileMenu}>
+        <a 
+          href="/account" 
+          className="mobile-icon-item" 
+          onClick={handleAccountClick}
+        >
           <FiUser size={15} />
           <span className="mobile-icon-label">Account</span>
-        </Link>
-        <Link to="/wishlist" className="mobile-icon-item" onClick={closeMobileMenu}>
+        </a>
+        <a 
+          href="/wishlist" 
+          className="mobile-icon-item" 
+          onClick={handleWishlistClick}
+        >
           <FiHeart size={15} />
           <span className="mobile-icon-label">Wishlist</span>
-        </Link>
-        <Link to="/ViewCart" className="mobile-icon-item" onClick={closeMobileMenu}>
+        </a>
+        <a 
+          href="/ViewCart" 
+          className="mobile-icon-item" 
+          onClick={handleCartClick}
+        >
           <FiShoppingBag size={15} />
           <span className="mobile-icon-label">Bag</span>
-          <span style={mobileCartCount}>0</span>
-        </Link>
+          {cartCount > 0 && <span style={mobileCartCount}>{cartCount}</span>}
+        </a>
       </div>
 
       {/* Navigation */}
@@ -463,16 +629,28 @@ const Header = () => {
           <Link to="/search" style={iconButton} onClick={closeMobileMenu}>
             <FiSearch size={20} />
           </Link>
-          <Link to="/wishlist" style={iconButton} onClick={closeMobileMenu}>
+          <a 
+            href="/wishlist" 
+            style={iconButton} 
+            onClick={handleWishlistClick}
+          >
             <FiHeart size={20} />
-          </Link>
-          <Link to="/account" style={iconButton} onClick={closeMobileMenu}>
+          </a>
+          <a 
+            href="/account" 
+            style={iconButton} 
+            onClick={handleAccountClick}
+          >
             <FiUser size={20} />
-          </Link>
-          <Link to="/ViewCart" style={cartIconStyle} onClick={closeMobileMenu}>
+          </a>
+          <a 
+            href="/ViewCart" 
+            style={cartIconStyle} 
+            onClick={handleCartClick}
+          >
             <FiShoppingBag size={20} />
-            <span style={cartCount}>0</span>
-          </Link>
+            {cartCount > 0 && <span style={cartCount}>{cartCount}</span>}
+          </a>
         </div>
 
         <button
@@ -501,6 +679,83 @@ const headerStyle = {
   borderBottom: '1px solid #eee',
 };
 
+// Popup Styles
+const popupOverlay = {
+  position: 'fixed',
+  top: 0,
+  left: 0,
+  right: 0,
+  bottom: 0,
+  backgroundColor: 'rgba(0, 0, 0, 0.5)',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  zIndex: 2000,
+};
+
+const popupContainer = {
+  backgroundColor: '#fff',
+  borderRadius: '12px',
+  padding: '2rem',
+  maxWidth: '400px',
+  width: '90%',
+  boxShadow: '0 10px 30px rgba(0, 0, 0, 0.3)',
+  textAlign: 'center',
+};
+
+const popupContent = {
+  display: 'flex',
+  flexDirection: 'column',
+  gap: '1rem',
+};
+
+const popupTitle = {
+  fontSize: '1.5rem',
+  fontWeight: '700',
+  color: '#1a1a1a',
+  margin: 0,
+  fontFamily: "'Playfair Display', serif",
+};
+
+const popupMessageStyle = {
+  fontSize: '1rem',
+  color: '#666',
+  lineHeight: '1.5',
+  margin: 0,
+};
+
+const popupButtons = {
+  display: 'flex',
+  flexDirection: 'column',
+  gap: '0.75rem',
+  marginTop: '1rem',
+};
+
+const loginButton = {
+  backgroundColor: '#D4AF37',
+  color: '#fff',
+  border: 'none',
+  padding: '12px 20px',
+  borderRadius: '8px',
+  fontSize: '1rem',
+  fontWeight: '600',
+  cursor: 'pointer',
+  transition: 'background-color 0.3s',
+};
+
+const cancelButton = {
+  backgroundColor: 'transparent',
+  color: '#666',
+  border: '1px solid #ddd',
+  padding: '12px 20px',
+  borderRadius: '8px',
+  fontSize: '1rem',
+  fontWeight: '500',
+  cursor: 'pointer',
+  transition: 'background-color 0.3s',
+};
+
+// Rest of the styles remain the same...
 const leftSectionStyle = {
   display: 'flex',
   alignItems: 'center',
@@ -632,6 +887,9 @@ const iconButton = {
   cursor: 'pointer',
   color: '#1a1a1a',
   transition: 'color 0.2s',
+  textDecoration: 'none',
+  display: 'flex',
+  alignItems: 'center',
 };
 
 const cartIconStyle = {
@@ -643,6 +901,7 @@ const cartIconStyle = {
   display: 'flex',
   alignItems: 'center',
   cursor: 'pointer',
+  textDecoration: 'none',
 };
 
 const cartCount = {
