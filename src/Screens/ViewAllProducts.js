@@ -32,8 +32,10 @@ const KanchipuramPattuSarees = () => {
   const [error, setError] = useState(null);
   const [wishlistLoading, setWishlistLoading] = useState(null);
   const [wishlistMessage, setWishlistMessage] = useState("");
+  const [wishlist, setWishlist] = useState([]); // Store wishlist data
+  const [clickedWishlistProducts, setClickedWishlistProducts] = useState(new Set()); // Track clicked products
 
-  // Function to get customer ID from token (similar to Account.js)
+  // Function to get customer ID from token
   const getCustomerIdFromToken = async () => {
     try {
       const token = await localforage.getItem("jwtToken");
@@ -51,11 +53,63 @@ const KanchipuramPattuSarees = () => {
     }
   };
 
+  // Function to fetch current wishlist
+  const fetchWishlist = async () => {
+    try {
+      const customerId = await getCustomerIdFromToken();
+      
+      if (!customerId) {
+        setWishlist([]);
+        return;
+      }
+
+      const token = await localforage.getItem("jwtToken");
+      
+      const response = await axios.get(
+        `${API_BASE_URL}api/Category/GetCurrentWishlist`,
+        {
+          params: {
+            customerId: customerId,
+            companyId: 1
+          },
+          headers: {
+            'Authorization': `Bearer ${token}`,
+            'Content-Type': 'application/json'
+          }
+        }
+      );
+
+      if (response.data.statusCode === 200 || response.data.statusCode === 260) {
+        // Filter only active wishlist items
+        const activeWishlist = response.data.wishlist.filter(item => item.isActive);
+        setWishlist(activeWishlist);
+      } else {
+        setWishlist([]);
+      }
+    } catch (error) {
+      console.error("Error fetching wishlist:", error);
+      setWishlist([]);
+    }
+  };
+
+  // Function to check if product is in wishlist
+  const isProductInWishlist = (productId) => {
+    return wishlist.some(item => item.productId === productId && item.isActive);
+  };
+
+  // Function to check if product was recently clicked
+  const isProductClicked = (productId) => {
+    return clickedWishlistProducts.has(productId);
+  };
+
   // Function to add product to wishlist
   const addToWishlist = async (productId) => {
     try {
       setWishlistLoading(productId);
       setWishlistMessage("");
+
+      // Add to clicked products to hide top icon
+      setClickedWishlistProducts(prev => new Set(prev).add(productId));
 
       // Get customer ID from token
       const customerId = await getCustomerIdFromToken();
@@ -93,6 +147,9 @@ const KanchipuramPattuSarees = () => {
       if (response.data.statusCode === 200 || response.data.statusCode === 209) {
         setWishlistMessage("Added to wishlist successfully!");
         
+        // Refresh wishlist after adding
+        await fetchWishlist();
+        
         // Clear message after 2 seconds
         setTimeout(() => {
           setWishlistMessage("");
@@ -121,6 +178,13 @@ const KanchipuramPattuSarees = () => {
     } finally {
       setWishlistLoading(null);
     }
+  };
+
+  // Function to handle wishlist icon click
+  const handleWishlistClick = async (e, productId) => {
+    e.preventDefault();
+    e.stopPropagation();
+    await addToWishlist(productId);
   };
 
   useEffect(() => {
@@ -175,6 +239,11 @@ const KanchipuramPattuSarees = () => {
       fetchProducts();
     }
   }, [categoryId]);
+
+  // Fetch wishlist when component mounts and when customer logs in/out
+  useEffect(() => {
+    fetchWishlist();
+  }, []);
 
   // Filtering & Sorting
   const filteredProducts = useMemo(() => {
@@ -360,86 +429,100 @@ const KanchipuramPattuSarees = () => {
 
             {/* Product Cards */}
             <div style={productGrid}>
-              {paginatedProducts.map((product) => (
-                <Link 
-                  key={product.id} 
-                  to={`/product/${product.id}`}
-                  style={{ textDecoration: 'none', color: 'inherit' }}
-                >
-                  <div
-                    style={productCard}
-                    onMouseEnter={() => setHoveredCard(product.id)}
-                    onMouseLeave={() => setHoveredCard(null)}
+              {paginatedProducts.map((product) => {
+                const isInWishlist = isProductInWishlist(product.id);
+                const isClicked = isProductClicked(product.id);
+                const isHovered = hoveredCard === product.id;
+                
+                return (
+                  <Link 
+                    key={product.id} 
+                    to={`/product/${product.id}`}
+                    style={{ textDecoration: 'none', color: 'inherit' }}
                   >
-                    <div style={productImageWrapper}>
-                      <img
-                        src={product.image}
-                        alt={product.name}
-                        style={{
-                          ...productImage,
-                          transform: hoveredCard === product.id ? 'scale(1.08)' : 'scale(1)'
-                        }}
-                      />
-                      {product.discount && (
-                        <div style={discountBadge}>{product.discount}</div>
-                      )}
-                      
-                      {/* Hover Icons */}
-                      {hoveredCard === product.id && (
-                        <div style={hoverIcons}>
-                          <button 
-                            style={iconBtn} 
-                            onClick={(e) => { 
-                              e.preventDefault(); 
-                              e.stopPropagation(); 
-                              navigate(`/product/${product.id}`);
-                            }}
-                          >
-                            <FiEye size={16} />
-                          </button>
-                          <button 
-                            style={iconBtn} 
-                            onClick={(e) => { 
-                              e.preventDefault(); 
-                              e.stopPropagation(); 
-                              addToCart(product); 
-                            }}
-                          >
-                            <FiShoppingBag size={16} />
-                          </button>
-                          <button 
-                            style={{
-                              ...iconBtn,
-                              backgroundColor: wishlistLoading === product.id ? '#F4D03F' : 'white'
-                            }}
-                            onClick={(e) => { 
-                              e.preventDefault(); 
-                              e.stopPropagation(); 
-                              addToWishlist(product.id);
-                            }}
-                            disabled={wishlistLoading === product.id}
-                          >
-                            {wishlistLoading === product.id ? (
-                              <div style={loadingSpinner}></div>
-                            ) : (
-                              <FiHeart size={16} />
-                            )}
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                    <div style={productInfo}>
-                      <h4 style={productName}>{product.name}</h4>
-                      <div style={priceWrapper}>
-                        <span style={productPrice}>₹{parseInt(product.price).toLocaleString('en-IN')}</span>
-                        {product.originalPrice && (
-                          <span style={originalPrice}>₹{parseInt(product.originalPrice).toLocaleString('en-IN')}</span>
+                    <div
+                      style={productCard}
+                      onMouseEnter={() => setHoveredCard(product.id)}
+                      onMouseLeave={() => setHoveredCard(null)}
+                    >
+                      <div style={productImageWrapper}>
+                        <img
+                          src={product.image}
+                          alt={product.name}
+                          style={{
+                            ...productImage,
+                            transform: isHovered ? 'scale(1.08)' : 'scale(1)'
+                          }}
+                        />
+                        {product.discount && (
+                          <div style={discountBadge}>{product.discount}</div>
+                        )}
+                        
+                        {/* Wishlist Heart Icon - Only show when NOT hovered AND in wishlist AND not recently clicked */}
+                        {isInWishlist && !isClicked && !isHovered && (
+                          <div style={wishlistHeartIcon}>
+                            <FiHeart size={18} color="#e74c3c" fill="#e74c3c" />
+                          </div>
+                        )}
+                        
+                        {/* Hover Icons - Always show on hover */}
+                        {isHovered && (
+                          <div style={hoverIcons}>
+                            <button 
+                              style={iconBtn} 
+                              onClick={(e) => { 
+                                e.preventDefault(); 
+                                e.stopPropagation(); 
+                                navigate(`/product/${product.id}`);
+                              }}
+                            >
+                              <FiEye size={16} />
+                            </button>
+                            <button 
+                              style={iconBtn} 
+                              onClick={(e) => { 
+                                e.preventDefault(); 
+                                e.stopPropagation(); 
+                                addToCart(product); 
+                              }}
+                            >
+                              <FiShoppingBag size={16} />
+                            </button>
+                            <button 
+                              style={{
+                                ...iconBtn,
+                                backgroundColor: isInWishlist ? '#e74c3c' : wishlistLoading === product.id ? '#F4D03F' : 'white',
+                                color: isInWishlist ? 'white' : 'inherit'
+                              }}
+                              onClick={(e) => handleWishlistClick(e, product.id)}
+                              disabled={wishlistLoading === product.id || isInWishlist}
+                            >
+                              {wishlistLoading === product.id ? (
+                                <div style={loadingSpinner}></div>
+                              ) : (
+                                <FiHeart 
+                                  size={16} 
+                                  color={isInWishlist ? 'white' : 'inherit'}
+                                  fill={isInWishlist ? 'white' : 'none'}
+                                />
+                              )}
+                            </button>
+                          </div>
                         )}
                       </div>
+                      <div style={productInfo}>
+                        <h4 style={productName}>{product.name}</h4>
+                        <div style={priceWrapper}>
+                          <span style={productPrice}>₹{parseInt(product.price).toLocaleString('en-IN')}</span>
+                          {product.originalPrice && (
+                            <span style={originalPrice}>₹{parseInt(product.originalPrice).toLocaleString('en-IN')}</span>
+                          )}
+                        </div>
+                      </div>
                     </div>
-                  </div>
-                </Link>
-              ))}
+                  </Link>
+                );
+              })}
             </div>
 
             {/* Pagination */}
@@ -667,6 +750,22 @@ const productImage = {
   height: '100%',
   objectFit: 'cover',
   transition: 'transform 0.5s cubic-bezier(0.25, 0.46, 0.45, 0.94)',
+};
+
+// New style for wishlist heart icon (always visible)
+const wishlistHeartIcon = {
+  position: 'absolute',
+  top: '16px',
+  left: '16px',
+  backgroundColor: 'white',
+  borderRadius: '50%',
+  width: '36px',
+  height: '36px',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  boxShadow: '0 2px 8px rgba(0,0,0,0.2)',
+  zIndex: 2,
 };
 
 const hoverIcons = {
