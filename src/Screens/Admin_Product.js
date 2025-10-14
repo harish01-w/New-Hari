@@ -1106,10 +1106,11 @@ useEffect(() => {
                       <td style={{ ...styles.td, ...styles.tdLeft }}>{product.prodName}</td>
                       <td style={styles.td}>{parseFloat(product.price).toFixed(2)}</td>
                       <td style={styles.td}>
-                        {product.discountPrice ? 
-                          (((product.price - product.discountPrice) / product.price) * 100).toFixed(1) 
-                          : "0"}%
-                      </td>
+  {product.discount !== undefined && product.discount !== null
+    ? parseFloat(product.discount).toFixed(2)
+    : "0.00"}
+</td>
+
                      <td style={styles.td}>
   {product.imagePath ? (() => {
     const imageUrls = product.imagePath.split(',').map(url => url.trim()).filter(url => url !== "");
