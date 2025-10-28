@@ -6,7 +6,8 @@ import { FiEye, FiShoppingBag, FiHeart, FiTrash2 } from 'react-icons/fi';
 import axios from "axios";
 import API_BASE_URL from "./apiConfig";
 import localforage from "localforage";
-
+import Slider from 'rc-slider';
+import 'rc-slider/assets/index.css';
 const KanchipuramPattuSarees = () => {
   const location = useLocation();
   const navigate = useNavigate();
@@ -19,7 +20,8 @@ const KanchipuramPattuSarees = () => {
 
   const [categoryId] = useState(getCategoryIdFromUrl());
   const [selectedColor, setSelectedColor] = useState(null);
-  const [selectedPriceRanges, setSelectedPriceRanges] = useState([]);
+  const [priceRange, setPriceRange] = useState({ min: 0, max: 50000 });
+  const [globalPriceRange, setGlobalPriceRange] = useState({ min: 0, max: 50000 });
   const [itemsPerPage, setItemsPerPage] = useState(12);
   const [sortOrder, setSortOrder] = useState('position');
   const [currentPage, setCurrentPage] = useState(1);
@@ -32,8 +34,8 @@ const KanchipuramPattuSarees = () => {
   const [error, setError] = useState(null);
   const [wishlistLoading, setWishlistLoading] = useState(null);
   const [wishlistMessage, setWishlistMessage] = useState("");
-  const [wishlist, setWishlist] = useState([]); // Store wishlist data
-  const [clickedWishlistProducts, setClickedWishlistProducts] = useState(new Set()); // Track clicked products
+  const [wishlist, setWishlist] = useState([]);
+  const [clickedWishlistProducts, setClickedWishlistProducts] = useState(new Set());
 
   // Function to get customer ID from token
   const getCustomerIdFromToken = async () => {
@@ -80,7 +82,6 @@ const KanchipuramPattuSarees = () => {
       );
 
       if (response.data.statusCode === 200 || response.data.statusCode === 260) {
-        // Filter only active wishlist items
         const activeWishlist = response.data.wishlist.filter(item => item.isActive);
         setWishlist(activeWishlist);
       } else {
@@ -92,46 +93,38 @@ const KanchipuramPattuSarees = () => {
     }
   };
 
-  // Function to check if product is in wishlist
   const isProductInWishlist = (productId) => {
     return wishlist.some(item => item.productId === productId && item.isActive);
   };
 
-  // Function to check if product was recently clicked
   const isProductClicked = (productId) => {
     return clickedWishlistProducts.has(productId);
   };
 
-  // Function to add product to wishlist
   const addToWishlist = async (productId) => {
     try {
       setWishlistLoading(productId);
       setWishlistMessage("");
 
-      // Add to clicked products to hide top icon
       setClickedWishlistProducts(prev => new Set(prev).add(productId));
 
-      // Get customer ID from token
       const customerId = await getCustomerIdFromToken();
       
       if (!customerId) {
         setWishlistMessage("Please login to add items to wishlist");
         setTimeout(() => {
           setWishlistMessage("");
-
           navigate("/account");
         }, 2000);
         return;
       }
 
-      // Prepare request data according to API documentation
       const wishlistData = {
         companyId: 1,
         productId: productId,
         customerIds: [customerId]
       };
 
-      // Get JWT token for authorization
       const token = await localforage.getItem("jwtToken");
       
       const response = await axios.post(
@@ -147,21 +140,13 @@ const KanchipuramPattuSarees = () => {
 
       if (response.data.statusCode === 200 || response.data.statusCode === 209) {
         setWishlistMessage("Added to wishlist successfully!");
-        
-        // Refresh wishlist after adding
         await fetchWishlist();
-        
-        // Clear message after 2 seconds
-        setTimeout(() => {
-          setWishlistMessage("");
-        }, 2000);
+        setTimeout(() => setWishlistMessage(""), 2000);
       } else {
         throw new Error(response.data.message || "Failed to add to wishlist");
       }
-
     } catch (error) {
       console.error("Wishlist error:", error);
-      
       if (error.response?.status === 401) {
         setWishlistMessage("Please login to add items to wishlist");
         setTimeout(() => {
@@ -170,18 +155,13 @@ const KanchipuramPattuSarees = () => {
         }, 2000);
       } else {
         setWishlistMessage(error.response?.data?.message || "Failed to add to wishlist");
-        
-        // Clear error message after 3 seconds
-        setTimeout(() => {
-          setWishlistMessage("");
-        }, 3000);
+        setTimeout(() => setWishlistMessage(""), 3000);
       }
     } finally {
       setWishlistLoading(null);
     }
   };
 
-  // Function to handle wishlist icon click
   const handleWishlistClick = async (e, productId) => {
     e.preventDefault();
     e.stopPropagation();
@@ -203,48 +183,57 @@ const KanchipuramPattuSarees = () => {
 
         const apiProducts = Array.isArray(response.data?.data) ? response.data.data : [];
 
-       const mappedProducts = apiProducts.map((item) => {
-  const images = (item.imagePath || "")
-    .split(",")
-    .map(img => img.trim())
-    .filter(img => img.length > 0);
-  
-  const firstImage = images[0] || "https://via.placeholder.com/300/e0e0e0/999999?text=No+Image";
+        const mappedProducts = apiProducts.map((item) => {
+          const images = (item.imagePath || "")
+            .split(",")
+            .map(img => img.trim())
+            .filter(img => img.length > 0);
+          
+          const firstImage = images[0] || "https://via.placeholder.com/300/e0e0e0/999999?text=No+Image";
 
-  // Robust discount calculation
-  let discount = null;
-  let displayPrice = String(item.price ?? 0);
-  let originalPrice = null;
+          let discount = null;
+          let displayPrice = String(item.price ?? 0);
+          let originalPrice = null;
 
-  // Check if we have valid discount conditions
-  if (item.discountPrice !== null && 
-      item.discountPrice !== undefined && 
-      item.price !== null && 
-      item.price !== undefined && 
-      item.price > 0 && 
-      item.discountPrice < item.price) {
-    
-    const discountPercent = Math.round(((item.price - item.discountPrice) / item.price) * 100);
-    
-    // Only show discount if it's meaningful (at least 1%)
-    if (discountPercent >= 1) {
-      discount = `${discountPercent}% OFF`;
-      displayPrice = String(item.discountPrice);
-      originalPrice = String(item.price);
-    }
-  }
+          if (item.discountPrice !== null && 
+              item.discountPrice !== undefined && 
+              item.price !== null && 
+              item.price !== undefined && 
+              item.price > 0 && 
+              item.discountPrice < item.price) {
+            
+            const discountPercent = Math.round(((item.price - item.discountPrice) / item.price) * 100);
+            if (discountPercent >= 1) {
+              discount = `${discountPercent}% OFF`;
+              displayPrice = String(item.discountPrice);
+              originalPrice = String(item.price);
+            }
+          }
 
-  return {
-    id: item.id,
-    name: item.prodName || "Unnamed Product",
-    price: displayPrice,
-    originalPrice: originalPrice,
-    discount: discount,
-    image: firstImage,
-  };
-});
+          return {
+            id: item.id,
+            name: item.prodName || "Unnamed Product",
+            price: displayPrice,
+            originalPrice: originalPrice,
+            discount: discount,
+            image: firstImage,
+          };
+        });
 
         setAllProducts(mappedProducts);
+
+        // Compute global min/max price
+        if (mappedProducts.length > 0) {
+          const prices = mappedProducts
+            .map(p => parseInt(p.price))
+            .filter(p => !isNaN(p) && p >= 0);
+          if (prices.length > 0) {
+            const minPrice = Math.min(...prices);
+            const maxPrice = Math.max(...prices);
+            setGlobalPriceRange({ min: minPrice, max: maxPrice });
+            setPriceRange({ min: minPrice, max: maxPrice });
+          }
+        }
       } catch (err) {
         console.error("Failed to fetch products:", err);
         setError("Unable to load products. Please try again.");
@@ -257,72 +246,69 @@ const KanchipuramPattuSarees = () => {
       fetchProducts();
     }
   }, [categoryId]);
-// Add this function inside your component (after addToWishlist)
-const handleAddToCart = async (product) => {
-  try {
-    const customerId = await getCustomerIdFromToken();
-    if (!customerId) {
-      setWishlistMessage("Please login to add items to cart");
+
+  const handleAddToCart = async (product) => {
+    try {
+      const customerId = await getCustomerIdFromToken();
+      if (!customerId) {
+        setWishlistMessage("Please login to add items to cart");
+        setTimeout(() => {
+          setWishlistMessage("");
+          navigate("/account");
+        }, 2000);
+        return;
+      }
+
+      const token = await localforage.getItem("jwtToken");
+      if (!token) {
+        navigate("/account");
+        return;
+      }
+
+      const cartData = {
+        companyId: 1,
+        productId: parseInt(product.id),
+        customerIds: [parseInt(customerId)],
+        quantity: 1
+      };
+
+      const response = await axios.post(
+        `${API_BASE_URL}api/Category/AddToCart`,
+        cartData,
+        {
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          }
+        }
+      );
+
+      if (response.data?.statusCode === 200 || response.status === 200) {
+        setWishlistMessage("Added to cart!");
+        setTimeout(() => setWishlistMessage(""), 2000);
+      } else {
+        throw new Error(response.data?.message || "Failed to add to cart");
+      }
+    } catch (error) {
+      console.error("Add to cart error:", error);
+      const msg = error.response?.status === 401
+        ? "Please login to add items to cart"
+        : error.response?.data?.message || "Failed to add to cart";
+
+      setWishlistMessage(msg);
       setTimeout(() => {
         setWishlistMessage("");
-        navigate("/account");
-      }, 2000);
-      return;
-    }
-
-    const token = await localforage.getItem("jwtToken");
-    if (!token) {
-      navigate("/account");
-      return;
-    }
-
-    const cartData = {
-      companyId: 1,
-      productId: parseInt(product.id),
-      customerIds: [parseInt(customerId)],
-      quantity: 1
-    };
-
-    const response = await axios.post(
-      `${API_BASE_URL}api/Category/AddToCart`,
-      cartData,
-      {
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
+        if (error.response?.status === 401) {
+          navigate("/account");
         }
-      }
-    );
-
-    // Show success toast (reuse wishlistMessage state)
-    if (response.data?.statusCode === 200 || response.status === 200) {
-      setWishlistMessage("Added to cart!");
-      setTimeout(() => setWishlistMessage(""), 2000);
-    } else {
-      throw new Error(response.data?.message || "Failed to add to cart");
+      }, 3000);
     }
+  };
 
-  } catch (error) {
-    console.error("Add to cart error:", error);
-    const msg = error.response?.status === 401
-      ? "Please login to add items to cart"
-      : error.response?.data?.message || "Failed to add to cart";
-
-    setWishlistMessage(msg);
-    setTimeout(() => {
-      setWishlistMessage("");
-      if (error.response?.status === 401) {
-        navigate("/account");
-      }
-    }, 3000);
-  }
-};
-  // Fetch wishlist when component mounts and when customer logs in/out
   useEffect(() => {
     fetchWishlist();
   }, []);
 
-  // Filtering & Sorting
   const filteredProducts = useMemo(() => {
     let result = [...allProducts];
 
@@ -330,18 +316,11 @@ const handleAddToCart = async (product) => {
       result = result.filter(p => p.color?.toLowerCase() === selectedColor.toLowerCase());
     }
 
-    if (selectedPriceRanges.length > 0) {
-      result = result.filter(p => {
-        const price = parseInt(p.price);
-        for (let range of selectedPriceRanges) {
-          if (range === '0-1000' && price <= 1000) return true;
-          if (range === '1000-2000' && price > 1000 && price <= 2000) return true;
-          if (range === '2000-3000' && price > 2000 && price <= 3000) return true;
-          if (range === '3000+' && price > 3000) return true;
-        }
-        return false;
-      });
-    }
+    // Apply price range filter
+    result = result.filter(p => {
+      const price = parseInt(p.price);
+      return price >= priceRange.min && price <= priceRange.max;
+    });
 
     if (sortOrder === 'low') {
       result.sort((a, b) => parseInt(a.price) - parseInt(b.price));
@@ -350,16 +329,14 @@ const handleAddToCart = async (product) => {
     }
 
     return result;
-  }, [selectedColor, selectedPriceRanges, sortOrder, allProducts]);
+  }, [selectedColor, priceRange, sortOrder, allProducts]);
 
-  // Pagination
   const totalPages = Math.ceil(filteredProducts.length / itemsPerPage);
   const paginatedProducts = filteredProducts.slice(
     (currentPage - 1) * itemsPerPage,
     currentPage * itemsPerPage
   );
 
-  // Cart Functions
   const addToCart = (product) => {
     setCart(prev => {
       const existing = prev.find(item => item.id === product.id);
@@ -382,19 +359,15 @@ const handleAddToCart = async (product) => {
     setCart(prev => prev.filter(item => item.id !== id));
   };
 
-  // Price range handler
-  const togglePriceRange = (range) => {
-    setSelectedPriceRanges(prev =>
-      prev.includes(range)
-        ? prev.filter(r => r !== range)
-        : [...prev, range]
-    );
-    setCurrentPage(1);
-  };
-
   const handleCheckout = () => {
     localStorage.setItem("cartItems", JSON.stringify(cart));
     navigate("/viewcart");
+  };
+
+  const clearFilters = () => {
+    setSelectedColor(null);
+    setPriceRange({ min: globalPriceRange.min, max: globalPriceRange.max });
+    setCurrentPage(1);
   };
 
   if (loading) {
@@ -425,7 +398,6 @@ const handleAddToCart = async (product) => {
     <>
       <Header />
 
-      {/* Wishlist Message Toast */}
       {wishlistMessage && (
         <div style={toastStyle}>
           {wishlistMessage}
@@ -433,53 +405,84 @@ const handleAddToCart = async (product) => {
       )}
 
       <div style={pageContainer}>
-        {/* Page Title & Intro */}
         <div style={pageTitle}>Kanchipuram Pattu Sarees</div>
         <p style={pageDescription}>
           Select from a wide range of <strong>Kanchipuram Pattu Sarees</strong>. Shop lightweight and elegant silks online in your favourite style and color. We offer silks under ₹5000 for any occasion!
         </p>
 
-        {/* Filter Sidebar + Product Grid */}
         <div style={contentWrapper}>
           {/* Left Filter Panel */}
           <div style={filterSidebar}>
-            <h3 style={filterTitle}>Price</h3>
-            {[
-              { label: '₹0 - ₹1,000', value: '0-1000' },
-              { label: '₹1,000 - ₹2,000', value: '1000-2000' },
-              { label: '₹2,000 - ₹3,000', value: '2000-3000' },
-              { label: '₹3,000 and above', value: '3000+' }
-            ].map(({ label, value }) => (
-              <div key={value} style={filterOption}>
-                <input
-                  type="checkbox"
-                  id={`price-${value}`}
-                  checked={selectedPriceRanges.includes(value)}
-                  onChange={() => togglePriceRange(value)}
-                />
-                <label htmlFor={`price-${value}`} style={filterLabel}>{label}</label>
-              </div>
-            ))}
+           {/* Price Range Slider */}
+<h3 style={filterTitle}>Price</h3>
+<div style={{ padding: '1rem 0.5rem' }}>
+  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '1rem' }}>
+    <span style={{ fontSize: '0.9rem', color: '#555' }}>₹{priceRange.min.toLocaleString('en-IN')}</span>
+    <span style={{ fontSize: '0.9rem', color: '#555' }}>to</span>
+    <span style={{ fontSize: '0.9rem', color: '#555' }}>₹{priceRange.max.toLocaleString('en-IN')}</span>
+  </div>
 
-            <h3 style={filterTitle}>Color</h3>
-            <div style={colorGrid}>
-              {['#ffc0cb', '#e6e6fa', '#93c572', '#ffdb58', '#8b0000', '#4b0082', '#000000', '#ffffff', '#ffff00', '#99cc00', '#ff6600', '#0066cc', '#00cc99'].map((color, i) => (
-                <div
-                  key={i}
-                  style={{
-                    ...colorDot,
-                    backgroundColor: color,
-                    border: selectedColor === color ? '2px solid #F4D03F' : '2px solid transparent'
-                  }}
-                  onClick={() => setSelectedColor(selectedColor === color ? null : color)}
-                />
-              ))}
-            </div>
+  {/* RC Slider */}
+  <Slider
+    range
+    min={globalPriceRange.min}
+    max={globalPriceRange.max}
+    value={[priceRange.min, priceRange.max]}
+    onChange={(value) => setPriceRange({ min: value[0], max: value[1] })}
+    trackStyle={{ backgroundColor: '#F4D03F', height: '6px' }}
+    handleStyle={{
+      borderColor: '#F4D03F',
+      backgroundColor: 'white',
+      width: '20px',
+      height: '20px',
+      marginTop: '-7px',
+      boxShadow: '0 2px 8px rgba(0,0,0,0.2)'
+    }}
+    railStyle={{ backgroundColor: '#ddd', height: '6px' }}
+    dotStyle={{ display: 'none' }}
+    step={10} // optional: snap to multiples of 10
+  />
+</div>
+
+{/* Color Filter */}
+<h3 style={filterTitle}>Color</h3>
+<div style={colorGrid}>
+  {['#ffc0cb', '#e6e6fa', '#93c572', '#ffdb58', '#8b0000', '#4b0082', '#000000', '#ffffff', '#ffff00', '#99cc00', '#ff6600', '#0066cc', '#00cc99'].map((color, i) => (
+    <div
+      key={i}
+      style={{
+        ...colorDot,
+        backgroundColor: color,
+        border: selectedColor === color ? '2px solid #F4D03F' : '2px solid transparent'
+      }}
+      onClick={() => setSelectedColor(selectedColor === color ? null : color)}
+    />
+  ))}
+</div>
+
+{/* Clear Filters Button */}
+<button
+  onClick={clearFilters}
+  style={{
+    width: '100%',
+    padding: '0.6rem',
+    backgroundColor: '#f8f9fa',
+    border: '1px solid #ddd',
+    borderRadius: '8px',
+    color: '#e74c3c',
+    fontWeight: '600',
+    cursor: 'pointer',
+    marginTop: '1.5rem'
+  }}
+>
+  Clear Filters
+</button>
+
+           
           </div>
 
           {/* Right Product Grid */}
           <div style={productGridContainer}>
-            {/* Centered Controls */}
             <div style={{ ...controlsBar, justifyContent: 'center' }}>
               <select
                 style={controlSelect}
@@ -504,7 +507,6 @@ const handleAddToCart = async (product) => {
               <span style={itemCount}>{filteredProducts.length} items</span>
             </div>
 
-            {/* Product Cards */}
             <div style={productGrid}>
               {paginatedProducts.map((product) => {
                 const isInWishlist = isProductInWishlist(product.id);
@@ -535,14 +537,12 @@ const handleAddToCart = async (product) => {
                           <div style={discountBadge}>{product.discount}</div>
                         )}
                         
-                        {/* Wishlist Heart Icon - Only show when NOT hovered AND in wishlist AND not recently clicked */}
                         {isInWishlist && !isClicked && !isHovered && (
                           <div style={wishlistHeartIcon}>
                             <FiHeart size={18} color="#e74c3c" fill="#e74c3c" />
                           </div>
                         )}
                         
-                        {/* Hover Icons - Always show on hover */}
                         {isHovered && (
                           <div style={hoverIcons}>
                             <button 
@@ -556,15 +556,15 @@ const handleAddToCart = async (product) => {
                               <FiEye size={16} />
                             </button>
                             <button 
-  style={iconBtn} 
-  onClick={(e) => { 
-    e.preventDefault(); 
-    e.stopPropagation(); 
-    handleAddToCart(product); 
-  }}
->
-  <FiShoppingBag size={16} />
-</button>
+                              style={iconBtn} 
+                              onClick={(e) => { 
+                                e.preventDefault(); 
+                                e.stopPropagation(); 
+                                handleAddToCart(product); 
+                              }}
+                            >
+                              <FiShoppingBag size={16} />
+                            </button>
                             <button 
                               style={{
                                 ...iconBtn,
@@ -602,7 +602,6 @@ const handleAddToCart = async (product) => {
               })}
             </div>
 
-            {/* Pagination */}
             <div style={pagination}>
               {[...Array(Math.min(5, totalPages))].map((_, i) => {
                 const page = i + 1;
@@ -630,7 +629,6 @@ const handleAddToCart = async (product) => {
         </div>
       </div>
 
-      {/* Slide-in Cart */}
       {isCartOpen && (
         <div style={overlay} onClick={() => setIsCartOpen(false)}>
           <div style={sideCart} onClick={(e) => e.stopPropagation()}>
@@ -744,18 +742,6 @@ const filterTitle = {
   paddingBottom: '0.5rem',
 };
 
-const filterOption = {
-  marginBottom: '1rem',
-  display: 'flex',
-  alignItems: 'center',
-};
-
-const filterLabel = {
-  marginLeft: '0.8rem',
-  color: '#333',
-  fontSize: '1rem',
-};
-
 const colorGrid = {
   display: 'grid',
   gridTemplateColumns: 'repeat(5, 1fr)',
@@ -829,7 +815,6 @@ const productImage = {
   transition: 'transform 0.5s cubic-bezier(0.25, 0.46, 0.45, 0.94)',
 };
 
-// New style for wishlist heart icon (always visible)
 const wishlistHeartIcon = {
   position: 'absolute',
   top: '16px',
@@ -952,7 +937,6 @@ const paginationActive = {
   border: '1px solid #F4D03F',
 };
 
-// Toast notification style
 const toastStyle = {
   position: 'fixed',
   top: '100px',
@@ -969,7 +953,6 @@ const toastStyle = {
   wordWrap: 'break-word',
 };
 
-// Cart Styles
 const overlay = {
   position: 'fixed',
   top: 0,
@@ -1082,7 +1065,6 @@ const checkoutBtn = {
   transition: 'background 0.3s',
 };
 
-// Add CSS animation for spinner
 const styles = `
 @keyframes spin {
   0% { transform: rotate(0deg); }
@@ -1090,7 +1072,6 @@ const styles = `
 }
 `;
 
-// Inject styles
 const styleSheet = document.createElement("style");
 styleSheet.innerText = styles;
 document.head.appendChild(styleSheet);
