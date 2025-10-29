@@ -447,7 +447,7 @@ const navLinkStyle = {
     style={navItemButtonStyle}
     onClick={() => {
       closeMobileMenu();
-      navigate('/Home');
+      navigate('/');
     }}
   >
     HOME
