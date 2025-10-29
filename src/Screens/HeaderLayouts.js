@@ -337,7 +337,17 @@ const Header = () => {
       setter(!isOpen);
     }
   };
-
+const navLinkStyle = {
+  color: '#1a1a1a',
+  fontSize: '0.55rem',
+  fontWeight: '500',
+  textTransform: 'uppercase',
+  letterSpacing: '1px',
+  fontFamily: "'Playfair Display', serif",
+  textDecoration: 'none',
+  padding: '0.5rem 0.8rem',
+  transition: 'color 0.2s',
+};
   return (
     <header style={headerStyle}>
       {/* Login Popup Modal */}
@@ -431,195 +441,251 @@ const Header = () => {
       {/* Navigation */}
       <nav className={`nav ${isMobileMenuOpen ? 'nav-open' : ''}`} style={navStyle}>
         <ul style={navListStyle}>
-          {/* Kanchipuram Silk */}
-          <li
-            className={`kanchipuram-dropdown ${isKanchipuramOpen ? 'active' : ''}`}
-            style={dropdownContainer}
-            onMouseEnter={() => window.innerWidth > 768 && setIsKanchipuramOpen(true)}
-            onMouseLeave={() => window.innerWidth > 768 && setIsKanchipuramOpen(false)}
-          >
-            <button
-              style={dropdownButton}
-              onClick={(e) => {
-                e.preventDefault();
-                toggleMobileDropdown(setIsKanchipuramOpen, isKanchipuramOpen);
-              }}
-            >
-              KANCHIPURAM SILK <FiChevronRight size={12} style={{ marginLeft: "4px" }} />
-            </button>
-            {isKanchipuramOpen && (
-              <div style={compactDropdown} className="compact-dropdown">
-                <ul style={compactList}>
-                 <li>
-  <Link 
-    to="/ViewAllProducts?categoryId=13" 
-    onClick={closeMobileMenu} 
-    style={menuItemWithArrow}
+  {/* HOME */}
+<li>
+  <button
+    style={navItemButtonStyle}
+    onClick={() => {
+      closeMobileMenu();
+      navigate('/Home');
+    }}
   >
-    View All Kanchi Silk
-  </Link>
+    HOME
+  </button>
 </li>
-                  <li><Link to="/kanchipuram-silk/new-arrivals" onClick={closeMobileMenu} style={menuItemWithArrow}>New Arrivals</Link></li>
-                  <li><Link to="/kanchipuram-silk/rangh-korvai" onClick={closeMobileMenu} style={menuItemWithArrow}>Rangh – Korvai</Link></li>
-                  <li><Link to="/kanchipuram-silk/reka-checks" onClick={closeMobileMenu} style={menuItemWithArrow}>Reka – Checks</Link></li>
-                  <li><Link to="/kanchipuram-silk/rajata-silvers" onClick={closeMobileMenu} style={menuItemWithArrow}>Rajata – Silvers</Link></li>
-                  <li><Link to="/kanchipuram-silk/arka-brocade" onClick={closeMobileMenu} style={menuItemWithArrow}>Arka – Brocade</Link></li>
-                  <li><Link to="/kanchipuram-silk/eka-borderless" onClick={closeMobileMenu} style={menuItemWithArrow}>Eka – Borderless</Link></li>
-                  <li><Link to="/kanchipuram-silk/srih-threadwork" onClick={closeMobileMenu} style={menuItemWithArrow}>Srih – Threadwork</Link></li>
-                  <li><Link to="/kanchipuram-silk/ritih-traditional" onClick={closeMobileMenu} style={menuItemWithArrow}>Ritih – Traditional</Link></li>
-                  <li><Link to="/kanchipuram-silk/mudra-magic" onClick={closeMobileMenu} style={menuItemWithArrow}>Mudra – Magic Of...</Link></li>
-                  <li><Link to="/kanchipuram-silk/kriya-contempo" onClick={closeMobileMenu} style={menuItemWithArrow}>Kriya – Contempo...</Link></li>
-                  <li><Link to="/kanchipuram-silk/vavah-fusion" onClick={closeMobileMenu} style={menuItemWithArrow}>Vavah – Fusion Ka...</Link></li>
-                </ul>
-              </div>
-            )}
-          </li>
 
-          {/* Saree Collective */}
-          <li
-            className={`saree-collective-dropdown ${isSareesOpen ? 'active' : ''}`}
-            style={dropdownContainer}
-            onMouseEnter={() => window.innerWidth > 768 && setIsSareesOpen(true)}
-            onMouseLeave={() => window.innerWidth > 768 && setIsSareesOpen(false)}
-          >
-            <button
-              style={dropdownButton}
-              onClick={(e) => {
-                e.preventDefault();
-                toggleMobileDropdown(setIsSareesOpen, isSareesOpen);
-              }}
-            >
-              SAREE COLLECTIVE <FiChevronRight size={12} style={{ marginLeft: '4px' }} />
-            </button>
-            {isSareesOpen && (
-              <div style={window.innerWidth <= 768 ? compactDropdown : twoColumnDropdown} className="two-column-dropdown">
-                {window.innerWidth <= 768 ? (
-                  <>
-                    <h4 style={compactHeading}>NEW ARRIVALS</h4>
-                    <ul style={compactList}>
-                      {['tussar', 'soft-silk', 'organza', 'banarasi', 'gadwal', 'patola', 'ikkat', 'kota', 'chaniya', 'mysore'].map((item) => (
-                        <li key={item}>
-                          <Link to={`/saree-collective/${item}`} onClick={closeMobileMenu} style={menuItemWithArrow}>
-                            {item.charAt(0).toUpperCase() + item.slice(1)} <FiChevronRight size={12} />
-                          </Link>
-                        </li>
-                      ))}
-                    </ul>
-                    <h4 style={compactHeading}>MORE COLLECTIVE</h4>
-                    <ul style={compactList}>
-                      {['cotton', 'linen', 'bandhej', 'chiffon', 'raw-silk', 'kattan', 'kora', 'georgette', 'crepe', 'kani'].map((item) => (
-                        <li key={item}>
-                          <Link to={`/saree-collective/${item}`} onClick={closeMobileMenu} style={menuItem}>
-                            {item.charAt(0).toUpperCase() + item.slice(1)}
-                          </Link>
-                        </li>
-                      ))}
-                    </ul>
-                  </>
-                ) : (
-                  <>
-                    <div style={{ flex: 1 }}>
-                      <h4 style={compactHeading}>NEW ARRIVALS</h4>
-                      <ul style={compactList}>
-                        <li><Link to="/saree-collective/tussar" onClick={closeMobileMenu} style={menuItemWithArrow}>Tussar <FiChevronRight size={12} /></Link></li>
-                        <li><Link to="/saree-collective/soft-silk" onClick={closeMobileMenu} style={menuItemWithArrow}>Soft Silk <FiChevronRight size={12} /></Link></li>
-                        <li><Link to="/saree-collective/organza" onClick={closeMobileMenu} style={menuItemWithArrow}>Organza <FiChevronRight size={12} /></Link></li>
-                        <li><Link to="/saree-collective/banarasi" onClick={closeMobileMenu} style={menuItemWithArrow}>Banarasi <FiChevronRight size={12} /></Link></li>
-                        <li><Link to="/saree-collective/gadwal" onClick={closeMobileMenu} style={menuItem}>Gadwal Silk</Link></li>
-                        <li><Link to="/saree-collective/patola" onClick={closeMobileMenu} style={menuItem}>Patola</Link></li>
-                        <li><Link to="/saree-collective/ikkat" onClick={closeMobileMenu} style={menuItem}>Ikkat</Link></li>
-                        <li><Link to="/saree-collective/kota" onClick={closeMobileMenu} style={menuItem}>Kota Silk</Link></li>
-                        <li><Link to="/saree-collective/chaniya" onClick={closeMobileMenu} style={menuItem}>Chaniya Silk</Link></li>
-                        <li><Link to="/saree-collective/mysore" onClick={closeMobileMenu} style={menuItem}>Mysore Silk</Link></li>
-                      </ul>
-                    </div>
-                    <div style={{ flex: 1 }}>
-                      <h4 style={compactHeading}>MORE COLLECTIVE</h4>
-                      <ul style={compactList}>
-                        <li><Link to="/saree-collective/cotton" onClick={closeMobileMenu} style={menuItem}>Cotton</Link></li>
-                        <li><Link to="/saree-collective/linen" onClick={closeMobileMenu} style={menuItem}>Linen</Link></li>
-                        <li><Link to="/saree-collective/bandhej" onClick={closeMobileMenu} style={menuItem}>Bandhej</Link></li>
-                        <li><Link to="/saree-collective/chiffon" onClick={closeMobileMenu} style={menuItem}>Chiffon</Link></li>
-                        <li><Link to="/saree-collective/raw-silk" onClick={closeMobileMenu} style={menuItem}>Raw Silk</Link></li>
-                        <li><Link to="/saree-collective/kattan" onClick={closeMobileMenu} style={menuItem}>Kattan Silk</Link></li>
-                        <li><Link to="/saree-collective/kora" onClick={closeMobileMenu} style={menuItem}>Kora Silk</Link></li>
-                        <li><Link to="/saree-collective/georgette" onClick={closeMobileMenu} style={menuItem}>Georgette</Link></li>
-                        <li><Link to="/saree-collective/crepe" onClick={closeMobileMenu} style={menuItem}>Crepe</Link></li>
-                        <li><Link to="/saree-collective/kani" onClick={closeMobileMenu} style={menuItem}>Kani Silk</Link></li>
-                      </ul>
-                    </div>
-                  </>
-                )}
-              </div>
-            )}
-          </li>
+{/* ALL COLLECTION */}
+<li>
+  <button
+    style={navItemButtonStyle}
+    onClick={() => {
+      closeMobileMenu();
+      navigate('/ViewAllProducts?categoryId=13');
+    }}
+  >
+    ALL COLLECTION
+  </button>
+</li>
 
-          {/* Salwar Collective */}
-          <li
-            className={`salwar-collective-dropdown ${isSalwarOpen ? 'active' : ''}`}
-            style={dropdownContainer}
-            onMouseEnter={() => window.innerWidth > 768 && setIsSalwarOpen(true)}
-            onMouseLeave={() => window.innerWidth > 768 && setIsSalwarOpen(false)}
-          >
-            <button
-              style={dropdownButton}
-              onClick={(e) => {
-                e.preventDefault();
-                toggleMobileDropdown(setIsSalwarOpen, isSalwarOpen);
-              }}
-            >
-              SALWAR COLLECTIVE <FiChevronRight size={12} style={{ marginLeft: '4px' }} />
-            </button>
-            {isSalwarOpen && (
-              <div style={compactDropdown} className="compact-dropdown">
-                <ul style={compactList}>
-                  <li><Link to="/salwar-collective" onClick={closeMobileMenu} style={menuItem}>View All Salwar</Link></li>
-                  <li><Link to="/salwar-collective/new-arrivals" onClick={closeMobileMenu} style={menuItem}>New Arrivals</Link></li>
-                  <li><Link to="/salwar-collective/banarasi" onClick={closeMobileMenu} style={menuItemWithArrow}>Banarasi</Link></li>
-                  <li><Link to="/salwar-collective/cotton" onClick={closeMobileMenu} style={menuItemWithArrow}>Cotton</Link></li>
-                  <li><Link to="/salwar-collective/crepe" onClick={closeMobileMenu} style={menuItemWithArrow}>Crepe</Link></li>
-                  <li><Link to="/salwar-collective/linen" onClick={closeMobileMenu} style={menuItemWithArrow}>Linen</Link></li>
-                  <li><Link to="/salwar-collective/organza" onClick={closeMobileMenu} style={menuItemWithArrow}>Organza</Link></li>
-                  <li><Link to="/salwar-collective/tussar" onClick={closeMobileMenu} style={menuItemWithArrow}>Tussar</Link></li>
-                  <li><Link to="/salwar-collective/chaniya" onClick={closeMobileMenu} style={menuItemWithArrow}>Chaniya Silk</Link></li>
-                  <li><Link to="/salwar-collective/kota" onClick={closeMobileMenu} style={menuItemWithArrow}>Kota Silk</Link></li>
-                  <li><Link to="/salwar-collective/dupatta" onClick={closeMobileMenu} style={menuItem}>Dupatta</Link></li>
-                </ul>
-              </div>
-            )}
-          </li>
+{/* NEW ARRIVALS */}
+<li>
+  <button
+    style={navItemButtonStyle}
+    onClick={() => {
+      closeMobileMenu();
+      navigate('/ViewAllProducts?categoryId=13');
+    }}
+  >
+    NEW ARRIVALS
+  </button>
+</li>
 
-          {/* Know Your Rasa */}
-          <li
-            className={`know-your-rasa-dropdown ${isRasaOpen ? 'active' : ''}`}
-            style={dropdownContainer}
-            onMouseEnter={() => window.innerWidth > 768 && setIsRasaOpen(true)}
-            onMouseLeave={() => window.innerWidth > 768 && setIsRasaOpen(false)}
-          >
-            <button
-              style={dropdownButton}
-              onClick={(e) => {
-                e.preventDefault();
-                toggleMobileDropdown(setIsRasaOpen, isRasaOpen);
-              }}
+{/* ABOUT US */}
+<li>
+  <button
+    style={navItemButtonStyle}
+    onClick={() => {
+      closeMobileMenu();
+      navigate('/about');
+    }}
+  >
+    ABOUT US
+  </button>
+</li>
+   {/* Kanchipuram Silk Dropdown */}
+  <li
+    className={`kanchipuram-dropdown ${isKanchipuramOpen ? 'active' : ''}`}
+    style={dropdownContainer}
+    onMouseEnter={() => window.innerWidth > 768 && setIsKanchipuramOpen(true)}
+    onMouseLeave={() => window.innerWidth > 768 && setIsKanchipuramOpen(false)}
+  >
+    <button
+      style={dropdownButton}
+      onClick={(e) => {
+        e.preventDefault();
+        toggleMobileDropdown(setIsKanchipuramOpen, isKanchipuramOpen);
+      }}
+    >
+      KANCHIPURAM SILK <FiChevronRight size={12} style={{ marginLeft: "4px" }} />
+    </button>
+    {isKanchipuramOpen && (
+      <div style={compactDropdown} className="compact-dropdown">
+        <ul style={compactList}>
+          <li>
+            <Link 
+              to="/ViewAllProducts?categoryId=13" 
+              onClick={closeMobileMenu} 
+              style={menuItemWithArrow}
             >
-              KNOW YOUR RASA <FiChevronRight size={12} style={{ marginLeft: '4px' }} />
-            </button>
-            {isRasaOpen && (
-              <div style={compactDropdown} className="compact-dropdown">
-                <ul style={compactList}>
-                  <li><Link to="/know-your-rasa/founders-note" onClick={closeMobileMenu} style={menuItem}>Founders Note</Link></li>
-                  <li><Link to="/know-your-rasa/about-us" onClick={closeMobileMenu} style={menuItem}>About Us</Link></li>
-                  <li><Link to="/know-your-rasa/brand-ethos" onClick={closeMobileMenu} style={menuItem}>Brand Ethos</Link></li>
-                  <li><Link to="/know-your-rasa/weavers-connect" onClick={closeMobileMenu} style={menuItem}>Weavers Connect</Link></li>
-                  <li><Link to="/know-your-rasa/the-store" onClick={closeMobileMenu} style={menuItem}>The Store</Link></li>
-                  <li><Link to="/gift-cards" onClick={closeMobileMenu} style={menuItem}>Gift Card</Link></li>
-                  <li><Link to="/know-your-rasa/lore-by-rasa" onClick={closeMobileMenu} style={menuItem}>Lore by Rasa</Link></li>
-                </ul>
-              </div>
-            )}
+              View All Kanchi Silk
+            </Link>
           </li>
+          <li><Link to="/kanchipuram-silk/new-arrivals" onClick={closeMobileMenu} style={menuItemWithArrow}>New Arrivals</Link></li>
+          <li><Link to="/kanchipuram-silk/rangh-korvai" onClick={closeMobileMenu} style={menuItemWithArrow}>Rangh – Korvai</Link></li>
+          <li><Link to="/kanchipuram-silk/reka-checks" onClick={closeMobileMenu} style={menuItemWithArrow}>Reka – Checks</Link></li>
+          <li><Link to="/kanchipuram-silk/rajata-silvers" onClick={closeMobileMenu} style={menuItemWithArrow}>Rajata – Silvers</Link></li>
+          <li><Link to="/kanchipuram-silk/arka-brocade" onClick={closeMobileMenu} style={menuItemWithArrow}>Arka – Brocade</Link></li>
+          <li><Link to="/kanchipuram-silk/eka-borderless" onClick={closeMobileMenu} style={menuItemWithArrow}>Eka – Borderless</Link></li>
+          <li><Link to="/kanchipuram-silk/srih-threadwork" onClick={closeMobileMenu} style={menuItemWithArrow}>Srih – Threadwork</Link></li>
+          <li><Link to="/kanchipuram-silk/ritih-traditional" onClick={closeMobileMenu} style={menuItemWithArrow}>Ritih – Traditional</Link></li>
+          <li><Link to="/kanchipuram-silk/mudra-magic" onClick={closeMobileMenu} style={menuItemWithArrow}>Mudra – Magic Of...</Link></li>
+          <li><Link to="/kanchipuram-silk/kriya-contempo" onClick={closeMobileMenu} style={menuItemWithArrow}>Kriya – Contempo...</Link></li>
+          <li><Link to="/kanchipuram-silk/vavah-fusion" onClick={closeMobileMenu} style={menuItemWithArrow}>Vavah – Fusion Ka...</Link></li>
         </ul>
+      </div>
+    )}
+  </li>
+ 
+
+  {/* === OPTIONAL: Keep dropdowns below if needed === */}
+  
+ 
+
+  {/* Saree Collective */}
+  {/* <li
+    className={`saree-collective-dropdown ${isSareesOpen ? 'active' : ''}`}
+    style={dropdownContainer}
+    onMouseEnter={() => window.innerWidth > 768 && setIsSareesOpen(true)}
+    onMouseLeave={() => window.innerWidth > 768 && setIsSareesOpen(false)}
+  >
+    <button
+      style={dropdownButton}
+      onClick={(e) => {
+        e.preventDefault();
+        toggleMobileDropdown(setIsSareesOpen, isSareesOpen);
+      }}
+    >
+      SAREE COLLECTIVE <FiChevronRight size={12} style={{ marginLeft: '4px' }} />
+    </button>
+    {isSareesOpen && (
+      <div style={window.innerWidth <= 768 ? compactDropdown : twoColumnDropdown} className="two-column-dropdown">
+        {window.innerWidth <= 768 ? (
+          <>
+            <h4 style={compactHeading}>NEW ARRIVALS</h4>
+            <ul style={compactList}>
+              {['tussar', 'soft-silk', 'organza', 'banarasi', 'gadwal', 'patola', 'ikkat', 'kota', 'chaniya', 'mysore'].map((item) => (
+                <li key={item}>
+                  <Link to={`/saree-collective/${item}`} onClick={closeMobileMenu} style={menuItemWithArrow}>
+                    {item.charAt(0).toUpperCase() + item.slice(1)} <FiChevronRight size={12} />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            <h4 style={compactHeading}>MORE COLLECTIVE</h4>
+            <ul style={compactList}>
+              {['cotton', 'linen', 'bandhej', 'chiffon', 'raw-silk', 'kattan', 'kora', 'georgette', 'crepe', 'kani'].map((item) => (
+                <li key={item}>
+                  <Link to={`/saree-collective/${item}`} onClick={closeMobileMenu} style={menuItem}>
+                    {item.charAt(0).toUpperCase() + item.slice(1)}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : (
+          <>
+            <div style={{ flex: 1 }}>
+              <h4 style={compactHeading}>NEW ARRIVALS</h4>
+              <ul style={compactList}>
+                <li><Link to="/saree-collective/tussar" onClick={closeMobileMenu} style={menuItemWithArrow}>Tussar <FiChevronRight size={12} /></Link></li>
+                <li><Link to="/saree-collective/soft-silk" onClick={closeMobileMenu} style={menuItemWithArrow}>Soft Silk <FiChevronRight size={12} /></Link></li>
+                <li><Link to="/saree-collective/organza" onClick={closeMobileMenu} style={menuItemWithArrow}>Organza <FiChevronRight size={12} /></Link></li>
+                <li><Link to="/saree-collective/banarasi" onClick={closeMobileMenu} style={menuItemWithArrow}>Banarasi <FiChevronRight size={12} /></Link></li>
+                <li><Link to="/saree-collective/gadwal" onClick={closeMobileMenu} style={menuItem}>Gadwal Silk</Link></li>
+                <li><Link to="/saree-collective/patola" onClick={closeMobileMenu} style={menuItem}>Patola</Link></li>
+                <li><Link to="/saree-collective/ikkat" onClick={closeMobileMenu} style={menuItem}>Ikkat</Link></li>
+                <li><Link to="/saree-collective/kota" onClick={closeMobileMenu} style={menuItem}>Kota Silk</Link></li>
+                <li><Link to="/saree-collective/chaniya" onClick={closeMobileMenu} style={menuItem}>Chaniya Silk</Link></li>
+                <li><Link to="/saree-collective/mysore" onClick={closeMobileMenu} style={menuItem}>Mysore Silk</Link></li>
+              </ul>
+            </div>
+            <div style={{ flex: 1 }}>
+              <h4 style={compactHeading}>MORE COLLECTIVE</h4>
+              <ul style={compactList}>
+                <li><Link to="/saree-collective/cotton" onClick={closeMobileMenu} style={menuItem}>Cotton</Link></li>
+                <li><Link to="/saree-collective/linen" onClick={closeMobileMenu} style={menuItem}>Linen</Link></li>
+                <li><Link to="/saree-collective/bandhej" onClick={closeMobileMenu} style={menuItem}>Bandhej</Link></li>
+                <li><Link to="/saree-collective/chiffon" onClick={closeMobileMenu} style={menuItem}>Chiffon</Link></li>
+                <li><Link to="/saree-collective/raw-silk" onClick={closeMobileMenu} style={menuItem}>Raw Silk</Link></li>
+                <li><Link to="/saree-collective/kattan" onClick={closeMobileMenu} style={menuItem}>Kattan Silk</Link></li>
+                <li><Link to="/saree-collective/kora" onClick={closeMobileMenu} style={menuItem}>Kora Silk</Link></li>
+                <li><Link to="/saree-collective/georgette" onClick={closeMobileMenu} style={menuItem}>Georgette</Link></li>
+                <li><Link to="/saree-collective/crepe" onClick={closeMobileMenu} style={menuItem}>Crepe</Link></li>
+                <li><Link to="/saree-collective/kani" onClick={closeMobileMenu} style={menuItem}>Kani Silk</Link></li>
+              </ul>
+            </div>
+          </>
+        )}
+      </div>
+    )}
+  </li> */}
+
+  {/* Salwar Collective */}
+  {/* <li
+    className={`salwar-collective-dropdown ${isSalwarOpen ? 'active' : ''}`}
+    style={dropdownContainer}
+    onMouseEnter={() => window.innerWidth > 768 && setIsSalwarOpen(true)}
+    onMouseLeave={() => window.innerWidth > 768 && setIsSalwarOpen(false)}
+  >
+    <button
+      style={dropdownButton}
+      onClick={(e) => {
+        e.preventDefault();
+        toggleMobileDropdown(setIsSalwarOpen, isSalwarOpen);
+      }}
+    >
+      SALWAR COLLECTIVE <FiChevronRight size={12} style={{ marginLeft: '4px' }} />
+    </button>
+    {isSalwarOpen && (
+      <div style={compactDropdown} className="compact-dropdown">
+        <ul style={compactList}>
+          <li><Link to="/salwar-collective" onClick={closeMobileMenu} style={menuItem}>View All Salwar</Link></li>
+          <li><Link to="/salwar-collective/new-arrivals" onClick={closeMobileMenu} style={menuItem}>New Arrivals</Link></li>
+          <li><Link to="/salwar-collective/banarasi" onClick={closeMobileMenu} style={menuItemWithArrow}>Banarasi</Link></li>
+          <li><Link to="/salwar-collective/cotton" onClick={closeMobileMenu} style={menuItemWithArrow}>Cotton</Link></li>
+          <li><Link to="/salwar-collective/crepe" onClick={closeMobileMenu} style={menuItemWithArrow}>Crepe</Link></li>
+          <li><Link to="/salwar-collective/linen" onClick={closeMobileMenu} style={menuItemWithArrow}>Linen</Link></li>
+          <li><Link to="/salwar-collective/organza" onClick={closeMobileMenu} style={menuItemWithArrow}>Organza</Link></li>
+          <li><Link to="/salwar-collective/tussar" onClick={closeMobileMenu} style={menuItemWithArrow}>Tussar</Link></li>
+          <li><Link to="/salwar-collective/chaniya" onClick={closeMobileMenu} style={menuItemWithArrow}>Chaniya Silk</Link></li>
+          <li><Link to="/salwar-collective/kota" onClick={closeMobileMenu} style={menuItemWithArrow}>Kota Silk</Link></li>
+          <li><Link to="/salwar-collective/dupatta" onClick={closeMobileMenu} style={menuItem}>Dupatta</Link></li>
+        </ul>
+      </div>
+    )}
+  </li> */}
+
+  {/* Know Your Rasa */}
+  <li
+    className={`know-your-rasa-dropdown ${isRasaOpen ? 'active' : ''}`}
+    style={dropdownContainer}
+    onMouseEnter={() => window.innerWidth > 768 && setIsRasaOpen(true)}
+    onMouseLeave={() => window.innerWidth > 768 && setIsRasaOpen(false)}
+  >
+    <button
+      style={dropdownButton}
+      onClick={(e) => {
+        e.preventDefault();
+        toggleMobileDropdown(setIsRasaOpen, isRasaOpen);
+      }}
+    >
+      KNOW YOUR RASA <FiChevronRight size={12} style={{ marginLeft: '4px' }} />
+    </button>
+    {isRasaOpen && (
+      <div style={compactDropdown} className="compact-dropdown">
+        <ul style={compactList}>
+          <li><Link to="/know-your-rasa/founders-note" onClick={closeMobileMenu} style={menuItem}>Founders Note</Link></li>
+          <li><Link to="/know-your-rasa/about-us" onClick={closeMobileMenu} style={menuItem}>About Us</Link></li>
+          <li><Link to="/know-your-rasa/brand-ethos" onClick={closeMobileMenu} style={menuItem}>Brand Ethos</Link></li>
+          <li><Link to="/know-your-rasa/weavers-connect" onClick={closeMobileMenu} style={menuItem}>Weavers Connect</Link></li>
+          <li><Link to="/know-your-rasa/the-store" onClick={closeMobileMenu} style={menuItem}>The Store</Link></li>
+          <li><Link to="/gift-cards" onClick={closeMobileMenu} style={menuItem}>Gift Card</Link></li>
+          <li><Link to="/know-your-rasa/lore-by-rasa" onClick={closeMobileMenu} style={menuItem}>Lore by Rasa</Link></li>
+        </ul>
+      </div>
+    )}
+  </li>
+</ul>
       </nav>
 
       {/* Icons + Hamburger */}
@@ -853,7 +919,21 @@ const compactHeading = {
 };
 
 const compactList = { listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '0.1rem' };
+const navItemButtonStyle = {
 
+  background: 'none',
+  border: 'none',
+  width: '100%',
+  textAlign: 'left',
+  cursor: 'pointer',
+  padding: '0.5rem 0.8rem',
+  fontFamily: "'Playfair Display', serif",
+  fontSize: '0.55rem',
+  fontWeight: '500',
+  textTransform: 'uppercase',
+  letterSpacing: '1px',
+  color: '#1a1a1a',
+};
 const menuItem = {
   color: '#1a1a1a',
   textDecoration: 'none',
