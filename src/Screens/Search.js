@@ -51,47 +51,47 @@ const SearchPage = () => {
   }, [searchQuery]);
 
   // Perform actual API search
-const performSearch = async (query) => {
-  if (!query.trim()) {
-    setProducts([]);
-    return;
-  }
+  const performSearch = async (query) => {
+    if (!query.trim()) {
+      setProducts([]);
+      return;
+    }
 
-  setLoading(true);
-  setError("");
-  try {
-    const response = await axios.get(`${API_BASE_URL}api/Category/SearchProducts`, {
-      params: { 
-        searchpro: query,
-        companyId: 1  // 👈 Always send companyId=1
-      }
-    });
+    setLoading(true);
+    setError("");
+    try {
+      const response = await axios.get(`${API_BASE_URL}api/Category/SearchProducts`, {
+        params: { 
+          searchpro: query,
+          companyId: 1  // 👈 Always send companyId=1
+        }
+      });
 
-    const apiProducts = response.data?.data || [];
+      const apiProducts = response.data?.data || [];
 
-    const mappedProducts = apiProducts.map(item => {
-      const images = (item.imagePath || "").split(",").map(img => img.trim()).filter(img => img);
-      const firstImage = images[0] || "https://via.placeholder.com/250/e0e0e0/999999?text=No+Image";
+      const mappedProducts = apiProducts.map(item => {
+        const images = (item.imagePath || "").split(",").map(img => img.trim()).filter(img => img);
+        const firstImage = images[0] || "https://via.placeholder.com/250/e0e0e0/999999?text=No+Image";
 
-      return {
-        id: item.id,
-        name: item.prodName || "Unnamed Product",
-        price: item.discountPrice ?? item.price ?? 0,
-        image: firstImage,
-        originalPrice: item.price,
-        inStock: item.stockQty !== 0
-      };
-    });
+        return {
+          id: item.id,
+          name: item.prodName || "Unnamed Product",
+          price: item.discountPrice ?? item.price ?? 0,
+          image: firstImage,
+          originalPrice: item.price,
+          inStock: item.stockQty !== 0
+        };
+      });
 
-    setProducts(mappedProducts);
-  } catch (err) {
-    console.error("Search API Error:", err);
-    setError("Failed to load products. Please try again.");
-    setProducts([]);
-  } finally {
-    setLoading(false);
-  }
-};
+      setProducts(mappedProducts);
+    } catch (err) {
+      console.error("Search API Error:", err);
+      setError("Failed to load products. Please try again.");
+      setProducts([]);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   // Trigger search when debounced query changes
   useEffect(() => {
@@ -125,6 +125,18 @@ const performSearch = async (query) => {
       }
       return newSet;
     });
+  };
+
+  // Handle product click to navigate to ViewProduct
+  const handleProductClick = (productId) => {
+    navigate(`/product/${productId}`);
+  };
+
+  // Handle Add to Cart click (prevent event propagation)
+  const handleAddToCart = (e, productId) => {
+    e.stopPropagation(); // Prevent triggering the product click
+    alert('Added to cart!');
+    // You can add your actual add to cart logic here
   };
 
   const popularTerms = ["Kanjivaram", "Banaras", "Tussar", "Raw Silk", "Soft Silk"];
@@ -169,7 +181,11 @@ const performSearch = async (query) => {
                 <h3 style={styles.resultsHeading}>Results for "{searchQuery}"</h3>
                 <div style={styles.productGrid}>
                   {products.map((product) => (
-                    <div key={product.id} style={styles.productCard}>
+                    <div 
+                      key={product.id} 
+                      style={styles.productCard}
+                      onClick={() => handleProductClick(product.id)}
+                    >
                       <div style={styles.imageWrapper}>
                         <img
                           src={product.image}
@@ -181,7 +197,7 @@ const performSearch = async (query) => {
                         />
                         <button
                           onClick={(e) => {
-                            e.preventDefault();
+                            e.stopPropagation(); // Prevent triggering product click
                             toggleWishlist(product.id);
                           }}
                           style={{
@@ -196,7 +212,7 @@ const performSearch = async (query) => {
                       <p style={styles.productPrice}>₹{product.price.toLocaleString()}</p>
                       <button
                         style={styles.addToCartBtn}
-                        onClick={() => alert('Added to cart!')}
+                        onClick={(e) => handleAddToCart(e, product.id)}
                       >
                         <FiShoppingBag size={14} /> Add to Cart
                       </button>
@@ -242,6 +258,7 @@ const performSearch = async (query) => {
     </>
   );
 };
+
 // ✅ ELEGANT STYLES (Gold & Serif Theme)
 const styles = {
   page: {
@@ -260,7 +277,7 @@ const styles = {
 
   searchContainer: {
     width: "100%",
-   
+    maxWidth: "1200px",
     padding: "30px",
     backgroundColor: "#fff",
     boxShadow: "0 6px 20px rgba(0,0,0,0.06)",
@@ -389,6 +406,7 @@ const styles = {
     transition: "transform 0.3s, box-shadow 0.3s",
     backgroundColor: "#fcfaf6",
     border: "1px solid #f0e8d5",
+    cursor: "pointer", // Add cursor pointer to indicate clickability
   },
 
   imageWrapper: {
@@ -450,11 +468,6 @@ const styles = {
     gap: "6px",
     margin: "0 auto",
     transition: "all 0.2s",
-  },
-
-  addToCartBtnHover: {
-    backgroundColor: "#D4AF37",
-    color: "white",
   },
 
   popularTerms: {
