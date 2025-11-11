@@ -656,7 +656,7 @@ const navLinkStyle = {
   </li> */}
 
   {/* Know Your Rasa */}
-  <li
+  {/* <li
     className={`know-your-rasa-dropdown ${isRasaOpen ? 'active' : ''}`}
     style={dropdownContainer}
     onMouseEnter={() => window.innerWidth > 768 && setIsRasaOpen(true)}
@@ -684,7 +684,7 @@ const navLinkStyle = {
         </ul>
       </div>
     )}
-  </li>
+  </li> */}
 </ul>
       </nav>
 

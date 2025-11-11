@@ -6,7 +6,7 @@ import { useEffect } from "react";
 import Home from './Screens/Home';
 import AdminLogin from './Screens/AdminLogin';
 import Dashboard from './Screens/Dashboard';
-import Product from './Screens/Products';
+
 import ViewCart from './Screens/ViewCart';
 import Admin_Category from './Screens/Admin_Category';
 import Admin_Product from './Screens/Admin_Product';
@@ -14,7 +14,7 @@ import Admin_Order from './Screens/Admin_Order';
 import Wishlist from "./Screens/Wishlist";
 import Admin_OrderView from './Screens/Admin_OrderView';
 import AboutUs from "./Screens/AboutUs";
-import QuickPurchase from "./Screens/QuickPurchase";
+
 import ViewAllProducts from "./Screens/ViewAllProducts";
 import Admin_Reports from "./Screens/Admin_Reports";
 import useScrollToTop from './Hooks/useScrollToTop'; 
@@ -29,7 +29,7 @@ function App() {
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/about" element={<AboutUs/>} />
-        <Route path="/product" element={<Product />} />
+       
         <Route path="/Wishlist" element={<Wishlist/>} />
         <Route path="/ViewAllProducts" element={<ViewAllProducts />} />
         <Route path="/viewCart" element={<ViewCart />} />
@@ -40,7 +40,7 @@ function App() {
         <Route path="/Admin_Order" element={<Admin_Order />} />
         <Route path="/Admin_OrderView" element={<Admin_OrderView />} />
         <Route path="/admin/order/:id" element={<Admin_OrderView />} />
-        <Route path="/quick-purchase" element={<QuickPurchase />} />
+     
          <Route path="/Admin_Reports" element={<Admin_Reports />} />
          <Route path="/ViewAllProducts/:categoryId" element={<ViewAllProducts />} />
         <Route path="/search" element={<Search />} />
