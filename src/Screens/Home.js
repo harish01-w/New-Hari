@@ -105,7 +105,7 @@ const sectionRefs = useRef({});
     },
     {
       id: 'weaves',
-      title: 'The Art of Weaves',
+      title: 'Our Saree Categories',
       subtitle: 'Celebrating India\'s textile legacy',
       bgColor: '#f9f7f2',
       items: [
@@ -320,7 +320,7 @@ const renderSection = (section) => {
         <div style={heroContentWrapper}>
           <h1 style={heroTitle}>HARI SILK</h1>
           <p style={heroSubtitle}>Handwoven Elegance • Timeless Tradition • Ethically Crafted</p>
-          <Link to="/new-arrivals" style={primaryButton}>Shop New Arrivals</Link>
+          <Link  to="/ViewAllProducts?categoryId=13"  style={primaryButton}>Shop New Arrivals</Link>
         </div>
 
         <div style={dotsContainer}>
@@ -402,24 +402,7 @@ const renderSection = (section) => {
 {/* New Arrivals */}
 {renderSection(sections.find(s => s.id === 'new-arrivals'))}
 {/* Visit Our Store */}
-<section style={visitStoreSection}>
-  
-    <h2 style={visitStoreTitle}>Visit Our Store</h2>
-    <p style={visitStoreSubtitle}>Walk into a world of heritage, silk, and style</p>
-    <div style={mapWrapper}>
-      <iframe
-        src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3887.047965474755!2d80.2024445757638!3d13.03485988759873!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x3a5265e5b42c5c7d%3A0xd5d09b70132549d6!2sTulsi%20Silks!5e0!3m2!1sen!2sin!4v1733890748972!5m2!1sen!2sin"
-        width="100%"
-        height="450"
-        style={{ border: '0', borderRadius: '12px' }}
-        allowFullScreen=""
-        loading="lazy"
-        referrerPolicy="no-referrer-when-downgrade"
-        title="Tulsi Silks Store Location"
-      ></iframe>
-    </div>
- 
-</section>
+
 
 
       {/* CTA */}
@@ -429,7 +412,32 @@ const renderSection = (section) => {
           <Link to="/collection" style={primaryButton}>Explore Full Collection</Link>
         </div>
       </section>
+<section style={visitStoreSection}>
+  
+    <h2 style={visitStoreTitle}>Visit Our Store</h2>
+    <p style={visitStoreSubtitle}>Walk into a world of heritage, silk, and style</p>
+   <div style={compactMapContainer}>
+  <a 
+    href="https://www.google.com/maps/dir//94,+Pallikudathan+St,+beside+Gandhi+Road,+Ennaikaran,+Kanchipuram,+Tamil+Nadu+631501/@12.8273198,79.6238043,12z/data=!4m8!4m7!1m0!1m5!1m1!1s0x3a52c2f9ffbc5e59:0x9de020014ac65c24!2m2!1d79.7062062!2d12.8273326?entry=ttu"
+    target="_blank" 
+    rel="noopener noreferrer"
+    style={compactMapLink}
+  >
+    <div style={compactMapWrapper}>
+      <iframe
+        title="Hari Silk Location"
+        src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3899.730501285772!2d79.7062062!3d12.8273326!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x3a52c2f9ffbc5e59%3A0x9de020014ac65c24!2s94%2C%20Pallikudathan%20St%2C%20beside%20Gandhi%20Road%2C%20Ennaikaran%2C%20Kanchipuram%2C%20Tamil%20Nadu%20631501!5e0!3m2!1sen!2sin!4v1731343063431!5m2!1sen!2sin"
+        style={compactMapIframe}
+        allowFullScreen=""
+        loading="lazy"
+        referrerPolicy="no-referrer-when-downgrade"
+      ></iframe>
+    </div>
+  </a>
+</div>
 
+ 
+</section>
       <Footer />
     </>
   );
@@ -452,6 +460,32 @@ const giftVoucherContainer = {
 const giftVoucherTextWrapper = {
   flex: '1 1 400px',
   textAlign: 'left',
+};
+const compactMapContainer = {
+  width: "100%",
+  textAlign: "center",
+  marginTop: "20px",
+};
+
+const compactMapLink = {
+  display: "inline-block",
+  textDecoration: "none",
+  borderRadius: "12px",
+  overflow: "hidden",
+  boxShadow: "0 2px 8px rgba(0,0,0,0.2)",
+};
+
+const compactMapWrapper = {
+  width: "1300px",
+  height: "300px",
+  borderRadius: "12px",
+  overflow: "hidden",
+};
+
+const compactMapIframe = {
+  border: "0",
+  width: "100%",
+  height: "100%",
 };
 
 const giftVoucherTitle = {
