@@ -11,7 +11,7 @@ import {
   FiClock,
   FiSend
 } from "react-icons/fi";
-
+import QR from "../assets/frame.png";
 const Footer = () => {
   const [email, setEmail] = useState("");
   const [isSubscribed, setIsSubscribed] = useState(false);
@@ -43,7 +43,7 @@ const Footer = () => {
         </div>
 
         {/* Quick Links */}
-        <div style={footerColumn}>
+        {/* <div style={footerColumn}>
           <h4 style={footerSubtitle}>Quick Links</h4>
           <ul style={linkList}>
             <li><Link to="/" style={footerLink}>Home</Link></li>
@@ -54,7 +54,34 @@ const Footer = () => {
             <li><Link to="/about" style={footerLink}>About Us</Link></li>
             <li><Link to="/contact" style={footerLink}>Contact</Link></li>
           </ul>
-        </div>
+        </div> */}
+
+
+{/* QR Code Section */}
+<div style={footerColumn}>
+  <h4 style={footerSubtitle}>Find Us</h4>
+<p style={footerText}>
+    Scan the QR code below to open our shop location directly.
+  </p>
+  <img
+    src={QR} // ✅ use curly braces, not quotes
+    alt="Hari Silk Location QR"
+    style={{
+      width: '150px',
+      height: '150px',
+      borderRadius: '8px',
+      border: '2px solid #F4D03F',
+      marginTop: '0.5rem',
+      backgroundColor: '#fff',
+    }}
+  />
+
+  {/* Optional text below QR */}
+  {/* <p style={{ fontSize: '0.85rem', color: '#aaa', marginTop: '0.6rem' }}>
+    12, Silk Nagar, Kanchipuram, Tamil Nadu 631501
+  </p> */}
+</div>
+
 
         {/* Contact */}
         <div style={footerColumn}>
