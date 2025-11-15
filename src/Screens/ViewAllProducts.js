@@ -15,7 +15,7 @@ const KanchipuramPattuSarees = () => {
   // Parse categoryId from URL query
   const getCategoryIdFromUrl = () => {
     const params = new URLSearchParams(location.search);
-    return params.get('categoryId') || '13'; // fallback to 13 if not provided
+    return params.get('categoryId') || '20'; // fallback to 13 if not provided
   };
 
   const [categoryId] = useState(getCategoryIdFromUrl());

@@ -813,7 +813,7 @@ const RelatedProductCard = ({ item }) => {
               <div style={styles.breadcrumb}>
                 <span onClick={() => navigate("/")} style={styles.breadcrumbLink}>Home</span>
                 <span style={styles.breadcrumbSeparator}> / </span>
-                <span onClick={() => navigate("/ViewAllProducts?categoryId=13")} style={styles.breadcrumbLink}>View All Kanchipuram</span>
+                <span onClick={() => navigate("/ViewAllProducts?categoryId=20")} style={styles.breadcrumbLink}>View All Kanchipuram</span>
                 <span style={styles.breadcrumbSeparator}> / </span>
                 <span style={styles.breadcrumbCurrent}>{product.name}</span>
               </div>

@@ -2,6 +2,8 @@
 import { Link } from 'react-router-dom';
 import React, { useState, useRef,useEffect } from 'react';
 import { FiStar, FiShoppingBag, FiEye } from 'react-icons/fi';
+import axios from "axios";
+import API_BASE_URL from "./apiConfig";
 import Header from './HeaderLayouts';
 import Footer from './FooterLayouts';
 import saree5 from "../assets/saree5.webp";
@@ -43,78 +45,153 @@ function Home() {
   const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
   const [currentSlide, setCurrentSlide] = useState(0);
   const [hoveredCard, setHoveredCard] = useState(null);
-const sectionRefs = useRef({});
+  const [ourCollectionProducts, setOurCollectionProducts] = useState([]);
+  const [signatureProducts, setSignatureProducts] = useState([]);
+  const [trendingProducts, setTrendingProducts] = useState([]);
+  const [newArrivalProducts, setNewArrivalProducts] = useState([]);
+  const [weavesProducts, setWeavesProducts] = useState([]);
+  const [loading, setLoading] = useState({
+    ourCollection: true,
+    signature: true,
+    trending: true,
+    newArrivals: true,
+    weaves: true
+  });
+  const [error, setError] = useState(null);
+  
+  const sectionRefs = useRef({});
+
+  // Fetch all products from API
+  useEffect(() => {
+    const fetchAllProducts = async () => {
+      try {
+        setLoading({
+          ourCollection: true,
+          signature: true,
+          trending: true,
+          newArrivals: true,
+          weaves: true
+        });
+
+        // Fetch all categories in parallel
+        const [
+          ourCollectionResponse,
+          signatureResponse,
+          trendingResponse,
+          newArrivalResponse,
+          weavesResponse
+        ] = await Promise.all([
+          axios.get(`${API_BASE_URL}api/Category/GetProducts?categoryId=20`),
+          axios.get(`${API_BASE_URL}api/Category/GetProducts?categoryId=21`),
+          axios.get(`${API_BASE_URL}api/Category/GetProducts?categoryId=22`),
+          axios.get(`${API_BASE_URL}api/Category/GetProducts?categoryId=23`),
+          axios.get(`${API_BASE_URL}api/Category/GetProducts?categoryId=24`)
+        ]);
+
+        // Transform and set data for each category
+        const transformProducts = (response) => {
+          if (response.data && response.data.statusCode === 200 && Array.isArray(response.data.data)) {
+            return response.data.data.map(product => ({
+              id: product.id,
+              img: product.imagePath,
+              title: product.prodName,
+              price: `₹${product.price?.toLocaleString('en-IN') || '0'}`,
+              originalPrice: product.price,
+              productCode: product.prodCode,
+            }));
+          }
+          return getFallbackProducts();
+        };
+
+        setOurCollectionProducts(transformProducts(ourCollectionResponse));
+        setSignatureProducts(transformProducts(signatureResponse));
+        setTrendingProducts(transformProducts(trendingResponse));
+        setNewArrivalProducts(transformProducts(newArrivalResponse));
+        setWeavesProducts(transformProducts(weavesResponse));
+
+      } catch (err) {
+        console.error('Error fetching products:', err);
+        setError('Failed to load products');
+        // Set fallback for all sections
+        const fallbackProducts = getFallbackProducts();
+        setOurCollectionProducts(fallbackProducts);
+        setSignatureProducts(fallbackProducts);
+        setTrendingProducts(fallbackProducts);
+        setNewArrivalProducts(fallbackProducts);
+        setWeavesProducts(fallbackProducts);
+      } finally {
+        setLoading({
+          ourCollection: false,
+          signature: false,
+          trending: false,
+          newArrivals: false,
+          weaves: false
+        });
+      }
+    };
+
+    fetchAllProducts();
+  }, []);
+
+  // Fallback function if API fails
+  const getFallbackProducts = () => [
+    { img: ourcollection2, title: 'Banarasi Silk', price: '₹9,499', id: 1 },
+    { img: ourcollection6, title: 'Kanjivaram', price: '₹11,299', id: 2 },
+    { img: ourcollection3, title: 'Chanderi', price: '₹6,899', id: 3 },
+    { img: ourcollection4, title: 'Mysore Silk', price: '₹8,799', id: 4 },
+  ];
+
+  // Default image fallback
+  const getDefaultImage = () => {
+    const defaultImages = [ourcollection2, ourcollection6, ourcollection3, ourcollection4];
+    return defaultImages[Math.floor(Math.random() * defaultImages.length)];
+  };
+  
   useEffect(() => {
     const handleResize = () => setIsMobile(window.innerWidth < 768);
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
   }, []);
-
-  const sections = [
+   const sections = [
     {
       id: 'our-collection',
       title: 'Our Collection',
       subtitle: 'Curated with love, crafted for you',
       bgColor: '#fcfaf7',
-      items: [
-        { img: ourcollection2, title: 'Banarasi Silk', price: '₹9,499' },
-        { img: ourcollection6, title: 'Kanjivaram', price: '₹11,299' },
-        { img: ourcollection3, title: 'Chanderi', price: '₹6,899' },
-        { img: ourcollection4, title: 'Mysore Silk', price: '₹8,799' },
-        { img: ourcollection2, title: 'Banarasi Silk', price: '₹9,499' },
-      ],
-    },
-    {
-      id: 'new-arrivals',
-      title: 'New Arrivals',
-      subtitle: 'Fresh off the loom — just for you',
-      bgColor: '#ffffff',
-      items: [
-        { img: saree5, title: 'Golden Zari', price: '₹12,500' },
-        { img: saree2, title: 'Emerald Green', price: '₹9,299' },
-        { img: sareeimg10, title: 'Royal Blue', price: '₹7,899' },
-        { img: saree4, title: 'Crimson Bridal', price: '₹14,999' },
-        { img: saree5, title: 'Golden Zari', price: '₹12,500' },
-      ],
-    },
-    {
-      id: 'trending',
-      title: 'Trending Collection',
-      subtitle: 'What everyone is wearing',
-      bgColor: '#f8f5f0',
-      items: [
-        { img: saree_img_1, title: 'Pastel Dreams', price: '₹7,499' },
-        { img: saree_img_4, title: 'Floral Banarasi', price: '₹10,299' },
-        { img: saree_img_3, title: 'Modern Kanjivaram', price: '₹11,999' },
-        { img: saree_img_2, title: 'Minimalist Silk', price: '₹5,899' },
-        { img: saree_img_1, title: 'Pastel Dreams', price: '₹7,499' },
-      ],
+      items: ourCollectionProducts,
+      loading: loading.ourCollection,
     },
     {
       id: 'signature',
       title: 'Signature Sarees',
       subtitle: 'Our most iconic weaves',
       bgColor: '#fcfcfa',
-      items: [
-        { img: signsaree1, title: 'Heritage Red', price: '₹15,999' },
-        { img: signsaree2, title: 'Gold Brocade', price: '₹18,500' },
-        { img: signsaree3, title: 'Temple Border', price: '₹13,299' },
-        { img: signsaree4, title: 'Royal Ivory', price: '₹16,799' },
-       { img: signsaree1, title: 'Heritage Red', price: '₹15,999' },
-      ],
+      items: signatureProducts,
+      loading: loading.signature,
+    },
+    {
+      id: 'trending',
+      title: 'Trending Collection',
+      subtitle: 'What everyone is wearing',
+      bgColor: '#f8f5f0',
+      items: trendingProducts,
+      loading: loading.trending,
+    },
+    {
+      id: 'new-arrivals',
+      title: 'New Arrivals',
+      subtitle: 'Fresh off the loom — just for you',
+      bgColor: '#ffffff',
+      items: newArrivalProducts,
+      loading: loading.newArrivals,
     },
     {
       id: 'weaves',
       title: 'Our Saree Categories',
       subtitle: 'Celebrating India\'s textile legacy',
       bgColor: '#f9f7f2',
-      items: [
-        { img: Artsaree4, title: 'Jamdani', price: 'From ₹9,999' },
-        { img: Artsaree1, title: 'Baluchari', price: 'From ₹12,499' },
-        { img: Artsaree2, title: 'Patola', price: 'From ₹22,999' },
-        { img: Artsaree3, title: 'Ikat', price: 'From ₹7,899' },
-         { img: Artsaree4, title: 'Jamdani', price: 'From ₹9,999' },
-      ],
+      items: weavesProducts,
+      loading: loading.weaves,
     },
   ];
 const carouselArrowLeft = {
@@ -143,39 +220,52 @@ const carouselArrowRight = {
   left: 'auto',
   right: isMobile ? '0.5rem' : '0',
 };
-const CollectionCard = ({ 
-  img, title, price, 
-  imageStyle, cardStyle, contentStyle,
-  hoverStyle = {} 
-}) => {
-  const [isHovered, setIsHovered] = useState(false);
-  
-  // Only apply hover on desktop
-  const shouldApplyHover = !isMobile && hoverStyle && Object.keys(hoverStyle).length > 0;
-  const finalCardStyle = shouldApplyHover && isHovered 
-    ? { ...cardStyle, ...hoverStyle } 
-    : cardStyle;
+  const CollectionCard = ({ 
+    img, title, price, 
+    imageStyle, cardStyle, contentStyle,
+    hoverStyle = {},
+    productId 
+  }) => {
+    const [isHovered, setIsHovered] = useState(false);
+    const [imageError, setImageError] = useState(false);
+    
+    const shouldApplyHover = !isMobile && hoverStyle && Object.keys(hoverStyle).length > 0;
+    const finalCardStyle = shouldApplyHover && isHovered 
+      ? { ...cardStyle, ...hoverStyle } 
+      : cardStyle;
 
-  return (
-    <div 
-      style={{ ...collectionCard, ...finalCardStyle }}
-      onMouseEnter={() => shouldApplyHover && setIsHovered(true)}
-      onMouseLeave={() => shouldApplyHover && setIsHovered(false)}
-    >
-      <div style={{ ...imageWrapper, ...imageStyle }}>
-        <img
-          src={img}
-          alt={title}
-          style={{ ...collectionImage, ...(imageStyle?.img || {}) }}
-        />
-      </div>
-      <div style={{ ...cardContent, ...contentStyle }}>
-        <h4 style={cardTitle}>{title}</h4>
-        <p style={cardPrice}>{price}</p>
-      </div>
-    </div>
-  );
-};
+    const handleImageError = () => {
+      setImageError(true);
+    };
+
+    return (
+      <Link 
+        to={`/product/${productId}`} 
+        style={{ textDecoration: 'none' }}
+        key={productId}
+      >
+        <div 
+          style={{ ...collectionCard, ...finalCardStyle }}
+          onMouseEnter={() => shouldApplyHover && setIsHovered(true)}
+          onMouseLeave={() => shouldApplyHover && setIsHovered(false)}
+        >
+          <div style={{ ...imageWrapper, ...imageStyle }}>
+            <img
+              src={imageError ? getDefaultImage() : img}
+              alt={title}
+              style={{ ...collectionImage, ...(imageStyle?.img || {}) }}
+              onError={handleImageError}
+              loading="lazy"
+            />
+          </div>
+          <div style={{ ...cardContent, ...contentStyle }}>
+            <h4 style={cardTitle}>{title}</h4>
+            <p style={cardPrice}>{price}</p>
+          </div>
+        </div>
+      </Link>
+    );
+  };
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -225,6 +315,49 @@ const CollectionCard = ({
   );
 const renderSection = (section) => {
   if (!section) return null;
+  
+  // Show loading state for any section
+  if (section.loading) {
+    return (
+      <section style={{ ...sectionStyle, backgroundColor: section.bgColor }}>
+        <div style={container}>
+          <div style={traditionalBorder}>
+            <div style={borderPattern}></div>
+            <div style={sectionHeader}>
+              <h2 style={sectionTitle}>{section.title}</h2>
+              <p style={sectionSubtitle}>{section.subtitle}</p>
+            </div>
+            <div style={borderPattern}></div>
+          </div>
+          <div style={{ textAlign: 'center', padding: '2rem' }}>
+            <p>Loading {section.title.toLowerCase()}...</p>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  // Show error state if no items
+  if (error && (!section.items || section.items.length === 0)) {
+    return (
+      <section style={{ ...sectionStyle, backgroundColor: section.bgColor }}>
+        <div style={container}>
+          <div style={traditionalBorder}>
+            <div style={borderPattern}></div>
+            <div style={sectionHeader}>
+              <h2 style={sectionTitle}>{section.title}</h2>
+              <p style={sectionSubtitle}>{section.subtitle}</p>
+            </div>
+            <div style={borderPattern}></div>
+          </div>
+          <div style={{ textAlign: 'center', padding: '2rem', color: '#ff6b6b' }}>
+            <p>{error}</p>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
   const styles = sectionStyles[section.id] || {};
 
   if (!sectionRefs.current[section.id]) {
@@ -234,7 +367,7 @@ const renderSection = (section) => {
 
   const scrollLeft = () => scrollRef.current?.scrollBy({ left: -300, behavior: 'smooth' });
   const scrollRight = () => scrollRef.current?.scrollBy({ left: 300, behavior: 'smooth' });
-  const showArrows = section.items.length > (isMobile ? 1 : 4);
+  const showArrows = section.items && section.items.length > (isMobile ? 1 : 4);
 
   return (
     <section key={section.id} style={{ ...sectionStyle, backgroundColor: section.bgColor }}>
@@ -267,31 +400,33 @@ const renderSection = (section) => {
               WebkitOverflowScrolling: 'touch',
             }}
           >
-           {section.items.map((item, i) => (
-  <div
-    key={i}
-    style={{
-      flex: isMobile ? '0 0 100%' : '0 0 22%', // ✅ FIXED: 95% for mobile
-      minWidth: 0,
-    }}
-  >
-    <CollectionCard
-      img={item.img}
-      title={item.title}
-      price={item.price}
-      cardStyle={styles.card}
-      imageStyle={styles.image}
-      contentStyle={styles.content}
-      hoverStyle={styles.hoverStyle}
-    />
-  </div>
-))}
+            {section.items && section.items.map((item, i) => (
+              <div
+                key={item.id || i}
+                style={{
+                  flex: isMobile ? '0 0 100%' : '0 0 22%',
+                  minWidth: 0,
+                }}
+              >
+                <CollectionCard
+                  img={item.img}
+                  title={item.title}
+                  price={item.price}
+                  productId={item.id}
+                  cardStyle={styles.card}
+                  imageStyle={styles.image}
+                  contentStyle={styles.content}
+                  hoverStyle={styles.hoverStyle}
+                />
+              </div>
+            ))}
           </div>
         </div>
       </div>
     </section>
   );
 };
+
   const CategoryCard = ({ img, name }) => (
     <div style={isMobile ? mobileCategoryCard : categoryCard}>
       <img src={img} alt={name} style={categoryImage} />
@@ -320,7 +455,7 @@ const renderSection = (section) => {
         <div style={heroContentWrapper}>
           <h1 style={heroTitle}>HARI SILK</h1>
           <p style={heroSubtitle}>Handwoven Elegance • Timeless Tradition • Ethically Crafted</p>
-          <Link  to="/ViewAllProducts?categoryId=13"  style={primaryButton}>Shop New Arrivals</Link>
+          <Link  to="/ViewAllProducts?categoryId=23"  style={primaryButton}>Shop New Arrivals</Link>
         </div>
 
         <div style={dotsContainer}>
@@ -339,8 +474,9 @@ const renderSection = (section) => {
       </section>
 
       {/* Collection Sections with Traditional Designs */}
- {/* Our Collection */}
-{renderSection(sections.find(s => s.id === 'our-collection'))}
+
+{/* Signature Sarees */}
+{renderSection(sections.find(s => s.id === 'signature'))}
 
 {/* 30 Years Banner */}
 <section style={yearsBannerSection}>
@@ -355,8 +491,9 @@ const renderSection = (section) => {
   </div>
 </section>
 
-{/* Signature Sarees */}
-{renderSection(sections.find(s => s.id === 'signature'))}
+{/* New Arrivals */}
+{renderSection(sections.find(s => s.id === 'new-arrivals'))}
+{/* Visit Our Store */}
 
 {/* Our Story */}
 <section style={ourStorySection}>
@@ -374,9 +511,9 @@ const renderSection = (section) => {
     </div>
   </div>
 </section>
+{/* Trending Collection */}
+{renderSection(sections.find(s => s.id === 'trending'))}
 
-{/* The Art of Weaves */}
-{renderSection(sections.find(s => s.id === 'weaves'))}
 {/* Gift Voucher */}
 <section style={giftVoucherSection}>
   <div style={container}>
@@ -396,12 +533,11 @@ const renderSection = (section) => {
     </div>
   </div>
 </section>
-{/* Trending Collection */}
-{renderSection(sections.find(s => s.id === 'trending'))}
 
-{/* New Arrivals */}
-{renderSection(sections.find(s => s.id === 'new-arrivals'))}
-{/* Visit Our Store */}
+{/* The Art of Weaves */}
+{renderSection(sections.find(s => s.id === 'weaves'))}
+ {/* Our Collection */}
+ {renderSection(sections.find(s => s.id === 'our-collection'))}
 
 
 

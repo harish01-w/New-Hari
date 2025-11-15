@@ -460,7 +460,7 @@ const navLinkStyle = {
     style={navItemButtonStyle}
     onClick={() => {
       closeMobileMenu();
-      navigate('/ViewAllProducts?categoryId=13');
+      navigate('/ViewAllProducts?categoryId=20');
     }}
   >
     ALL COLLECTION
@@ -473,7 +473,7 @@ const navLinkStyle = {
     style={navItemButtonStyle}
     onClick={() => {
       closeMobileMenu();
-      navigate('/ViewAllProducts?categoryId=13');
+      navigate('/ViewAllProducts?categoryId=20');
     }}
   >
     NEW ARRIVALS
