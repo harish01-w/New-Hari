@@ -492,6 +492,17 @@ const navLinkStyle = {
     ABOUT US
   </button>
 </li>
+<li>
+  <button
+    style={navItemButtonStyle}
+    onClick={() => {
+      closeMobileMenu();
+      navigate('/contactus');
+    }}
+  >
+    CONTACT US
+  </button>
+</li>
    {/* Kanchipuram Silk Dropdown */}
   <li
     className={`kanchipuram-dropdown ${isKanchipuramOpen ? 'active' : ''}`}

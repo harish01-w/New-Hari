@@ -310,7 +310,7 @@ const Aboutus = () => {
         {/* Hero Section */}
         <div style={styles.heroSection} className="hero-section">
           <h1 style={styles.heroTitle} className="hero-title">
-            The Art of Hari Silk
+            The Art of Hari Silks
           </h1>
         </div>
 

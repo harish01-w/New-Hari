@@ -453,7 +453,8 @@ const renderSection = (section) => {
         ))}
         <div style={heroOverlay}></div>
         <div style={heroContentWrapper}>
-          <h1 style={heroTitle}>HARI SILK</h1>
+          <h1 style={heroTitle}>HARI SILKS</h1>
+           <p style={heroSubtitle}>Wedding Silks & Jari Sarees Manufacturers</p>
           <p style={heroSubtitle}>Handwoven Elegance • Timeless Tradition • Ethically Crafted</p>
           <Link  to="/ViewAllProducts?categoryId=23"  style={primaryButton}>Shop New Arrivals</Link>
         </div>
