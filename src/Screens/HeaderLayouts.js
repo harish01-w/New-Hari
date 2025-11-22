@@ -3,7 +3,7 @@ import React, { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { FiMenu, FiX, FiShoppingBag, FiSearch, FiUser, FiHeart, FiChevronRight, FiMoreVertical } from "react-icons/fi";
 import localforage from "localforage";
-
+import harisilkLogo from "../assets/Harisilklogo.png";
 const Header = () => {
   const navigate = useNavigate();
   const [showLoginPopup, setShowLoginPopup] = useState(false);
@@ -393,10 +393,10 @@ const navLinkStyle = {
         <Link to="/" style={brandLinkStyle} onClick={closeMobileMenu}>
           <div style={logoWrapper}>
             <img 
-              src="https://via.placeholder.com/60" 
-              alt="HARI SILK Logo" 
-              style={logoImage} 
-            />
+  src={harisilkLogo} 
+  alt="HARI SILK Logo" 
+  style={logoImage} 
+/>
             <div>
               <h1 style={brandTitleStyle}>HARI</h1>
               <p style={brandSubtitleStyle}>SILK</p>
@@ -524,7 +524,7 @@ const navLinkStyle = {
         <ul style={compactList}>
           <li>
             <Link 
-              to="/ViewAllProducts?categoryId=13" 
+              to="/ViewAllProducts?categoryId=20" 
               onClick={closeMobileMenu} 
               style={menuItemWithArrow}
             >
