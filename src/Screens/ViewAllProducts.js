@@ -1,3 +1,5 @@
+
+
 import React, { useState, useMemo, useEffect } from "react";
 import { useLocation, useNavigate, Link } from "react-router-dom";
 import Header from './HeaderLayouts';
@@ -8,6 +10,7 @@ import API_BASE_URL from "./apiConfig";
 import localforage from "localforage";
 import Slider from 'rc-slider';
 import 'rc-slider/assets/index.css';
+
 const KanchipuramPattuSarees = () => {
   const location = useLocation();
   const navigate = useNavigate();
@@ -33,9 +36,33 @@ const KanchipuramPattuSarees = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [wishlistLoading, setWishlistLoading] = useState(null);
-  const [wishlistMessage, setWishlistMessage] = useState("");
   const [wishlist, setWishlist] = useState([]);
   const [clickedWishlistProducts, setClickedWishlistProducts] = useState(new Set());
+
+  // ✅ Modal State
+  const [modal, setModal] = useState({
+    show: false,
+    type: "success", // "success" | "error" | "warning"
+    title: "",
+    message: "",
+    onClose: () => {}
+  });
+
+  // Close modal
+  const closeModal = () => {
+    setModal(prev => ({ ...prev, show: false }));
+  };
+
+  // Show modal helper
+  const showModal = (type, title, message) => {
+    setModal({
+      show: true,
+      type,
+      title,
+      message,
+      onClose: closeModal
+    });
+  };
 
   // Function to get customer ID from token
   const getCustomerIdFromToken = async () => {
@@ -104,16 +131,12 @@ const KanchipuramPattuSarees = () => {
   const addToWishlist = async (productId) => {
     try {
       setWishlistLoading(productId);
-      setWishlistMessage("");
-
-      setClickedWishlistProducts(prev => new Set(prev).add(productId));
 
       const customerId = await getCustomerIdFromToken();
       
       if (!customerId) {
-        setWishlistMessage("Please login to add items to wishlist");
+        showModal("warning", "Login Required", "Please login to add items to wishlist");
         setTimeout(() => {
-          setWishlistMessage("");
           navigate("/account");
         }, 2000);
         return;
@@ -139,23 +162,19 @@ const KanchipuramPattuSarees = () => {
       );
 
       if (response.data.statusCode === 200 || response.data.statusCode === 209) {
-        setWishlistMessage("Added to wishlist successfully!");
+        showModal("success", "", "Added To Wishlist Successfully!");
         await fetchWishlist();
-        setTimeout(() => setWishlistMessage(""), 2000);
       } else {
         throw new Error(response.data.message || "Failed to add to wishlist");
       }
     } catch (error) {
       console.error("Wishlist error:", error);
+      const msg = error.response?.status === 401
+        ? "Please login to add items to wishlist"
+        : error.response?.data?.message || "Failed to add to wishlist";
+      showModal("error", "Oops!", msg);
       if (error.response?.status === 401) {
-        setWishlistMessage("Please login to add items to wishlist");
-        setTimeout(() => {
-          setWishlistMessage("");
-          navigate("/account");
-        }, 2000);
-      } else {
-        setWishlistMessage(error.response?.data?.message || "Failed to add to wishlist");
-        setTimeout(() => setWishlistMessage(""), 3000);
+        setTimeout(() => navigate("/account"), 2000);
       }
     } finally {
       setWishlistLoading(null);
@@ -251,9 +270,8 @@ const KanchipuramPattuSarees = () => {
     try {
       const customerId = await getCustomerIdFromToken();
       if (!customerId) {
-        setWishlistMessage("Please login to add items to cart");
+        showModal("warning", "Login Required", "Please login to add items to cart");
         setTimeout(() => {
-          setWishlistMessage("");
           navigate("/account");
         }, 2000);
         return;
@@ -284,8 +302,7 @@ const KanchipuramPattuSarees = () => {
       );
 
       if (response.data?.statusCode === 200 || response.status === 200) {
-        setWishlistMessage("Added to cart!");
-        setTimeout(() => setWishlistMessage(""), 2000);
+        showModal("success", "", "Added to Cart Successfully!");
       } else {
         throw new Error(response.data?.message || "Failed to add to cart");
       }
@@ -295,13 +312,10 @@ const KanchipuramPattuSarees = () => {
         ? "Please login to add items to cart"
         : error.response?.data?.message || "Failed to add to cart";
 
-      setWishlistMessage(msg);
-      setTimeout(() => {
-        setWishlistMessage("");
-        if (error.response?.status === 401) {
-          navigate("/account");
-        }
-      }, 3000);
+      showModal("error", "Oops!", msg);
+      if (error.response?.status === 401) {
+        setTimeout(() => navigate("/account"), 2000);
+      }
     }
   };
 
@@ -398,9 +412,21 @@ const KanchipuramPattuSarees = () => {
     <>
       <Header />
 
-      {wishlistMessage && (
-        <div style={toastStyle}>
-          {wishlistMessage}
+      {/* ✅ Modal Popup */}
+      {modal.show && (
+        <div style={styles.modalOverlay}>
+          <div style={styles.modal}>
+            <div style={styles.modalContent}>
+              <h3 style={styles.modalTitle}>{modal.title}</h3>
+              <p style={styles.modalMessage}>{modal.message}</p>
+              <button
+                onClick={modal.onClose}
+                style={styles.modalButton}
+              >
+                OK
+              </button>
+            </div>
+          </div>
         </div>
       )}
 
@@ -937,22 +963,6 @@ const paginationActive = {
   border: '1px solid #F4D03F',
 };
 
-const toastStyle = {
-  position: 'fixed',
-  top: '100px',
-  right: '20px',
-  backgroundColor: '#333',
-  color: 'white',
-  padding: '12px 20px',
-  borderRadius: '8px',
-  zIndex: 3000,
-  boxShadow: '0 4px 12px rgba(0,0,0,0.3)',
-  fontSize: '14px',
-  fontWeight: '500',
-  maxWidth: '300px',
-  wordWrap: 'break-word',
-};
-
 const overlay = {
   position: 'fixed',
   top: 0,
@@ -1065,15 +1075,74 @@ const checkoutBtn = {
   transition: 'background 0.3s',
 };
 
-const styles = `
+// ✅ Modal Styles
+const styles = {
+  modalOverlay: {
+    position: "fixed",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: "rgba(0,0,0,0.5)",
+    zIndex: 9999,
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    backdropFilter: "blur(2px)"
+  },
+  modal: {
+    backgroundColor: "#fff",
+    borderRadius: "12px",
+    textAlign: "center",
+    boxShadow: "0 10px 30px rgba(0,0,0,0.15)",
+    maxWidth: "320px",
+    width: "85%",
+    animation: "fadeIn 0.3s ease-out",
+    overflow: "hidden"
+  },
+  modalContent: {
+    padding: "25px 20px",
+  },
+  modalTitle: {
+    fontSize: "18px",
+    fontWeight: "700",
+    color: "#2c2c2c",
+    margin: "0 0 12px",
+    lineHeight: "1.3"
+  },
+  modalMessage: {
+    fontSize: "14px",
+    color: "#555",
+    marginBottom: "20px",
+    lineHeight: "1.4"
+  },
+  modalButton: {
+    padding: "10px 24px",
+    backgroundColor: "#2ecc71",
+    color: "#fff",
+    border: "none",
+    borderRadius: "6px",
+    fontSize: "14px",
+    fontWeight: "600",
+    cursor: "pointer",
+    transition: "background 0.2s",
+    width: "100%",
+    maxWidth: "120px",
+    margin: "0 auto"
+  }
+};
+
+const styleSheet = document.createElement("style");
+styleSheet.innerText = `
 @keyframes spin {
   0% { transform: rotate(0deg); }
   100% { transform: rotate(360deg); }
 }
+@keyframes fadeIn {
+  from { opacity: 0; transform: scale(0.95); }
+  to { opacity: 1; transform: scale(1); }
+}
 `;
-
-const styleSheet = document.createElement("style");
-styleSheet.innerText = styles;
 document.head.appendChild(styleSheet);
 
 export default KanchipuramPattuSarees;
