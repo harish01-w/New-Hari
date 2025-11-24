@@ -10,7 +10,8 @@ const Cart = () => {
   const [cartItems, setCartItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [updatingItems, setUpdatingItems] = useState(new Set()); // Track items being updated
+  const [updatingItems, setUpdatingItems] = useState(new Set());
+  const [showLoginPopup, setShowLoginPopup] = useState(false);
   const navigate = useNavigate();
 
   // Better fallback image using data URI
@@ -44,7 +45,7 @@ const Cart = () => {
     try {
       const customerId = await getCustomerIdFromToken();
       if (!customerId) {
-        setError("Please login to view your cart");
+        setShowLoginPopup(true);
         setLoading(false);
         return;
       }
@@ -67,15 +68,14 @@ const Cart = () => {
           : 0;
 
         return {
-          id: item.id, // Use cart item ID instead of productId
-          productId: item.productId, // Store productId separately
+          id: item.id,
+          productId: item.productId,
           name: item.productName || "Product",
-          price: item.discountPrice || item.productPrice || item.price || 0, // Use discount price if available
-          originalPrice: item.price || item.productPrice || 0, // Store original price for discount calculation
+          price: item.discountPrice || item.productPrice || item.price || 0,
+          originalPrice: item.price || item.productPrice || 0,
           image: item.productImage || item.imagePath?.split(',')[0] || getFallbackImage(),
           qty: item.quantity || 1,
           discountPercentage: discountPercentage,
-          // Store original item data for potential updates
           originalData: item
         };
       }) || [];
@@ -106,13 +106,13 @@ const Cart = () => {
       
       const token = await localforage.getItem("jwtToken");
       if (!token) {
-        setError("Session expired. Please login again.");
+        setShowLoginPopup(true);
         return;
       }
 
       const customerId = await getCustomerIdFromToken();
       if (!customerId) {
-        setError("Please login to update cart");
+        setShowLoginPopup(true);
         return;
       }
 
@@ -145,8 +145,6 @@ const Cart = () => {
 
       if (response.data.statusCode === 200 || response.data.success) {
         console.log("Quantity updated successfully");
-        
-        // Refresh cart data to get the latest state
         await fetchCartData();
       } else {
         throw new Error(response.data.message || 'Failed to update quantity');
@@ -154,11 +152,10 @@ const Cart = () => {
 
     } catch (error) {
       console.error("Failed to update quantity:", error);
-      // Revert to previous quantity on error
-      fetchCartData(); // Refresh cart data to get correct quantities
+      fetchCartData();
       
       if (error.response?.status === 401) {
-        setError("Session expired. Please login again.");
+        setShowLoginPopup(true);
       } else {
         setError("Failed to update quantity. Please try again.");
       }
@@ -175,7 +172,7 @@ const Cart = () => {
     try {
       const token = await localforage.getItem("jwtToken");
       if (!token) {
-        setError("Session expired. Please login again.");
+        setShowLoginPopup(true);
         return;
       }
 
@@ -185,11 +182,11 @@ const Cart = () => {
       // Update local state immediately for better UX
       setCartItems(prev => prev.filter(item => item.id !== cartId));
 
-      // Call API to remove item - CORRECTED VERSION
+      // Call API to remove item
       const response = await axios.post(
         `${API_BASE_URL}api/Category/DeleteCartItem`,
         {
-          cartId: parseInt(cartId) // This is the request body data
+          cartId: parseInt(cartId)
         },
         {
           headers: {
@@ -214,18 +211,26 @@ const Cart = () => {
       // Revert removal on error by refreshing cart data
       setError("Failed to remove item. Please try again.");
       
-      // Show specific error message if available
       if (error.response?.data?.statusDesc) {
         setError(`Failed to remove item: ${error.response.data.statusDesc}`);
       }
       
-      fetchCartData(); // Refresh cart data to restore the item
+      fetchCartData();
     }
+  };
+
+  // Login popup handlers
+  const handleLoginRedirect = () => {
+    setShowLoginPopup(false);
+    navigate("/account");
+  };
+
+  const handleClosePopup = () => {
+    setShowLoginPopup(false);
   };
 
   // Helper function to show notifications
   const showCustomNotification = (message, type = 'success') => {
-    // You can implement a toast notification here
     console.log(`${type}: ${message}`);
   };
 
@@ -318,19 +323,47 @@ const Cart = () => {
             <span style={styles.breadcrumbActive}>Shopping Bag</span>
           </div>
 
-          {error && (
+          {/* Login Required Popup */}
+          {showLoginPopup && (
+            <div style={styles.popupOverlay}>
+              <div style={styles.popupContent}>
+                <h3 style={styles.popupTitle}>Login Required</h3>
+                <p style={styles.popupMessage}>Please login to access your cart</p>
+                <div style={styles.popupButtons}>
+                  <button 
+                    onClick={handleLoginRedirect} 
+                    style={styles.loginButton}
+                  >
+                    Login to Your Account
+                  </button>
+                  <button 
+                    onClick={handleClosePopup} 
+                    style={styles.cancelButton}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {error && !showLoginPopup && (
             <div style={styles.errorContainer}>
               <p style={styles.errorText}>{error}</p>
+            </div>
+          )}
+
+          {showLoginPopup ? (
+            <div style={styles.emptyCart}>
+              <p style={styles.emptyText}>Please login to view your cart</p>
               <button
-                onClick={() => navigate('/login')}
+                onClick={handleLoginRedirect}
                 style={styles.loginBtn}
               >
                 Login to View Cart
               </button>
             </div>
-          )}
-
-          {cartItems.length === 0 && !error ? (
+          ) : cartItems.length === 0 ? (
             <div style={styles.emptyCart}>
               <p style={styles.emptyText}>Your shopping bag is empty.</p>
               <button
@@ -340,7 +373,7 @@ const Cart = () => {
                 Continue Shopping
               </button>
             </div>
-          ) : !error && (
+          ) : (
             <div style={styles.content}>
               {/* Cart Items */}
               <div style={styles.cartItems}>
@@ -506,7 +539,7 @@ const Cart = () => {
   );
 };
 
-// ✅ ELEGANT STYLES (Gold & Serif Theme)
+// ✅ ELEGANT STYLES (Gold & Serif Theme) with Popup Styles
 const styles = {
   page: {
     fontFamily: "'Playfair Display', serif",
@@ -938,6 +971,78 @@ const styles = {
     fontWeight: "600",
     cursor: "pointer",
     transition: "background 0.3s",
+  },
+
+  // Popup Styles - Same as wishlist
+  popupOverlay: {
+    position: 'fixed',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0, 0, 0, 0.6)',
+    display: 'flex',
+    justifyContent: 'center',
+    alignItems: 'center',
+    zIndex: 1000,
+  },
+  popupContent: {
+    backgroundColor: 'white',
+    padding: '40px 30px',
+    borderRadius: '12px',
+    boxShadow: '0 10px 30px rgba(0, 0, 0, 0.3)',
+    textAlign: 'center',
+    maxWidth: '380px',
+    width: '90%',
+    border: '1px solid #e0e0e0',
+  },
+  popupTitle: {
+    fontSize: '22px',
+    fontWeight: 'bold',
+    marginBottom: '15px',
+    color: '#333',
+    fontFamily: 'Arial, sans-serif',
+  },
+  popupMessage: {
+    fontSize: '16px',
+    color: '#666',
+    marginBottom: '30px',
+    lineHeight: '1.5',
+    fontFamily: 'Arial, sans-serif',
+  },
+  popupButtons: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '12px',
+    justifyContent: 'center',
+  },
+  loginButton: {
+    padding: '14px 24px',
+    backgroundColor: 'rgb(212, 175, 55)',
+    color: 'white',
+    border: 'none',
+    borderRadius: '6px',
+    cursor: 'pointer',
+    fontWeight: '600',
+    fontSize: '15px',
+    width: '100%',
+    fontFamily: 'Arial, sans-serif',
+    letterSpacing: '0.5px',
+    transition: 'background-color 0.2s ease',
+  },
+  cancelButton: {
+    padding: '14px 24px',
+    backgroundColor: 'transparent',
+    color: '#666',
+    border: '1px solid #ddd',
+    borderRadius: '6px',
+    cursor: 'pointer',
+    fontWeight: '600',
+    fontSize: '15px',
+    width: '100%',
+    fontFamily: 'Arial, sans-serif',
+    letterSpacing: '0.5px',
+    transition: 'background-color 0.2s ease',
   },
 };
 

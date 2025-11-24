@@ -32,14 +32,13 @@ const AdminLogin = () => {
     }
   }, [errorMessage]);
 
-  const handleLogin = async () => {
+const handleLogin = async () => {
   setIsLoading(true);
   setErrorMessage("");
 
   const requestBody = {
     EmailId: email.trim(),
     Pwd: password,
-    // Only add CompanyId if API requires it and you know the correct value
   };
 
   try {
@@ -52,6 +51,9 @@ const AdminLogin = () => {
     const authData = authResponse.data;
 
     if (authResponse.status === 200 && authData.statusCode === 200) {
+      // ADD THIS LINE - Set flag to auto logout regular users
+      localStorage.setItem('adminLogoutUser', 'true');
+
       // Save JWT token
       await localforage.setItem("jwtToken", authData.result);
 
@@ -91,6 +93,7 @@ const AdminLogin = () => {
     setIsLoading(false);
   }
 };
+
 
   return (
     <>

@@ -11,6 +11,7 @@ const Wishlist = () => {
   const [wishlistItems, setWishlistItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [showLoginPopup, setShowLoginPopup] = useState(false);
   const navigate = useNavigate();
 
   // Extract CustomerId from JWT token
@@ -22,7 +23,6 @@ const Wishlist = () => {
       }
 
       const decoded = jwtDecode(token);
-      // Use "CustomerId" exactly as it appears in your token payload
       return decoded.CustomerId ? parseInt(decoded.CustomerId, 10) : null;
     } catch (err) {
       console.error("Failed to decode token:", err);
@@ -38,7 +38,7 @@ const Wishlist = () => {
 
         const customerId = await getCustomerIdFromToken();
         if (!customerId) {
-          setError("You must be logged in to view your wishlist.");
+          setShowLoginPopup(true);
           setLoading(false);
           return;
         }
@@ -57,7 +57,7 @@ const Wishlist = () => {
               .filter(url => url.length > 0);
 
             return {
-              id: item.id, // wishlist entry ID
+              id: item.id,
               productId: item.productId,
               name: item.prodName || "Unnamed Product",
               price: item.discountPrice ?? item.price ?? 0,
@@ -68,47 +68,49 @@ const Wishlist = () => {
           });
 
           setWishlistItems(mappedItems);
-          localStorage.setItem('wishlist', JSON.stringify(mappedItems));
         } else {
           throw new Error(response.data.message || "Failed to load wishlist");
         }
       } catch (err) {
         console.error("Wishlist fetch error:", err);
-        setError("Unable to load your wishlist. Please log in again.");
-        const saved = JSON.parse(localStorage.getItem('wishlist')) || [];
-        setWishlistItems(saved);
+        setError("Unable to load your wishlist. Please try again later.");
       } finally {
         setLoading(false);
       }
     };
 
     fetchWishlist();
-  }, []); // Empty dependency array — runs once on mount
+  }, []);
 
-const removeFromWishlist = async (wishlistId, productId) => {
-  try {
-    const customerId = await getCustomerIdFromToken();
-    if (!customerId) {
-      alert("You must be logged in to remove items.");
-      return;
+  const removeFromWishlist = async (wishlistId, productId) => {
+    try {
+      const customerId = await getCustomerIdFromToken();
+      if (!customerId) {
+        setShowLoginPopup(true);
+        return;
+      }
+
+      await axios.post(`${API_BASE_URL}api/Category/DeleteWishlist`, {
+        CustomerId: customerId,
+        ProductId: productId
+      });
+
+      const updated = wishlistItems.filter(item => item.id !== wishlistId);
+      setWishlistItems(updated);
+    } catch (err) {
+      console.error("Failed to remove from wishlist:", err);
+      alert("Failed to remove item. Please try again.");
     }
+  };
 
-    // Call DELETE API
-    await axios.post(`${API_BASE_URL}api/Category/DeleteWishlist`, {
-      CustomerId: customerId,
-      ProductId: productId
-    });
+  const handleLoginRedirect = () => {
+    setShowLoginPopup(false);
+    navigate("/account"); // Fixed: redirect to account page instead of login
+  };
 
-    // On success: update UI and localStorage
-    const updated = wishlistItems.filter(item => item.id !== wishlistId);
-    setWishlistItems(updated);
-    localStorage.setItem('wishlist', JSON.stringify(updated));
-  } catch (err) {
-    console.error("Failed to remove from wishlist:", err);
-    alert("Failed to remove item. Please try again.");
-    // Revert UI if needed (optional)
-  }
-};
+  const handleClosePopup = () => {
+    setShowLoginPopup(false);
+  };
 
   const handlePurchase = (item) => {
     navigate(`/product/${item.productId}`);
@@ -134,7 +136,6 @@ const removeFromWishlist = async (wishlistId, productId) => {
       <div style={styles.page}>
         <div style={styles.headerSection}>
           <h1 style={styles.title}>My Wishlist</h1>
-          {/* <p style={styles.subtitle}>This is your wishlist</p> */}
           <div style={styles.breadcrumb}>
             <span onClick={() => navigate("/")} style={styles.breadcrumbLink}>Home</span>
             <span style={styles.breadcrumbSeparator}>/</span>
@@ -145,6 +146,30 @@ const removeFromWishlist = async (wishlistId, productId) => {
           </button>
         </div>
 
+        {/* Login Required Popup */}
+        {showLoginPopup && (
+          <div style={styles.popupOverlay}>
+            <div style={styles.popupContent}>
+              <h3 style={styles.popupTitle}>Login Required</h3>
+              <p style={styles.popupMessage}>Please login to access your wishlist</p>
+              <div style={styles.popupButtons}>
+                <button 
+                  onClick={handleLoginRedirect} 
+                  style={styles.loginButton}
+                >
+                  Login to Your Account
+                </button>
+                <button 
+                  onClick={handleClosePopup} 
+                  style={styles.cancelButton}
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
         <div style={styles.tableContainer}>
           <div style={styles.tableHeader}>
             <div style={styles.headerColProduct}>PRODUCT</div>
@@ -152,20 +177,20 @@ const removeFromWishlist = async (wishlistId, productId) => {
             <div style={styles.headerColActions}>ACTION</div>
           </div>
 
-          {error && (
+          {error && !showLoginPopup && (
             <div style={{ padding: '20px', color: 'red', textAlign: 'center' }}>
               {error}
             </div>
           )}
 
-          {wishlistItems.length === 0 ? (
+          {!showLoginPopup && wishlistItems.length === 0 ? (
             <div style={styles.emptyState}>
               <p>Your wishlist is empty.</p>
               <button onClick={() => navigate('/')} style={styles.continueShoppingBtn}>
                 Continue Shopping
               </button>
             </div>
-          ) : (
+          ) : !showLoginPopup ? (
             wishlistItems.map((item) => (
               <div key={item.id} style={styles.tableRow}>
                 <div style={styles.productCell}>
@@ -198,16 +223,16 @@ const removeFromWishlist = async (wishlistId, productId) => {
                   <button onClick={() => handlePurchase(item)} style={styles.purchaseButton}>
                     PURCHASE
                   </button>
-<button 
-  onClick={() => removeFromWishlist(item.id, item.productId)} 
-  style={styles.deleteButton}
->
-  🗑️
-</button>
+                  <button 
+                    onClick={() => removeFromWishlist(item.id, item.productId)} 
+                    style={styles.deleteButton}
+                  >
+                    🗑️
+                  </button>
                 </div>
               </div>
             ))
-          )}
+          ) : null}
         </div>
       </div>
 
@@ -223,13 +248,14 @@ const removeFromWishlist = async (wishlistId, productId) => {
   );
 };
 
-// ✅ STYLES (same as your original)
+// Styles remain exactly the same as in your previous code
 const styles = {
   page: {
     fontFamily: "'Playfair Display', serif",
     backgroundColor: "#fffaf0",
     padding: "30px 20px",
     minHeight: "100vh",
+    position: 'relative',
   },
   headerSection: {
     display: "flex",
@@ -384,6 +410,76 @@ const styles = {
     boxShadow: "0 4px 12px rgba(0,0,0,0.15)",
     cursor: "pointer",
     zIndex: 1000,
+  },
+  popupOverlay: {
+    position: 'fixed',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0, 0, 0, 0.6)',
+    display: 'flex',
+    justifyContent: 'center',
+    alignItems: 'center',
+    zIndex: 1000,
+  },
+  popupContent: {
+    backgroundColor: 'white',
+    padding: '40px 30px',
+    borderRadius: '12px',
+    boxShadow: '0 10px 30px rgba(0, 0, 0, 0.3)',
+    textAlign: 'center',
+    maxWidth: '380px',
+    width: '90%',
+    border: '1px solid #e0e0e0',
+  },
+  popupTitle: {
+    fontSize: '22px',
+    fontWeight: 'bold',
+    marginBottom: '15px',
+    color: '#333',
+    fontFamily: 'Arial, sans-serif',
+  },
+  popupMessage: {
+    fontSize: '16px',
+    color: '#666',
+    marginBottom: '30px',
+    lineHeight: '1.5',
+    fontFamily: 'Arial, sans-serif',
+  },
+  popupButtons: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '12px',
+    justifyContent: 'center',
+  },
+  loginButton: {
+    padding: '14px 24px',
+    backgroundColor: 'rgb(212, 175, 55)',
+    color: 'white',
+    border: 'none',
+    borderRadius: '6px',
+    cursor: 'pointer',
+    fontWeight: '600',
+    fontSize: '15px',
+    width: '100%',
+    fontFamily: 'Arial, sans-serif',
+    letterSpacing: '0.5px',
+    transition: 'background-color 0.2s ease',
+  },
+  cancelButton: {
+    padding: '14px 24px',
+    backgroundColor: 'transparent',
+    color: '#666',
+    border: '1px solid #ddd',
+    borderRadius: '6px',
+    cursor: 'pointer',
+    fontWeight: '600',
+    fontSize: '15px',
+    width: '100%',
+    fontFamily: 'Arial, sans-serif',
+    letterSpacing: '0.5px',
+    transition: 'background-color 0.2s ease',
   },
 };
 

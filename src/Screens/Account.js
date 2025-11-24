@@ -63,24 +63,50 @@ const Account = () => {
   };
 
   // Check if user is logged in on mount and get customer data
-  useEffect(() => {
-    const checkAuth = async () => {
-      const token = await localforage.getItem("jwtToken");
-      if (token) {
-        const customerData = getCustomerDataFromToken(token);
-        if (customerData) {
-          setIsLoggedIn(true);
-          setCustomerData(customerData);
-          console.log('Customer Data:', customerData);
-        } else {
-          setIsLoggedIn(false);
-        }
+ useEffect(() => {
+  const checkAuth = async () => {
+    const token = await localforage.getItem("jwtToken");
+    if (token) {
+      const customerData = getCustomerDataFromToken(token);
+      if (customerData) {
+        setIsLoggedIn(true);
+        setCustomerData(customerData);
+        console.log('Customer Data:', customerData);
       } else {
         setIsLoggedIn(false);
       }
-    };
-    checkAuth();
-  }, []);
+    } else {
+      setIsLoggedIn(false);
+    }
+  };
+  checkAuth();
+}, []);
+
+// ADD THIS EXACT CODE - Auto logout when admin login is detected
+ // Auto logout when admin login is detected
+useEffect(() => {
+  const checkAdminLogout = async () => {
+    const adminFlag = localStorage.getItem("adminLogoutUser");
+
+    // If admin logged in => logout user immediately
+    if (adminFlag === "true") {
+      console.log("Admin login detected - auto logging out user");
+
+      await localforage.removeItem("jwtToken");
+      await localforage.removeItem("customerId");
+      await localforage.removeItem("userRole");
+
+      localStorage.removeItem("adminLogoutUser");
+
+      setCustomerData(null);
+      setIsLoggedIn(false);
+    }
+  };
+
+  checkAdminLogout();
+}, [isLoggedIn]);     // Works on mount AND when login status updates
+
+
 
   const handleSignUp = async (e) => {
     e.preventDefault();
