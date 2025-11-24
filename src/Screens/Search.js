@@ -1,10 +1,13 @@
+
+
 import React, { useState, useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import Header from './HeaderLayouts';
 import Footer from './FooterLayouts';
-import { FiHeart, FiShoppingBag } from 'react-icons/fi';
+import { FiHeart, FiShoppingBag, FiCheckCircle, FiXCircle } from 'react-icons/fi';
 import axios from "axios";
 import API_BASE_URL from "./apiConfig";
+import localforage from "localforage";
 
 const SearchPage = () => {
   const [searchQuery, setSearchQuery] = useState("");
@@ -12,67 +15,279 @@ const SearchPage = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [wishlist, setWishlist] = useState(new Set());
+  const [wishlistLoading, setWishlistLoading] = useState(null);
+  const [cartLoading, setCartLoading] = useState(null);
   const navigate = useNavigate();
   const location = useLocation();
 
-  // Load wishlist from localStorage
-  useEffect(() => {
-    const saved = localStorage.getItem('wishlist');
-    if (saved) {
-      try {
-        setWishlist(new Set(JSON.parse(saved)));
-      } catch (e) {
+  // ✅ Modal State
+  const [modal, setModal] = useState({
+    show: false,
+    type: "success", // "success" | "error"
+    title: "",
+    message: "",
+    onClose: () => {}
+  });
+
+  // Close modal
+  const closeModal = () => {
+    setModal(prev => ({ ...prev, show: false }));
+  };
+
+  // Show modal helper
+  const showModal = (type, title, message) => {
+    setModal({
+      show: true,
+      type,
+      title,
+      message,
+      onClose: closeModal
+    });
+  };
+
+  // Get customer ID from JWT token
+  const getCustomerIdFromToken = async () => {
+    try {
+      const token = await localforage.getItem("jwtToken");
+      if (!token) return null;
+
+      const tokenParts = token.split('.');
+      if (tokenParts.length === 3) {
+        const payload = JSON.parse(atob(tokenParts[1]));
+        return payload.customerId || payload.CustomerId || 
+               payload.userId || payload.UserId || 
+               payload.sub || payload.id || 
+               payload.customerID || payload.CustomerID;
+      }
+      return null;
+    } catch (error) {
+      console.error('Error decoding JWT token:', error);
+      return null;
+    }
+  };
+
+  // Fetch wishlist from API
+  const fetchWishlist = async () => {
+    try {
+      const customerId = await getCustomerIdFromToken();
+      
+      if (!customerId) {
+        setWishlist(new Set());
+        return;
+      }
+
+      const token = await localforage.getItem("jwtToken");
+      
+      const response = await axios.get(
+        `${API_BASE_URL}api/Category/GetCurrentWishlist`,
+        {
+          params: {
+            customerId: customerId,
+            companyId: 1
+          },
+          headers: {
+            'Authorization': `Bearer ${token}`,
+            'Content-Type': 'application/json'
+          }
+        }
+      );
+
+      if (response.data.statusCode === 200 || response.data.statusCode === 260) {
+        const activeWishlist = response.data.wishlist.filter(item => item.isActive);
+        const wishlistIds = new Set(activeWishlist.map(item => item.productId));
+        setWishlist(wishlistIds);
+      } else {
         setWishlist(new Set());
       }
+    } catch (error) {
+      console.error("Error fetching wishlist:", error);
+      setWishlist(new Set());
     }
-  }, []);
+  };
 
-  // Save wishlist to localStorage
-  useEffect(() => {
-    localStorage.setItem('wishlist', JSON.stringify([...wishlist]));
-  }, [wishlist]);
+  // Add to wishlist function
+  const addToWishlist = async (productId) => {
+    try {
+      setWishlistLoading(productId);
 
-  // Handle URL query param on load
+      const customerId = await getCustomerIdFromToken();
+      
+      if (!customerId) {
+        showModal("warning", "Login Required", "Please login to add items to wishlist");
+        setTimeout(() => {
+          navigate("/account");
+        }, 2000);
+        return;
+      }
+
+      const wishlistData = {
+        companyId: 1,
+        productId: productId,
+        customerIds: [customerId]
+      };
+
+      const token = await localforage.getItem("jwtToken");
+      
+      const response = await axios.post(
+        `${API_BASE_URL}api/Category/AddToWishlist`,
+        wishlistData,
+        {
+          headers: {
+            'Authorization': `Bearer ${token}`,
+            'Content-Type': 'application/json'
+          }
+        }
+      );
+
+      if (response.data.statusCode === 200 || response.data.statusCode === 209) {
+        showModal("success", "", "Added To Wishlist Successfully!");
+        await fetchWishlist();
+      } else {
+        throw new Error(response.data.message || "Failed to add to wishlist");
+      }
+    } catch (error) {
+      console.error("Wishlist error:", error);
+      const msg = error.response?.status === 401
+        ? "Please login to add items to wishlist"
+        : error.response?.data?.message || "Failed to add to wishlist";
+      showModal("error", "Oops!", msg);
+      if (error.response?.status === 401) {
+        setTimeout(() => navigate("/account"), 2000);
+      }
+    } finally {
+      setWishlistLoading(null);
+    }
+  };
+
+  // Remove from wishlist function
+  const removeFromWishlist = async (productId) => {
+    try {
+      setWishlistLoading(productId);
+      
+      const customerId = await getCustomerIdFromToken();
+      if (!customerId) return;
+
+      const token = await localforage.getItem("jwtToken");
+      
+      const response = await axios.post(
+        `${API_BASE_URL}api/Category/DeleteWishlistItem`,
+        {
+          productId: productId,
+          customerId: customerId
+        },
+        {
+          headers: {
+            'Authorization': `Bearer ${token}`,
+            'Content-Type': 'application/json'
+          }
+        }
+      );
+
+      if (response.data.statusCode === 200) {
+        showModal("success", "Success!", "Removed from wishlist!");
+        await fetchWishlist();
+      } else {
+        throw new Error("Failed to remove from wishlist");
+      }
+    } catch (error) {
+      console.error("Remove wishlist error:", error);
+      showModal("error", "Oops!", "Failed to remove from wishlist");
+    } finally {
+      setWishlistLoading(null);
+    }
+  };
+
+  // Toggle wishlist
+  const toggleWishlist = async (productId) => {
+    if (wishlist.has(productId)) {
+      await removeFromWishlist(productId);
+    } else {
+      await addToWishlist(productId);
+    }
+  };
+
+  // Add to cart function
+  const addToCart = async (productId) => {
+    try {
+      setCartLoading(productId);
+
+      const customerId = await getCustomerIdFromToken();
+      
+      if (!customerId) {
+        showModal("warning", "Login Required", "Please login to add items to cart");
+        setTimeout(() => {
+          navigate("/account");
+        }, 2000);
+        return;
+      }
+
+      const token = await localforage.getItem("jwtToken");
+      if (!token) {
+        navigate("/account");
+        return;
+      }
+
+      const cartData = {
+        companyId: 1,
+        productId: parseInt(productId),
+        customerIds: [parseInt(customerId)],
+        quantity: 1
+      };
+
+      const response = await axios.post(
+        `${API_BASE_URL}api/Category/AddToCart`,
+        cartData,
+        {
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          }
+        }
+      );
+
+      if (response.data?.statusCode === 200 || response.status === 200) {
+        showModal("success", "", "Added To Cart Successfully!");
+      } else {
+        throw new Error(response.data?.message || "Failed to add to cart");
+      }
+    } catch (error) {
+      console.error("Add to cart error:", error);
+      const msg = error.response?.status === 401
+        ? "Please login to add items to cart"
+        : error.response?.data?.message || "Failed to add to cart";
+      showModal("error", "Oops!", msg);
+      if (error.response?.status === 401) {
+        setTimeout(() => navigate("/account"), 2000);
+      }
+    } finally {
+      setCartLoading(null);
+    }
+  };
+
+  // --- Search Logic ---
   useEffect(() => {
     const params = new URLSearchParams(location.search);
     const q = params.get("q");
-    if (q) {
-      setSearchQuery(q);
-    }
+    if (q) setSearchQuery(q);
   }, [location.search]);
 
-  // Debounced search
   const [debouncedQuery, setDebouncedQuery] = useState("");
   useEffect(() => {
-    const timer = setTimeout(() => {
-      setDebouncedQuery(searchQuery);
-    }, 500);
+    const timer = setTimeout(() => setDebouncedQuery(searchQuery), 500);
     return () => clearTimeout(timer);
   }, [searchQuery]);
 
-  // Perform actual API search
   const performSearch = async (query) => {
-    if (!query.trim()) {
-      setProducts([]);
-      return;
-    }
-
-    setLoading(true);
-    setError("");
+    if (!query.trim()) { setProducts([]); return; }
+    setLoading(true); setError("");
     try {
       const response = await axios.get(`${API_BASE_URL}api/Category/SearchProducts`, {
-        params: { 
-          searchpro: query,
-          companyId: 1  // 👈 Always send companyId=1
-        }
+        params: { searchpro: query, companyId: 1 }
       });
-
       const apiProducts = response.data?.data || [];
-
       const mappedProducts = apiProducts.map(item => {
-        const images = (item.imagePath || "").split(",").map(img => img.trim()).filter(img => img);
+        const images = (item.imagePath || "").split(",").map(img => img.trim()).filter(Boolean);
         const firstImage = images[0] || "https://via.placeholder.com/250/e0e0e0/999999?text=No+Image";
-
         return {
           id: item.id,
           name: item.prodName || "Unnamed Product",
@@ -82,68 +297,57 @@ const SearchPage = () => {
           inStock: item.stockQty !== 0
         };
       });
-
       setProducts(mappedProducts);
     } catch (err) {
       console.error("Search API Error:", err);
-      setError("Failed to load products. Please try again.");
+      setError("No products Avalible");
       setProducts([]);
     } finally {
       setLoading(false);
     }
   };
 
-  // Trigger search when debounced query changes
   useEffect(() => {
     if (debouncedQuery.trim()) {
       performSearch(debouncedQuery.trim());
-      // Also update URL for shareability
       navigate(`/search?q=${encodeURIComponent(debouncedQuery.trim())}`, { replace: true });
-    } else {
-      setProducts([]);
-      if (location.search) {
-        navigate("/search", { replace: true }); // clear query if empty
-      }
+    } else if (location.search) {
+      navigate("/search", { replace: true });
     }
   }, [debouncedQuery, navigate]);
 
-  const handleSearch = (e) => {
-    e.preventDefault();
-    if (searchQuery.trim()) {
-      // This will be handled by the debounced effect above
-      // No need to call performSearch directly
-    }
-  };
+  useEffect(() => { fetchWishlist(); }, []);
 
-  const toggleWishlist = (id) => {
-    setWishlist(prev => {
-      const newSet = new Set(prev);
-      if (newSet.has(id)) {
-        newSet.delete(id);
-      } else {
-        newSet.add(id);
-      }
-      return newSet;
-    });
-  };
-
-  // Handle product click to navigate to ViewProduct
-  const handleProductClick = (productId) => {
-    navigate(`/product/${productId}`);
-  };
-
-  // Handle Add to Cart click (prevent event propagation)
-  const handleAddToCart = (e, productId) => {
-    e.stopPropagation(); // Prevent triggering the product click
-    alert('Added to cart!');
-    // You can add your actual add to cart logic here
-  };
+  // Handlers
+  const handleSearch = (e) => e.preventDefault();
+  const handleProductClick = (productId) => navigate(`/product/${productId}`);
+  const handleAddToCart = async (e, productId) => { e.stopPropagation(); await addToCart(productId); };
+  const handleWishlistClick = async (e, productId) => { e.stopPropagation(); await toggleWishlist(productId); };
 
   const popularTerms = ["Kanjivaram", "Banaras", "Tussar", "Raw Silk", "Soft Silk"];
 
   return (
     <>
       <Header />
+      
+      {/* ✅ Modal Popup */}
+      {modal.show && (
+        <div style={styles.modalOverlay}>
+          <div style={styles.modal}>
+            <div style={styles.modalContent}>
+              <h3 style={styles.modalTitle}>{modal.title}</h3>
+              <p style={styles.modalMessage}>{modal.message}</p>
+              <button
+                onClick={modal.onClose}
+                style={styles.modalButton}
+              >
+                OK
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <div style={styles.page}>
         <main style={styles.main}>
           <div style={styles.searchContainer}>
@@ -196,25 +400,44 @@ const SearchPage = () => {
                           }}
                         />
                         <button
-                          onClick={(e) => {
-                            e.stopPropagation(); // Prevent triggering product click
-                            toggleWishlist(product.id);
-                          }}
+                          onClick={(e) => handleWishlistClick(e, product.id)}
                           style={{
                             ...styles.heartIcon,
-                            color: wishlist.has(product.id) ? '#e74c3c' : '#888'
+                            color: wishlist.has(product.id) ? "#e74c3c" : "#888",
+                            opacity: wishlistLoading === product.id ? 0.5 : 1
                           }}
+                          disabled={wishlistLoading === product.id}
                         >
-                          <FiHeart size={18} />
+                          <FiHeart
+                            size={20}
+                            color={wishlist.has(product.id) ? "#e74c3c" : "#888"}
+                            style={{
+                              fill: wishlist.has(product.id) ? "#e74c3c" : "none",
+                              transition: "fill 0.2s, color 0.2s"
+                            }}
+                          />
+                          {wishlistLoading === product.id && (
+                            <div style={styles.loadingSpinner}></div>
+                          )}
                         </button>
                       </div>
                       <h4 style={styles.productName}>{product.name}</h4>
                       <p style={styles.productPrice}>₹{product.price.toLocaleString()}</p>
                       <button
-                        style={styles.addToCartBtn}
+                        style={{
+                          ...styles.addToCartBtn,
+                          opacity: cartLoading === product.id ? 0.5 : 1
+                        }}
                         onClick={(e) => handleAddToCart(e, product.id)}
+                        disabled={cartLoading === product.id}
                       >
-                        <FiShoppingBag size={14} /> Add to Cart
+                        {cartLoading === product.id ? (
+                          <div style={styles.loadingSpinner}></div>
+                        ) : (
+                          <>
+                            <FiShoppingBag size={14} /> Add to Cart
+                          </>
+                        )}
                       </button>
                     </div>
                   ))}
@@ -233,10 +456,7 @@ const SearchPage = () => {
                 {popularTerms.map((term, index) => (
                   <span
                     key={index}
-                    onClick={() => {
-                      setSearchQuery(term);
-                      // Debounced effect will trigger search
-                    }}
+                    onClick={() => setSearchQuery(term)}
                     style={styles.term}
                   >
                     {term}
@@ -259,22 +479,20 @@ const SearchPage = () => {
   );
 };
 
-// ✅ ELEGANT STYLES (Gold & Serif Theme)
+// ✅ STYLES (Updated with smaller modal and green OK button)
 const styles = {
   page: {
     fontFamily: "'Playfair Display', serif",
-    backgroundColor: "#fdfaf5", // soft cream
+    backgroundColor: "#fdfaf5",
     minHeight: "100vh",
     margin: 0,
     padding: 0,
   },
-
   main: {
     display: "flex",
     justifyContent: "center",
     padding: "40px 20px 30px",
   },
-
   searchContainer: {
     width: "100%",
     maxWidth: "1200px",
@@ -285,53 +503,71 @@ const styles = {
     textAlign: "center",
   },
 
-  pageHeader: {
-    marginBottom: "25px",
-    textAlign: "left",
+  // ✅ Updated Modal Styles (smaller size, removed tick mark, green button)
+  modalOverlay: {
+    position: "fixed",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: "rgba(0,0,0,0.5)",
+    zIndex: 9999,
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    backdropFilter: "blur(2px)"
   },
-
-  heading: {
-    fontSize: "28px",
+  modal: {
+    backgroundColor: "#fff",
+    borderRadius: "12px",
+    textAlign: "center",
+    boxShadow: "0 10px 30px rgba(0,0,0,0.15)",
+    maxWidth: "320px", // Smaller width
+    width: "85%",
+    animation: "fadeIn 0.3s ease-out",
+    overflow: "hidden"
+  },
+  modalContent: {
+    padding: "25px 20px", // Reduced padding
+  },
+  modalTitle: {
+    fontSize: "18px", // Slightly smaller
     fontWeight: "700",
     color: "#2c2c2c",
-    margin: 0,
+    margin: "0 0 12px", // Reduced margin
+    lineHeight: "1.3"
   },
-
-  subheading: {
-    fontSize: "15px",
-    color: "#777",
-    marginBottom: "15px",
-    fontStyle: "italic",
+  modalMessage: {
+    fontSize: "18px", // Slightly smaller
+    color: "#555",
+    marginBottom: "20px",
+    lineHeight: "1.4"
   },
+ modalButton: {
+  padding: "8px 16px",
+  backgroundColor: "#27ae60",
+  color: "#fff",
+  border: "none",
+  borderRadius: "5px",
+  fontSize: "13px",
+  fontWeight: "600",
+  cursor: "pointer",
+  width: "100%",
+  maxWidth: "110px",
+  margin: "0 auto",
+  display: "block",
+  transition: "0.25s ease"
+},
 
-  breadcrumb: {
-    fontSize: "13px",
-    color: "#888",
-  },
-
-  breadcrumbLink: {
-    color: "#333",
-    textDecoration: "none",
-    cursor: "pointer",
-    fontWeight: "500",
-  },
-
-  breadcrumbSeparator: {
-    color: "#aaa",
-    margin: "0 6px",
-  },
-
-  breadcrumbCurrent: {
-    color: "#D4AF37", // gold
-    fontWeight: "600",
-  },
-
-  searchForm: {
-    display: "flex",
-    gap: "12px",
-    marginBottom: "30px",
-  },
-
+  // Rest unchanged
+  pageHeader: { marginBottom: "25px", textAlign: "left" },
+  heading: { fontSize: "28px", fontWeight: "700", color: "#2c2c2c", margin: 0 },
+  subheading: { fontSize: "15px", color: "#777", marginBottom: "15px", fontStyle: "italic" },
+  breadcrumb: { fontSize: "13px", color: "#888" },
+  breadcrumbLink: { color: "#333", textDecoration: "none", cursor: "pointer", fontWeight: "500" },
+  breadcrumbSeparator: { color: "#aaa", margin: "0 6px" },
+  breadcrumbCurrent: { color: "#D4AF37", fontWeight: "600" },
+  searchForm: { display: "flex", gap: "12px", marginBottom: "30px" },
   searchInput: {
     flex: 1,
     padding: "14px 18px",
@@ -341,49 +577,29 @@ const styles = {
     fontFamily: "'Playfair Display', serif",
     boxShadow: "inset 0 1px 3px rgba(0,0,0,0.05)",
   },
-
   searchButton: {
     padding: "14px 24px",
-    backgroundColor: "#D4AF37", // gold
+    backgroundColor: "#D4AF37",
     color: "#fff",
     border: "none",
     borderRadius: "8px",
     fontSize: "15px",
     fontWeight: "600",
     cursor: "pointer",
-    transition: "background 0.3s",
   },
+  loading: { color: "#555", fontSize: "15px", margin: "25px 0", fontStyle: "italic" },
+error: {
+  color: "#b8860b", // Dark gold text
+  fontSize: "15px",
+  margin: "25px 0",
+  padding: "12px",
+  backgroundColor: "rgba(212,175,55,0.10)", // Light gold shade
+  borderRadius: "8px",
+  borderLeft: "4px solid #D4AF37" // Gold border
+},
 
-  loading: {
-    color: "#555",
-    fontSize: "15px",
-    margin: "25px 0",
-    fontStyle: "italic",
-  },
-
-  error: {
-    color: "#c62828",
-    fontSize: "15px",
-    margin: "25px 0",
-    padding: "12px",
-    backgroundColor: "rgba(244,67,54,0.08)",
-    borderRadius: "8px",
-    borderLeft: "4px solid #e53935",
-  },
-
-  noResults: {
-    color: "#666",
-    fontSize: "16px",
-    margin: "25px 0",
-    fontStyle: "italic",
-    color: "#D4AF37",
-  },
-
-  resultsSection: {
-    marginTop: "20px",
-    textAlign: "left",
-  },
-
+  noResults: { color: "#D4AF37", fontSize: "16px", margin: "25px 0", fontStyle: "italic" },
+  resultsSection: { marginTop: "20px", textAlign: "left" },
   resultsHeading: {
     fontSize: "20px",
     marginBottom: "20px",
@@ -391,14 +607,12 @@ const styles = {
     borderBottom: "1px solid #eee",
     paddingBottom: "8px",
   },
-
   productGrid: {
     display: "grid",
     gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))",
     gap: "25px",
     justifyContent: "center",
   },
-
   productCard: {
     textAlign: "center",
     padding: "16px",
@@ -406,14 +620,10 @@ const styles = {
     transition: "transform 0.3s, box-shadow 0.3s",
     backgroundColor: "#fcfaf6",
     border: "1px solid #f0e8d5",
-    cursor: "pointer", // Add cursor pointer to indicate clickability
-  },
-
-  imageWrapper: {
+    cursor: "pointer",
     position: "relative",
-    marginBottom: "12px",
   },
-
+  imageWrapper: { position: "relative", marginBottom: "12px" },
   productImage: {
     width: "100%",
     height: "100px",
@@ -421,14 +631,13 @@ const styles = {
     borderRadius: "8px",
     backgroundColor: "#f9f5ee",
   },
-
   heartIcon: {
     position: "absolute",
     top: "10px",
     right: "10px",
     background: "white",
-    width: "32px",
-    height: "32px",
+    width: "36px",
+    height: "36px",
     borderRadius: "50%",
     display: "flex",
     alignItems: "center",
@@ -437,7 +646,6 @@ const styles = {
     cursor: "pointer",
     transition: "all 0.2s",
   },
-
   productName: {
     fontSize: "15px",
     margin: "12px 0 8px",
@@ -446,14 +654,7 @@ const styles = {
     lineHeight: "1.4",
     minHeight: "40px",
   },
-
-  productPrice: {
-    fontSize: "18px",
-    fontWeight: "700",
-    color: "#D4AF37",
-    margin: "0 0 12px",
-  },
-
+  productPrice: { fontSize: "18px", fontWeight: "700", color: "#D4AF37", margin: "0 0 12px" },
   addToCartBtn: {
     padding: "8px 16px",
     backgroundColor: "transparent",
@@ -465,47 +666,25 @@ const styles = {
     cursor: "pointer",
     display: "flex",
     alignItems: "center",
+    justifyContent: "center",
     gap: "6px",
     margin: "0 auto",
+    minWidth: "120px",
     transition: "all 0.2s",
   },
-
-  popularTerms: {
-    marginTop: "35px",
-    textAlign: "center",
-  },
-
-  popularLabel: {
-    fontSize: "15px",
-    color: "#555",
-    marginBottom: "12px",
-    fontWeight: "600",
-  },
-
-  termsList: {
-    display: "flex",
-    flexWrap: "wrap",
-    justifyContent: "center",
-    gap: "16px",
-  },
-
+  popularTerms: { marginTop: "35px", textAlign: "center" },
+  popularLabel: { fontSize: "15px", color: "#555", marginBottom: "12px", fontWeight: "600" },
+  termsList: { display: "flex", flexWrap: "wrap", justifyContent: "center", gap: "16px" },
   term: {
     color: "#D4AF37",
-    textDecoration: "none",
     cursor: "pointer",
     fontSize: "14px",
     fontWeight: "600",
     padding: "4px 10px",
     borderRadius: "20px",
     border: "1px solid #D4AF37",
-    transition: "background 0.2s",
   },
-
-  goBack: {
-    marginTop: "30px",
-    textAlign: "right",
-  },
-
+  goBack: { marginTop: "30px", textAlign: "right" },
   goBackLink: {
     color: "#D4AF37",
     textDecoration: "underline",
@@ -514,5 +693,22 @@ const styles = {
     cursor: "pointer",
   },
 };
+
+// ✅ Inject animations
+if (!document.getElementById("search-page-styles")) {
+  const styleSheet = document.createElement("style");
+  styleSheet.id = "search-page-styles";
+  styleSheet.innerText = `
+    @keyframes fadeIn {
+      from { opacity: 0; transform: scale(0.95); }
+      to { opacity: 1; transform: scale(1); }
+    }
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+  `;
+  document.head.appendChild(styleSheet);
+}
 
 export default SearchPage;
