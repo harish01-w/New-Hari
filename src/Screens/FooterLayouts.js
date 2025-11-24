@@ -88,19 +88,19 @@ const Footer = () => {
           <h4 style={footerSubtitle}>Contact Us</h4>
           <div style={contactItem}>
             <FiMapPin style={contactIcon} />
-            <span style={contactText}>12, Silk Nagar, Kanchipuram,<br />Tamil Nadu 631501</span>
+            <span style={contactText}>New.94, Old.49-B,(Pallikkoodathan Street)Mettu Street,<br/> Kanchipuram - 631 501.</span>
           </div>
           <div style={contactItem}>
             <FiPhone style={contactIcon} />
-            <span style={contactText}>+91 98765 43210</span>
+            <span style={contactText}>Phone: STD:044 Shop:27223582 / 27221163</span>
           </div>
           <div style={contactItem}>
             <FiMail style={contactIcon} />
-            <span style={contactText}>hello@harisilk.in</span>
+            <span style={contactText}>harisilks@yahhoo.co.in</span>
           </div>
           <div style={contactItem}>
             <FiClock style={contactIcon} />
-            <span style={contactText}>Mon–Sat: 10 AM – 8 PM</span>
+            <span style={contactText}>Mon–Sun: 10 AM – 8 PM</span>
           </div>
         </div>
 

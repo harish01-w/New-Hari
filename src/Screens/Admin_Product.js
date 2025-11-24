@@ -296,8 +296,8 @@ const handleImageChange = (e) => {
   if (files.length === 0) return;
 
   const validFiles = files.filter(file => {
-    if (file.size > 300 * 1024) {
-      alert(`Image ${file.name} must be smaller than 300KB`);
+    if (file.size > 500 * 1024) {
+      alert(`Image ${file.name} must be smaller than 500KB`);
       return false;
     }
     return true;

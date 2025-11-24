@@ -14,7 +14,7 @@ import Admin_Order from './Screens/Admin_Order';
 import Wishlist from "./Screens/Wishlist";
 import Admin_OrderView from './Screens/Admin_OrderView';
 import AboutUs from "./Screens/AboutUs";
-
+import ContactUs from "./Screens/ContactUs";
 import ViewAllProducts from "./Screens/ViewAllProducts";
 import Admin_Reports from "./Screens/Admin_Reports";
 import useScrollToTop from './Hooks/useScrollToTop'; 
@@ -40,7 +40,7 @@ function App() {
         <Route path="/Admin_Order" element={<Admin_Order />} />
         <Route path="/Admin_OrderView" element={<Admin_OrderView />} />
         <Route path="/admin/order/:id" element={<Admin_OrderView />} />
-     
+     <Route path="/ContactUs" element={<ContactUs/>} />
          <Route path="/Admin_Reports" element={<Admin_Reports />} />
          <Route path="/ViewAllProducts/:categoryId" element={<ViewAllProducts />} />
         <Route path="/search" element={<Search />} />
