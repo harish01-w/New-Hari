@@ -6,32 +6,43 @@ import axios from "axios";
 import API_BASE_URL from "./apiConfig"; 
 import localforage from "localforage";
 
-const Cart = () => {
+const Checkout = () => {
+  const [step, setStep] = useState(1); // 1: Cart, 2: Customer Details, 3: Order Confirmation
   const [cartItems, setCartItems] = useState([]);
+  const [customerInfo, setCustomerInfo] = useState({
+    firstName: "",
+    lastName: "",
+    contactNumber: "",
+    whatsappNumber: "",
+    email: "",
+    address: "",
+    city: "",
+    district: "",
+    state: "",
+    pinCode: "",
+    deliveryOption: "delivery",
+    sameAsContact: false
+  });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [updatingItems, setUpdatingItems] = useState(new Set());
-  const [showLoginPopup, setShowLoginPopup] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [showTermsModal, setShowTermsModal] = useState(false);
+  const [termsAccepted, setTermsAccepted] = useState(false);
   const navigate = useNavigate();
 
-  // Better fallback image using data URI
   const getFallbackImage = () => {
     return "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80' viewBox='0 0 80 80'%3E%3Crect width='80' height='80' fill='%23f5f5f5'/%3E%3Cpath d='M40 30L30 40L40 50L50 40L40 30Z' fill='%23ddd'/%3E%3Ctext x='40' y='70' text-anchor='middle' font-family='Arial' font-size='8' fill='%23999'%3ENo Image%3C/text%3E%3C/svg%3E";
   };
 
-  // Get customer ID from JWT token
   const getCustomerIdFromToken = async () => {
     try {
       const token = await localforage.getItem("jwtToken");
       if (!token) return null;
-
       const tokenParts = token.split('.');
       if (tokenParts.length === 3) {
         const payload = JSON.parse(atob(tokenParts[1]));
-        return payload.customerId || payload.CustomerId || 
-               payload.userId || payload.UserId || 
-               payload.sub || payload.id || 
-               payload.customerID || payload.CustomerID;
+        return payload.customerId || payload.CustomerId || payload.userId || payload.UserId;
       }
       return null;
     } catch (error) {
@@ -40,12 +51,11 @@ const Cart = () => {
     }
   };
 
-  // Fetch cart data from API
   const fetchCartData = async () => {
     try {
       const customerId = await getCustomerIdFromToken();
       if (!customerId) {
-        setShowLoginPopup(true);
+        setError("Please login to view your cart");
         setLoading(false);
         return;
       }
@@ -60,7 +70,6 @@ const Cart = () => {
         }
       );
 
-      // Transform API response to match our cart item structure
       const transformedItems = response.data?.data?.map(item => {
         const hasDiscount = item.discountPrice && item.discountPrice < item.price;
         const discountPercentage = hasDiscount 
@@ -94,7 +103,7 @@ const Cart = () => {
     fetchCartData();
   }, []);
 
-  // Update quantity with API call
+  // Cart functions
   const updateQuantity = async (id, newQty) => {
     if (newQty < 1) {
       removeFromCart(id);
@@ -103,28 +112,14 @@ const Cart = () => {
 
     try {
       setUpdatingItems(prev => new Set(prev).add(id));
-      
       const token = await localforage.getItem("jwtToken");
-      if (!token) {
-        setShowLoginPopup(true);
-        return;
-      }
-
       const customerId = await getCustomerIdFromToken();
-      if (!customerId) {
-        setShowLoginPopup(true);
-        return;
-      }
-
       const item = cartItems.find(i => i.id === id);
-      if (!item) return;
 
-      // Update local state immediately for better UX
       setCartItems(prev => 
         prev.map(i => i.id === id ? { ...i, qty: newQty } : i)
       );
 
-      // Call API to update quantity
       const cartData = {
         companyId: 1,
         productId: parseInt(item.productId),
@@ -132,33 +127,17 @@ const Cart = () => {
         quantity: newQty
       };
 
-      const response = await axios.post(
-        `${API_BASE_URL}api/Category/AddToCart`,
-        cartData,
-        {
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`
-          }
+      await axios.post(`${API_BASE_URL}api/Category/AddToCart`, cartData, {
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
         }
-      );
+      });
 
-      if (response.data.statusCode === 200 || response.data.success) {
-        console.log("Quantity updated successfully");
-        await fetchCartData();
-      } else {
-        throw new Error(response.data.message || 'Failed to update quantity');
-      }
-
+      await fetchCartData();
     } catch (error) {
       console.error("Failed to update quantity:", error);
       fetchCartData();
-      
-      if (error.response?.status === 401) {
-        setShowLoginPopup(true);
-      } else {
-        setError("Failed to update quantity. Please try again.");
-      }
     } finally {
       setUpdatingItems(prev => {
         const newSet = new Set(prev);
@@ -171,23 +150,11 @@ const Cart = () => {
   const removeFromCart = async (cartId) => {
     try {
       const token = await localforage.getItem("jwtToken");
-      if (!token) {
-        setShowLoginPopup(true);
-        return;
-      }
-
-      // Store the item being removed in case we need to revert
-      const itemToRemove = cartItems.find(item => item.id === cartId);
-      
-      // Update local state immediately for better UX
       setCartItems(prev => prev.filter(item => item.id !== cartId));
 
-      // Call API to remove item
-      const response = await axios.post(
+      await axios.post(
         `${API_BASE_URL}api/Category/DeleteCartItem`,
-        {
-          cartId: parseInt(cartId)
-        },
+        { cartId: parseInt(cartId) },
         {
           headers: {
             'Authorization': `Bearer ${token}`,
@@ -196,88 +163,187 @@ const Cart = () => {
         }
       );
 
-      console.log("Item removed successfully:", response.data);
-
-      if (response.data.statusCode === 200) {
-        console.log("Cart item deleted successfully");
-        showCustomNotification('Item removed from cart successfully!', 'success');
-      } else {
-        throw new Error(response.data.statusDesc || 'Failed to remove item');
-      }
-
+      await fetchCartData();
     } catch (error) {
       console.error("Failed to remove from cart:", error);
-      
-      // Revert removal on error by refreshing cart data
-      setError("Failed to remove item. Please try again.");
-      
-      if (error.response?.data?.statusDesc) {
-        setError(`Failed to remove item: ${error.response.data.statusDesc}`);
-      }
-      
       fetchCartData();
     }
   };
 
-  // Login popup handlers
-  const handleLoginRedirect = () => {
-    setShowLoginPopup(false);
-    navigate("/account");
+  // Customer form functions
+  const handleInputChange = (e) => {
+    const { name, value, type, checked } = e.target;
+    setCustomerInfo(prev => ({
+      ...prev,
+      [name]: type === 'checkbox' ? checked : value
+    }));
+
+    if (name === 'sameAsContact' && checked) {
+      setCustomerInfo(prev => ({
+        ...prev,
+        whatsappNumber: prev.contactNumber
+      }));
+    }
+
+    if (name === 'contactNumber' && customerInfo.sameAsContact) {
+      setCustomerInfo(prev => ({
+        ...prev,
+        whatsappNumber: value
+      }));
+    }
   };
 
-  const handleClosePopup = () => {
-    setShowLoginPopup(false);
+  const handleDeliveryOptionChange = (option) => {
+    setCustomerInfo(prev => ({
+      ...prev,
+      deliveryOption: option
+    }));
   };
 
-  // Helper function to show notifications
-  const showCustomNotification = (message, type = 'success') => {
-    console.log(`${type}: ${message}`);
+  const handleTermsCheckboxChange = (e) => {
+    setTermsAccepted(e.target.checked);
   };
 
-  // Calculate item total with discount
-  const calculateItemTotal = (item) => {
-    return item.price * item.qty;
+  const validateForm = () => {
+    const requiredFields = [
+      'firstName', 'contactNumber', 'whatsappNumber', 
+      'address', 'city', 'district', 'state', 'pinCode'
+    ];
+
+    for (let field of requiredFields) {
+      if (!customerInfo[field].trim()) {
+        setError(`Please fill in ${field.replace(/([A-Z])/g, ' $1').toLowerCase()}`);
+        return false;
+      }
+    }
+
+    if (customerInfo.contactNumber.length !== 10) {
+      setError("Contact number must be 10 digits");
+      return false;
+    }
+
+    if (customerInfo.whatsappNumber.length !== 10) {
+      setError("WhatsApp number must be 10 digits");
+      return false;
+    }
+
+    if (customerInfo.pinCode.length !== 6) {
+      setError("PIN code must be 6 digits");
+      return false;
+    }
+
+    if (!termsAccepted) {
+      setError("Please accept the Terms and Conditions");
+      return false;
+    }
+
+    return true;
   };
 
-  // Calculate original item total (without discount)
-  const calculateOriginalItemTotal = (item) => {
-    return item.originalPrice * item.qty;
+  const prepareOrderData = () => {
+    const products = cartItems.map(item => ({
+      ProductId: parseInt(item.productId),
+      Qty: item.qty
+    }));
+
+    const orderData = {
+      CompanyId: 1,
+      FirstName: customerInfo.firstName,
+      LastName: customerInfo.lastName,
+      PhoneNumber: customerInfo.contactNumber,
+      AltPhoneNumber: customerInfo.whatsappNumber,
+      EmailId: customerInfo.email || "no-email@example.com",
+      Address: customerInfo.address,
+      City: customerInfo.city,
+      District: customerInfo.district,
+      State: customerInfo.state,
+      PINCode: customerInfo.pinCode,
+      DeliveryType: customerInfo.deliveryOption === 'delivery' ? 'Home Delivery' : 'Store Pickup',
+      Products: products
+    };
+
+    return orderData;
   };
 
-  const getTotal = () => {
-    return cartItems.reduce((sum, item) => sum + calculateItemTotal(item), 0);
+  const handlePlaceOrder = async (e) => {
+    e.preventDefault();
+    setError(null);
+
+    if (!validateForm()) return;
+
+    setSubmitting(true);
+    try {
+      const orderData = prepareOrderData();
+      
+      console.log("Placing order:", orderData);
+
+      // Call the actual order API
+      const token = await localforage.getItem("jwtToken");
+      const response = await axios.post(
+        `${API_BASE_URL}api/Category/PlaceOrder`,
+        orderData,
+        {
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          }
+        }
+      );
+
+      if (response.data && response.data.success) {
+        // Clear cart after successful order
+        await clearCart();
+        setStep(3); // Move to confirmation step
+      } else {
+        throw new Error(response.data?.message || "Failed to place order");
+      }
+      
+    } catch (err) {
+      console.error("Failed to place order:", err);
+      setError(err.response?.data?.message || "Failed to place order. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
-  const getOriginalTotal = () => {
-    return cartItems.reduce((sum, item) => sum + calculateOriginalItemTotal(item), 0);
+  const clearCart = async () => {
+    try {
+      const token = await localforage.getItem("jwtToken");
+      const customerId = await getCustomerIdFromToken();
+      
+      if (customerId) {
+        // Clear all cart items for this customer
+        await axios.post(
+          `${API_BASE_URL}api/Category/ClearCart`,
+          { customerId: parseInt(customerId) },
+          {
+            headers: {
+              'Authorization': `Bearer ${token}`,
+              'Content-Type': 'application/json'
+            }
+          }
+        );
+      }
+    } catch (error) {
+      console.error("Failed to clear cart:", error);
+    }
   };
 
-  const getTotalDiscount = () => {
-    return getOriginalTotal() - getTotal();
-  };
+  // Calculation functions
+  const calculateItemTotal = (item) => item.price * item.qty;
+  const getTotal = () => cartItems.reduce((sum, item) => sum + calculateItemTotal(item), 0);
+  const getOriginalTotal = () => cartItems.reduce((sum, item) => sum + (item.originalPrice * item.qty), 0);
+  const getTotalDiscount = () => getOriginalTotal() - getTotal();
 
-  const getTotalDiscountPercentage = () => {
-    if (getOriginalTotal() === 0) return 0;
-    return Math.round((getTotalDiscount() / getOriginalTotal()) * 100);
-  };
-
-  const subtotal = getTotal();
-  const originalSubtotal = getOriginalTotal();
-  const totalDiscount = getTotalDiscount();
-  const shipping = 0;
-  const total = subtotal + shipping;
-
-  // Render price display for each item
   const renderItemPrice = (item) => {
     const hasDiscount = item.discountPercentage > 0;
-    
     return (
       <div style={styles.priceContainer}>
         {hasDiscount ? (
           <>
             <div style={styles.originalPriceLine}>
               <span style={styles.originalPrice}>
-                ₹{calculateOriginalItemTotal(item).toLocaleString('en-IN')}
+                ₹{(item.originalPrice * item.qty).toLocaleString('en-IN')}
               </span>
               <span style={styles.discountBadge}>
                 {item.discountPercentage}% OFF
@@ -295,6 +361,543 @@ const Cart = () => {
       </div>
     );
   };
+const renderTermsModal = () => {
+  if (!showTermsModal) return null;
+
+  return (
+    <div style={styles.modalOverlay}>
+      <div style={styles.modalContent}>
+        <div style={styles.modalHeader}>
+          <h2 style={styles.modalTitle}>Terms and Conditions</h2>
+          <button 
+            onClick={() => setShowTermsModal(false)}
+            style={styles.closeButton}
+          >
+            ×
+          </button>
+        </div>
+        <div style={styles.modalBody}>
+          <p><strong>Welcome to Hari Silk Sarees.</strong> These Terms and Conditions govern your use of our website and services. Please read them carefully before placing an order.</p>
+          
+          <h3>1. Acceptance of Terms</h3>
+          <p>By accessing or using our services, you agree to be bound by these terms. If you do not agree, please do not use our services.</p>
+          
+          <h3>2. Product Information</h3>
+          <p>We make every effort to display our silk sarees and products as accurately as possible. However, slight variations in color, texture, and design may occur due to photographic lighting, monitor settings, and the handmade nature of our products.</p>
+          
+          <h3>3. Orders and Payments</h3>
+          <p>All orders are subject to availability and confirmation of payment. We reserve the right to cancel any order at any time. Payments are processed securely through our payment gateway partners.</p>
+          
+          <h3>4. Shipping and Delivery</h3>
+          <p>We aim to dispatch your order within 2-3 business days. Delivery times may vary based on your location. For silk sarees, we recommend choosing insured shipping for valuable items.</p>
+          
+          <h3>5. Returns and Exchanges</h3>
+          <p>Due to the delicate nature of silk products and hygiene reasons, we accept returns only in case of manufacturing defects or damaged items received. Returns must be initiated within 7 days of delivery. The product must be in original condition with all tags intact.</p>
+          
+          <h3>6. Care Instructions</h3>
+          <p>Silk sarees require special care. We recommend dry cleaning only. Store in a cool, dry place away from direct sunlight. Use padded hangers for sarees and avoid folding for long periods to prevent creases.</p>
+          
+          <h3>7. Authenticity Guarantee</h3>
+          <p>All our silk sarees come with authenticity certification. We guarantee the purity of silk and the quality of craftsmanship. Any claims regarding authenticity will be thoroughly investigated.</p>
+          
+          <h3>8. Custom Orders</h3>
+          <p>For custom-designed sarees, please allow 4-6 weeks for completion. Custom orders cannot be cancelled once production has begun. A 50% advance is required for all custom orders.</p>
+          
+          <h3>9. Pricing and Availability</h3>
+          <p>Prices are subject to change without notice. While we strive to maintain accurate stock levels, occasionally items may be out of stock. In such cases, we will notify you promptly and offer alternatives or refund.</p>
+          
+          <h3>10. Limitation of Liability</h3>
+          <p>In no event shall Hari Silk Sarees be liable for any indirect, incidental, or consequential damages arising out of the use of our products beyond the cost of the product itself.</p>
+          
+          <h3>11. Policy Updates</h3>
+          <p>We may update these terms from time to time. Continued use of the service constitutes acceptance of the updated terms.</p>
+          
+          <h3>12. Governing Law</h3>
+          <p>These Terms are governed by the laws of India. Any disputes shall be resolved in the courts of [Your City], India.</p>
+          
+          <h3>13. Contact Information</h3>
+          <p>For any queries regarding these terms or our products, please contact us at:<br />
+          Email: info@harisilksarees.com<br />
+          Phone: [Your Phone Number]<br />
+          Address: [Your Store Address]</p>
+        </div>
+        <div style={styles.modalFooter}>
+          <button
+            onClick={() => setShowTermsModal(false)}
+            style={styles.modalCloseBtn}
+          >
+            I Understand
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+  const renderCartStep = () => (
+    <div style={styles.content}>
+      {/* Cart Items */}
+      <div style={styles.cartItems}>
+        <div style={styles.tableHeader}>
+          <div style={styles.headerCol}>Product</div>
+          <div style={styles.headerCol}>Quantity</div>
+          <div style={styles.headerCol}>Price</div>
+        </div>
+
+        {cartItems.map((item) => (
+          <div key={item.id} style={styles.cartRow}>
+            <div style={styles.productCol}>
+              <div style={styles.imageContainer}>
+                <img
+                  src={item.image}
+                  alt={item.name}
+                  style={styles.itemImage}
+                  onError={(e) => { e.target.src = getFallbackImage(); }}
+                />
+                {item.discountPercentage > 0 && (
+                  <div style={styles.discountBadgeOverlay}>
+                    {item.discountPercentage}% OFF
+                  </div>
+                )}
+              </div>
+              <div style={styles.itemDetails}>
+                <h3 style={styles.itemName}>{item.name}</h3>
+                <p style={styles.unitPrice}>
+                  ₹{item.price.toLocaleString('en-IN')} per item
+                  {item.discountPercentage > 0 && (
+                    <span style={styles.originalUnitPrice}>
+                      ₹{item.originalPrice.toLocaleString('en-IN')}
+                    </span>
+                  )}
+                </p>
+              </div>
+            </div>
+            <div style={styles.quantityCol}>
+              <div style={styles.qtyControl}>
+                <button 
+                  onClick={() => updateQuantity(item.id, item.qty - 1)}
+                  style={styles.qtyBtn}
+                  disabled={updatingItems.has(item.id)}
+                >-</button>
+                <input
+                  type="number"
+                  min="1"
+                  value={item.qty}
+                  onChange={(e) => updateQuantity(item.id, Number(e.target.value))}
+                  style={styles.qtyInput}
+                  disabled={updatingItems.has(item.id)}
+                />
+                <button 
+                  onClick={() => updateQuantity(item.id, item.qty + 1)}
+                  style={styles.qtyBtn}
+                  disabled={updatingItems.has(item.id)}
+                >+</button>
+              </div>
+            </div>
+            <div style={styles.priceCol}>
+              {renderItemPrice(item)}
+              <button
+                onClick={() => removeFromCart(item.id)}
+                style={styles.removeBtn}
+                disabled={updatingItems.has(item.id)}
+              >🗑️</button>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Order Summary */}
+      <div style={styles.orderSummary}>
+        <div style={styles.summaryHeader}>
+          <h2 style={styles.summaryTitle}>Your Order</h2>
+          <span style={styles.itemCount}>({cartItems.length} Item{cartItems.length !== 1 ? 's' : ''})</span>
+        </div>
+
+        {getTotalDiscount() > 0 && (
+          <>
+            <div style={styles.summaryRow}>
+              <span>Original Price</span>
+              <span style={styles.originalTotal}>₹{getOriginalTotal().toLocaleString('en-IN')}</span>
+            </div>
+            <div style={styles.summaryRowDiscount}>
+              <span>Discount</span>
+              <span style={styles.discountAmount}>-₹{getTotalDiscount().toLocaleString('en-IN')}</span>
+            </div>
+          </>
+        )}
+
+        <div style={styles.summaryRow}>
+          <span>Subtotal</span>
+          <span>₹{getTotal().toLocaleString('en-IN')}</span>
+        </div>
+        <div style={styles.summaryRow}>
+          <span>Shipping</span>
+          <span>FREE</span>
+        </div>
+        <div style={styles.summaryRowTotal}>
+          <strong>Total Amount</strong>
+          <strong style={{ color: '#D4AF37' }}>₹{getTotal().toLocaleString('en-IN')}</strong>
+        </div>
+
+        {/* Delivery Options */}
+        <div style={styles.deliverySection}>
+          <h3 style={styles.deliveryTitle}>Select Delivery Option</h3>
+          <div style={styles.deliveryOptions}>
+            <div 
+              style={{
+                ...styles.deliveryOption,
+                ...(customerInfo.deliveryOption === 'delivery' ? styles.deliveryOptionSelected : {})
+              }}
+              onClick={() => handleDeliveryOptionChange('delivery')}
+            >
+              <div style={styles.deliveryIcon}>🚚</div>
+              <div style={styles.deliveryText}>
+                <div style={styles.deliveryLabel}>Home Delivery</div>
+                <div style={styles.deliveryDesc}>Get it delivered to your doorstep</div>
+              </div>
+              <div style={styles.radioCircle}>
+                {customerInfo.deliveryOption === 'delivery' && <div style={styles.radioInner} />}
+              </div>
+            </div>
+            
+            <div 
+              style={{
+                ...styles.deliveryOption,
+                ...(customerInfo.deliveryOption === 'pickup' ? styles.deliveryOptionSelected : {})
+              }}
+              onClick={() => handleDeliveryOptionChange('pickup')}
+            >
+              <div style={styles.deliveryIcon}>🏪</div>
+              <div style={styles.deliveryText}>
+                <div style={styles.deliveryLabel}>Store Pickup</div>
+                <div style={styles.deliveryDesc}>Pick up from our store</div>
+              </div>
+              <div style={styles.radioCircle}>
+                {customerInfo.deliveryOption === 'pickup' && <div style={styles.radioInner} />}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <button
+          onClick={() => setStep(2)}
+          style={styles.checkoutBtn}
+          disabled={cartItems.length === 0}
+        >
+          CHECKOUT
+        </button>
+
+        <button
+          onClick={() => navigate('/')}
+          style={styles.continueShoppingBtn}
+        >
+          ← Continue Shopping
+        </button>
+      </div>
+    </div>
+  );
+const renderCustomerDetailsStep = () => (
+  <div style={styles.formContainer}>
+    <div style={styles.formContent}>
+      <h2 style={styles.formMainTitle}>Fill Your Details</h2>
+      
+      <form onSubmit={handlePlaceOrder}>
+        <div style={styles.twoColumnLayout}>
+          {/* Left Column - Personal Information */}
+          <div style={styles.leftColumn}>
+            <div style={styles.formSection}>
+              <h3 style={styles.sectionTitle}>Personal Information</h3>
+              
+              <div style={styles.formRow}>
+                <div style={styles.formGroup}>
+                  <label style={styles.label}>
+                    <strong>First Name*</strong>
+                  </label>
+                  <input
+                    type="text"
+                    name="firstName"
+                    value={customerInfo.firstName}
+                    onChange={handleInputChange}
+                    placeholder="Enter your first name"
+                    style={styles.input}
+                    required
+                  />
+                </div>
+                <div style={styles.formGroup}>
+                  <label style={styles.label}>Last Name</label>
+                  <input
+                    type="text"
+                    name="lastName"
+                    value={customerInfo.lastName}
+                    onChange={handleInputChange}
+                    placeholder="Enter your last name"
+                    style={styles.input}
+                  />
+                </div>
+              </div>
+              
+              <div style={styles.formRow}>
+                <div style={styles.formGroup}>
+                  <label style={styles.label}>
+                    <strong>Contact Number*</strong>
+                  </label>
+                  <input
+                    type="tel"
+                    name="contactNumber"
+                    value={customerInfo.contactNumber}
+                    onChange={handleInputChange}
+                    placeholder="Enter 10-digit mobile number"
+                    style={styles.input}
+                    maxLength="10"
+                    required
+                  />
+                </div>
+                <div style={styles.formGroup}>
+                  <label style={styles.label}>
+                    <strong>WhatsApp Number*</strong>
+                  </label>
+                  <input
+                    type="tel"
+                    name="whatsappNumber"
+                    value={customerInfo.whatsappNumber}
+                    onChange={handleInputChange}
+                    placeholder="Enter 10-digit WhatsApp number"
+                    style={styles.input}
+                    maxLength="10"
+                    required
+                  />
+                </div>
+              </div>
+              
+              <div style={styles.checkboxGroup}>
+                <input
+                  type="checkbox"
+                  name="sameAsContact"
+                  checked={customerInfo.sameAsContact}
+                  onChange={handleInputChange}
+                  style={styles.checkbox}
+                />
+                <label style={styles.checkboxLabel}>Same as Contact Number</label>
+              </div>
+              
+              <div style={styles.formGroup}>
+                <label style={styles.label}>Email Address</label>
+                <input
+                  type="email"
+                  name="email"
+                  value={customerInfo.email}
+                  onChange={handleInputChange}
+                  placeholder="Enter your email address"
+                  style={styles.input}
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Right Column - Address Information */}
+          <div style={styles.rightColumn}>
+            <div style={styles.formSection}>
+              <h3 style={styles.sectionTitle}>Address Information</h3>
+              
+              <div style={styles.formGroup}>
+                <label style={styles.label}>
+                  <strong>House/Flat No., Building Name, Area*</strong>
+                </label>
+                <input
+                  type="text"
+                  name="address"
+                  value={customerInfo.address}
+                  onChange={handleInputChange}
+                  placeholder="Enter your (House/Flat No., Building Name)"
+                  style={styles.input}
+                  required
+                />
+              </div>
+              
+              <div style={styles.formRow}>
+                <div style={styles.formGroup}>
+                  <label style={styles.label}>
+                    <strong>City*</strong>
+                  </label>
+                  <input
+                    type="text"
+                    name="city"
+                    value={customerInfo.city}
+                    onChange={handleInputChange}
+                    placeholder="City"
+                    style={styles.input}
+                    required
+                  />
+                </div>
+                <div style={styles.formGroup}>
+                  <label style={styles.label}>
+                    <strong>District*</strong>
+                  </label>
+                  <input
+                    type="text"
+                    name="district"
+                    value={customerInfo.district}
+                    onChange={handleInputChange}
+                    placeholder="Enter district"
+                    style={styles.input}
+                    required
+                  />
+                </div>
+              </div>
+              
+              <div style={styles.formRow}>
+                <div style={styles.formGroup}>
+                  <label style={styles.label}>
+                    <strong>State*</strong>
+                  </label>
+                  <input
+                    type="text"
+                    name="state"
+                    value={customerInfo.state}
+                    onChange={handleInputChange}
+                    placeholder="State"
+                    style={styles.input}
+                    required
+                  />
+                </div>
+                <div style={styles.formGroup}>
+                  <label style={styles.label}>
+                    <strong>PIN Code*</strong>
+                  </label>
+                  <input
+                    type="text"
+                    name="pinCode"
+                    value={customerInfo.pinCode}
+                    onChange={handleInputChange}
+                    placeholder="PIN Code"
+                    style={styles.input}
+                    maxLength="6"
+                    required
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Terms and Conditions */}
+        <div style={styles.termsSection}>
+          <input 
+            type="checkbox" 
+            checked={termsAccepted}
+            onChange={handleTermsCheckboxChange}
+            style={styles.checkbox} 
+          />
+          <label style={styles.termsLabel}>
+            <strong>I have read and agree to the </strong>
+            <span 
+              style={styles.termsLink}
+              onClick={() => setShowTermsModal(true)}
+            >
+              Terms and Conditions *
+            </span>
+          </label>
+        </div>
+
+        <div style={styles.formActions}>
+          <button
+            type="button"
+            onClick={() => setStep(1)}
+            style={styles.backBtn}
+          >
+            Back
+          </button>
+          <button
+            type="submit"
+            style={{
+              ...styles.placeOrderBtn,
+              ...(submitting ? styles.submitBtnDisabled : {})
+            }}
+            disabled={submitting}
+          >
+            {submitting ? "Placing Order..." : `Place Order - ₹${getTotal().toLocaleString('en-IN')}`}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+);
+  // Step 3: Order Confirmation
+  const renderOrderConfirmation = () => (
+    <div style={styles.confirmationContainer}>
+      <div style={styles.confirmationContent}>
+        <div style={styles.successIcon}>✓</div>
+        <h2 style={styles.confirmationTitle}>Order Placed Successfully!</h2>
+        <p style={styles.confirmationText}>
+          Thank you for your order. Your order has been confirmed.
+        </p>
+        <p style={styles.confirmationDesc}>
+          You will receive a confirmation call shortly.
+        </p>
+        
+        <div style={styles.confirmationActions}>
+          <button
+            onClick={() => navigate('/')}
+            style={styles.continueShoppingBtn}
+          >
+            Continue Shopping
+          </button>
+          <button
+            onClick={() => navigate('/orders')}
+            style={styles.viewOrdersBtn}
+          >
+            View My Orders
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+
+  const renderProgressSteps = () => (
+    <div style={styles.progressSteps}>
+      <div 
+        style={{
+          ...styles.progressStep,
+          ...(step >= 1 ? styles.progressStepActive : {})
+        }}
+        onClick={() => step > 1 && setStep(1)}
+      >
+        <div style={{
+          ...styles.stepNumber,
+          ...(step >= 1 ? styles.stepNumberActive : {})
+        }}>1</div>
+        <div style={styles.stepLabel}>Shopping Bag</div>
+      </div>
+      <div style={styles.progressLine}></div>
+      <div 
+        style={{
+          ...styles.progressStep,
+          ...(step >= 2 ? styles.progressStepActive : {})
+        }}
+        onClick={() => step > 2 && setStep(2)}
+      >
+        <div style={{
+          ...styles.stepNumber,
+          ...(step >= 2 ? styles.stepNumberActive : {})
+        }}>2</div>
+        <div style={styles.stepLabel}>Customer Details</div>
+      </div>
+      <div style={styles.progressLine}></div>
+      <div 
+        style={{
+          ...styles.progressStep,
+          ...(step >= 3 ? styles.progressStepActive : {})
+        }}
+        onClick={() => step > 3 && setStep(3)}
+      >
+        <div style={{
+          ...styles.stepNumber,
+          ...(step >= 3 ? styles.stepNumberActive : {})
+        }}>3</div>
+        <div style={styles.stepLabel}>Confirmation</div>
+      </div>
+    </div>
+  );
 
   if (loading) {
     return (
@@ -302,7 +905,22 @@ const Cart = () => {
         <Header />
         <div style={styles.page}>
           <div style={styles.container}>
-            <div style={styles.loading}>Loading your cart...</div>
+            <div style={styles.loading}>Loading...</div>
+          </div>
+        </div>
+        <Footer />
+      </>
+    );
+  }
+
+
+  if (loading) {
+    return (
+      <>
+        <Header />
+        <div style={styles.page}>
+          <div style={styles.container}>
+            <div style={styles.loading}>Loading...</div>
           </div>
         </div>
         <Footer />
@@ -312,58 +930,19 @@ const Cart = () => {
 
   return (
     <>
-      <Header />
+       <Header />
       <div style={styles.page}>
         <div style={styles.container}>
-          <h1 style={styles.pageTitle}>Shopping Bag</h1>
-          <p style={styles.subText}>Shipping and taxes calculated at checkout</p>
+          {/* Progress Steps */}
+          {renderProgressSteps()}
 
-          {/* Breadcrumb */}
-          <div style={styles.breadcrumb}>
-            <span style={styles.breadcrumbActive}>Shopping Bag</span>
-          </div>
-
-          {/* Login Required Popup */}
-          {showLoginPopup && (
-            <div style={styles.popupOverlay}>
-              <div style={styles.popupContent}>
-                <h3 style={styles.popupTitle}>Login Required</h3>
-                <p style={styles.popupMessage}>Please login to access your cart</p>
-                <div style={styles.popupButtons}>
-                  <button 
-                    onClick={handleLoginRedirect} 
-                    style={styles.loginButton}
-                  >
-                    Login to Your Account
-                  </button>
-                  <button 
-                    onClick={handleClosePopup} 
-                    style={styles.cancelButton}
-                  >
-                    Cancel
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {error && !showLoginPopup && (
+          {error && (
             <div style={styles.errorContainer}>
               <p style={styles.errorText}>{error}</p>
             </div>
           )}
 
-          {showLoginPopup ? (
-            <div style={styles.emptyCart}>
-              <p style={styles.emptyText}>Please login to view your cart</p>
-              <button
-                onClick={handleLoginRedirect}
-                style={styles.loginBtn}
-              >
-                Login to View Cart
-              </button>
-            </div>
-          ) : cartItems.length === 0 ? (
+          {cartItems.length === 0 && step === 1 ? (
             <div style={styles.emptyCart}>
               <p style={styles.emptyText}>Your shopping bag is empty.</p>
               <button
@@ -374,172 +953,21 @@ const Cart = () => {
               </button>
             </div>
           ) : (
-            <div style={styles.content}>
-              {/* Cart Items */}
-              <div style={styles.cartItems}>
-                {/* Table Header */}
-                <div style={styles.tableHeader}>
-                  <div style={styles.headerCol}>Product</div>
-                  <div style={styles.headerCol}>Quantity</div>
-                  <div style={styles.headerCol}>Price</div>
-                </div>
-
-                {/* Cart Rows */}
-                {cartItems.map((item) => (
-                  <div key={item.id} style={styles.cartRow}>
-                    <div style={styles.productCol}>
-                      <div style={styles.imageContainer}>
-                        <img
-                          src={item.image}
-                          alt={item.name}
-                          style={styles.itemImage}
-                          onError={(e) => {
-                            e.target.src = getFallbackImage();
-                          }}
-                        />
-                        {item.discountPercentage > 0 && (
-                          <div style={styles.discountBadgeOverlay}>
-                            {item.discountPercentage}% OFF
-                          </div>
-                        )}
-                      </div>
-                      <div style={styles.itemDetails}>
-                        <h3 style={styles.itemName}>{item.name}</h3>
-                        <p style={styles.unitPrice}>
-                          ₹{item.price.toLocaleString('en-IN')} per item
-                          {item.discountPercentage > 0 && (
-                            <span style={styles.originalUnitPrice}>
-                              ₹{item.originalPrice.toLocaleString('en-IN')}
-                            </span>
-                          )}
-                        </p>
-                      </div>
-                    </div>
-                    <div style={styles.quantityCol}>
-                      <div style={styles.qtyControl}>
-                        <button 
-                          onClick={() => updateQuantity(item.id, item.qty - 1)}
-                          style={styles.qtyBtn}
-                          disabled={updatingItems.has(item.id)}
-                        >
-                          -
-                        </button>
-                        <input
-                          type="number"
-                          min="1"
-                          value={item.qty}
-                          onChange={(e) => updateQuantity(item.id, Number(e.target.value))}
-                          style={{
-                            ...styles.qtyInput,
-                            opacity: updatingItems.has(item.id) ? 0.6 : 1
-                          }}
-                          disabled={updatingItems.has(item.id)}
-                        />
-                        <button 
-                          onClick={() => updateQuantity(item.id, item.qty + 1)}
-                          style={styles.qtyBtn}
-                          disabled={updatingItems.has(item.id)}
-                        >
-                          +
-                        </button>
-                      </div>
-                      {updatingItems.has(item.id) && (
-                        <div style={styles.updatingText}>Updating...</div>
-                      )}
-                    </div>
-                    <div style={styles.priceCol}>
-                      {renderItemPrice(item)}
-                      <button
-                        onClick={() => removeFromCart(item.id)}
-                        style={styles.removeBtn}
-                        title="Remove from cart"
-                        disabled={updatingItems.has(item.id)}
-                      >
-                        🗑️
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              {/* Order Summary */}
-              <div style={styles.orderSummary}>
-                <div style={styles.summaryHeader}>
-                  <h2 style={styles.summaryTitle}>Bag Total</h2>
-                  <span style={styles.itemCount}>({cartItems.length} Item{cartItems.length !== 1 ? 's' : ''})</span>
-                </div>
-
-                {totalDiscount > 0 && (
-                  <>
-                    <div style={styles.summaryRow}>
-                      <span>Original Price</span>
-                      <span style={styles.originalTotal}>₹{originalSubtotal.toLocaleString('en-IN')}</span>
-                    </div>
-                    <div style={styles.summaryRowDiscount}>
-                      <span>Discount</span>
-                      <span style={styles.discountAmount}>-₹{totalDiscount.toLocaleString('en-IN')}</span>
-                    </div>
-                    <div style={styles.discountPercentage}>
-                      You saved {getTotalDiscountPercentage()}% on this order!
-                    </div>
-                  </>
-                )}
-
-                <div style={styles.summaryRow}>
-                  <span>Subtotal</span>
-                  <span>₹{subtotal.toLocaleString('en-IN')}</span>
-                </div>
-                <div style={styles.summaryRow}>
-                  <span>Shipping</span>
-                  <span>FREE</span>
-                </div>
-                <div style={styles.summaryRowTotal}>
-                  <strong>Total</strong>
-                  <strong style={{ color: '#D4AF37' }}>₹{total.toLocaleString('en-IN')}</strong>
-                </div>
-
-                {/* Delivery Options */}
-                <div style={styles.deliveryOptions}>
-                  <div style={styles.deliveryOption}>
-                    <div style={styles.deliveryIcon}>🚚</div>
-                    <div>
-                      <div style={styles.deliveryLabel}>Delivery</div>
-                      <div style={styles.deliveryDesc}>Get it delivered to your doorstep</div>
-                    </div>
-                  </div>
-                  <div style={styles.deliveryOption}>
-                    <div style={styles.deliveryIcon}>🏪</div>
-                    <div>
-                      <div style={styles.deliveryLabel}>Store pickup</div>
-                      <div style={styles.deliveryDesc}>Pick up from our store</div>
-                    </div>
-                  </div>
-                </div>
-
-                <button
-                  onClick={() => navigate('/checkout')}
-                  style={styles.checkoutBtn}
-                >
-                  Checkout
-                </button>
-
-                <button
-                  onClick={() => navigate('/')}
-                  style={styles.continueShoppingBtn}
-                >
-                  ← Continue Shopping
-                </button>
-              </div>
-            </div>
+            <>
+              {step === 1 && renderCartStep()}
+              {step === 2 && renderCustomerDetailsStep()}
+              {step === 3 && renderOrderConfirmation()}
+            </>
           )}
         </div>
       </div>
       <Footer />
+      
+      {/* Terms and Conditions Modal */}
+      {renderTermsModal()}
     </>
   );
 };
-
-// ✅ ELEGANT STYLES (Gold & Serif Theme) with Popup Styles
 const styles = {
   page: {
     fontFamily: "'Playfair Display', serif",
@@ -549,9 +977,13 @@ const styles = {
   },
 
   container: {
-    maxWidth: "1200px",
+    maxWidth: "1100px",
     margin: "0 auto",
-    padding: "0 20px",
+    padding: "0 15px",
+    boxSizing: 'border-box',
+    '@media (max-width: 768px)': {
+      padding: "0 10px",
+    },
   },
 
   loading: {
@@ -563,167 +995,585 @@ const styles = {
 
   errorContainer: {
     textAlign: 'center',
-    padding: '40px',
+    padding: '20px',
     backgroundColor: '#fff',
-    borderRadius: '12px',
-    boxShadow: '0 4px 16px rgba(0,0,0,0.06)',
-    maxWidth: '600px',
-    margin: '0 auto',
+    borderRadius: '8px',
+    boxShadow: '0 2px 8px rgba(0,0,0,0.06)',
+    maxWidth: '500px',
+    margin: '0 auto 20px',
+    boxSizing: 'border-box',
   },
 
   errorText: {
-    fontSize: '18px',
+    fontSize: '16px',
     color: '#f44336',
-    marginBottom: '20px',
+    margin: 0,
   },
 
-  loginBtn: {
-    padding: '10px 24px',
+  // Progress Steps Styles
+  progressSteps: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: '30px',
+    padding: '15px 0',
+    flexWrap: 'wrap',
+    boxSizing: 'border-box',
+  },
+  progressStep: {
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    color: '#999',
+    cursor: 'pointer',
+    transition: 'all 0.3s',
+    minWidth: '80px',
+    boxSizing: 'border-box',
+  },
+  progressStepActive: {
+    color: '#D4AF37',
+  },
+  stepNumber: {
+    width: '35px',
+    height: '35px',
+    borderRadius: '50%',
+    backgroundColor: '#f0f0f0',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    fontWeight: '600',
+    marginBottom: '6px',
+    fontSize: '14px',
+    transition: 'all 0.3s',
+    boxSizing: 'border-box',
+  },
+  stepNumberActive: {
+    backgroundColor: '#D4AF37',
+    color: '#fff',
+  },
+  stepLabel: {
+    fontSize: '12px',
+    fontWeight: '600',
+    textAlign: 'center',
+  },
+progressSteps: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: '30px',
+    padding: '15px 0',
+    flexWrap: 'wrap',
+    boxSizing: 'border-box',
+    '@media (max-width: 768px)': {
+      gap: '5px',
+    },
+  },
+  progressLine: {
+    width: '60px',
+    height: '2px',
+    backgroundColor: '#f0f0f0',
+    margin: '0 8px',
+    '@media (max-width: 768px)': {
+      width: '30px',
+    },
+  },
+   deliverySection: {
+    margin: '15px 0',
+    padding: '15px',
+    backgroundColor: '#f9f9f9',
+    borderRadius: '8px',
+    border: '1px solid #eee',
+    boxSizing: 'border-box',
+    width: '100%',
+    overflow: 'hidden',
+  },
+  deliveryTitle: {
+    fontSize: '14px',
+    fontWeight: '600',
+    color: '#222',
+    marginBottom: '12px',
+  },
+ deliveryOptions: {
+    display: 'flex',
+    gap: '12px',
+    width: '100%',
+    boxSizing: 'border-box',
+    '@media (max-width: 768px)': {
+      flexDirection: 'column',
+    },
+  },
+  deliveryOption: {
+    flex: '1 1 calc(50% - 6px)',
+    padding: '12px',
+    backgroundColor: '#fff',
+    borderRadius: '6px',
+    border: '2px solid #eee',
+    display: 'flex',
+    alignItems: 'center',
+    gap: '10px',
+    cursor: 'pointer',
+    transition: 'all 0.3s',
+    minWidth: '0',
+    boxSizing: 'border-box',
+    overflow: 'hidden',
+    '@media (max-width: 768px)': {
+      flex: '1 1 100%',
+    },
+  },
+  deliveryOptionSelected: {
+    borderColor: '#D4AF37',
+    backgroundColor: '#fffaf0',
+  },
+  deliveryIcon: {
+    fontSize: '20px',
+    flexShrink: 0,
+    minWidth: '24px',
+  },
+  deliveryText: {
+    flex: 1,
+    minWidth: '0',
+    overflow: 'hidden',
+  },
+  deliveryLabel: {
+    fontSize: '13px',
+    fontWeight: '600',
+    color: '#222',
+    whiteSpace: 'nowrap',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+  },
+  deliveryDesc: {
+    fontSize: '11px',
+    color: '#666',
+    marginTop: '2px',
+    whiteSpace: 'nowrap',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+  },
+  radioCircle: {
+    width: '18px',
+    height: '18px',
+    borderRadius: '50%',
+    border: '2px solid #ddd',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  radioInner: {
+    width: '8px',
+    height: '8px',
+    borderRadius: '50%',
+    backgroundColor: '#D4AF37',
+  },
+
+  formContainer: {
+    width: '100%',
+    marginBottom: '30px',
+    boxSizing: 'border-box',
+  },
+  formContent: {
+    backgroundColor: "#fff",
+    padding: "25px",
+    borderRadius: "10px",
+    boxShadow: "0 2px 10px rgba(0,0,0,0.06)",
+    width: '100%',
+    maxWidth: '900px',
+    margin: '0 auto',
+    boxSizing: 'border-box',
+  },
+  formMainTitle: {
+    fontSize: "22px",
+    fontWeight: "700",
+    color: "#222",
+    marginBottom: "20px",
+    borderBottom: "2px solid #D4AF37",
+    paddingBottom: "10px",
+    textAlign: 'center',
+  },
+  content: {
+    display: "flex",
+    gap: "25px",
+    flexWrap: "wrap",
+    justifyContent: "space-between",
+    marginBottom: "30px",
+    width: '100%',
+    boxSizing: 'border-box',
+  },
+   twoColumnLayout: {
+    display: 'flex',
+    gap: '25px',
+    marginBottom: '20px',
+    width: '100%',
+    boxSizing: 'border-box',
+    '@media (max-width: 768px)': {
+      flexDirection: 'column',
+      gap: '20px',
+    },
+  },
+  leftColumn: {
+    flex: 1,
+    minWidth: '0',
+    boxSizing: 'border-box',
+    '@media (max-width: 768px)': {
+      width: '100%',
+    },
+  },
+  rightColumn: {
+    flex: 1,
+    minWidth: '0',
+    boxSizing: 'border-box',
+    '@media (max-width: 768px)': {
+      width: '100%',
+    },
+  },
+   formSection: {
+    marginBottom: "0",
+    padding: "0",
+    backgroundColor: "transparent",
+    borderRadius: "0",
+    width: '100%',
+    height: '100%',
+    boxSizing: 'border-box',
+  },
+  sectionTitle: {
+    fontSize: "16px",
+    fontWeight: "600",
+    color: "#222",
+    marginBottom: "15px",
+    paddingBottom: "8px",
+    borderBottom: "1px solid #f0f0f0",
+  },
+    formRow: {
+    display: "flex",
+    gap: "12px",
+    marginBottom: "15px",
+    width: '100%',
+    boxSizing: 'border-box',
+    '@media (max-width: 768px)': {
+      flexDirection: 'column',
+      gap: '15px',
+    },
+  },
+  formGroup: {
+    flex: "1",
+    minWidth: '0',
+    marginBottom: "15px",
+    boxSizing: 'border-box',
+    '@media (max-width: 768px)': {
+      width: '100%',
+      flex: 'none',
+    },
+  },
+  label: {
+    display: "block",
+    fontSize: "13px",
+    fontWeight: "600",
+    color: "#222",
+    marginBottom: "6px",
+  },
+  input: {
+    width: "100%",
+    padding: "10px 12px",
+    border: "1px solid #e0e0e0",
+    borderRadius: "6px",
+    fontSize: "14px",
+    fontFamily: "'Playfair Display', serif",
+    backgroundColor: '#fff',
+    transition: 'all 0.3s ease',
+    boxSizing: 'border-box',
+  },
+  checkboxGroup: {
+    display: "flex",
+    alignItems: "center",
+    gap: "8px",
+    marginBottom: "15px",
+    padding: "8px 0",
+    width: '100%',
+    boxSizing: 'border-box',
+  },
+  checkbox: {
+    width: "16px",
+    height: "16px",
+    accentColor: '#D4AF37',
+    flexShrink: 0,
+  },
+  checkboxLabel: {
+    fontSize: "13px",
+    color: "#666",
+    fontWeight: "500",
+  },
+   termsSection: {
+    display: "flex",
+    alignItems: "center",
+    gap: "10px",
+    margin: "20px 0 15px 0",
+    padding: "15px",
+    backgroundColor: "#fffaf0",
+    borderRadius: "6px",
+    border: "1px solid #D4AF37",
+    width: '100%',
+    boxSizing: 'border-box',
+  },
+  termsLabel: {
+    fontSize: "13px",
+    color: "#222",
+    fontWeight: "600",
+  },
+
+    formActions: {
+    display: 'flex',
+    gap: '15px',
+    marginTop: '20px',
+    justifyContent: 'center',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    width: '100%',
+    boxSizing: 'border-box',
+    '@media (max-width: 768px)': {
+      flexDirection: 'column',
+      gap: '10px',
+    },
+  },
+  backBtn: {
+    padding: '12px 20px',
+    backgroundColor: 'transparent',
+    color: '#666',
+    border: '1px solid #ddd',
+    borderRadius: '6px',
+    fontSize: "14px",
+    fontWeight: '600',
+    cursor: 'pointer',
+    transition: 'all 0.3s',
+    minWidth: '100px',
+    boxSizing: 'border-box',
+    flex: '1',
+    maxWidth: '200px',
+    '@media (max-width: 768px)': {
+      maxWidth: '100%',
+      width: '100%',
+      order: 2,
+    },
+  },
+  placeOrderBtn: {
+    padding: '12px 20px',
     backgroundColor: '#D4AF37',
     color: '#fff',
     border: 'none',
     borderRadius: '6px',
-    fontSize: '16px',
+    fontSize: "14px",
+    fontWeight: '700',
+    cursor: 'pointer',
+    transition: 'all 0.3s',
+    minWidth: '180px',
+    boxSizing: 'border-box',
+    flex: '2',
+    maxWidth: '300px',
+    '@media (max-width: 768px)': {
+      maxWidth: '100%',
+      width: '100%',
+      order: 1,
+    },
+  },
+  submitBtnDisabled: {
+    backgroundColor: "#ccc",
+    cursor: "not-allowed",
+  },
+
+  // Order Confirmation Styles
+  confirmationContainer: {
+    display: 'flex',
+    justifyContent: 'center',
+    alignItems: 'center',
+    minHeight: '300px',
+  },
+  confirmationContent: {
+    textAlign: 'center',
+    backgroundColor: '#fff',
+    padding: '30px',
+    borderRadius: '10px',
+    boxShadow: '0 2px 10px rgba(0,0,0,0.06)',
+    maxWidth: '400px',
+    width: '100%',
+  },
+  successIcon: {
+    fontSize: '50px',
+    color: '#4CAF50',
+    marginBottom: '15px',
+  },
+  confirmationTitle: {
+    fontSize: '20px',
+    fontWeight: '700',
+    color: '#222',
+    marginBottom: '12px',
+  },
+  confirmationText: {
+    fontSize: '14px',
+    color: '#666',
+    marginBottom: '8px',
+  },
+  confirmationDesc: {
+    fontSize: '13px',
+    color: '#999',
+    marginBottom: '20px',
+  },
+  confirmationActions: {
+    display: 'flex',
+    gap: '12px',
+    justifyContent: 'center',
+    flexWrap: 'wrap',
+  },
+  viewOrdersBtn: {
+    padding: '10px 20px',
+    backgroundColor: '#000',
+    color: '#fff',
+    border: 'none',
+    borderRadius: '6px',
+    fontSize: '14px',
     fontWeight: '600',
     cursor: 'pointer',
-    transition: 'background 0.3s',
+    minWidth: '120px',
   },
 
-  pageTitle: {
-    fontSize: "28px",
-    fontWeight: "700",
-    color: "#222",
-    textAlign: "left",
-    marginBottom: "10px",
-  },
-
-  subText: {
-    fontSize: "14px",
-    color: "#666",
-    marginBottom: "20px",
-  },
-
-  breadcrumb: {
-    fontSize: "14px",
-    color: "#666",
-    marginBottom: "30px",
-  },
-
-  breadcrumbActive: {
-    color: "#222",
-    fontWeight: "600",
-  },
-
+  // Cart Items Styles
   content: {
     display: "flex",
-    gap: "40px",
+    gap: "25px",
     flexWrap: "wrap",
     justifyContent: "space-between",
-    marginBottom: "40px",
+    marginBottom: "30px",
+    '@media (max-width: 768px)': {
+      flexDirection: 'column',
+    },
   },
-
-  cartItems: {
+   cartItems: {
     flex: "2",
-    minWidth: "300px",
+    minWidth: "280px",
     backgroundColor: "#fff",
-    padding: "25px",
-    borderRadius: "12px",
-    boxShadow: "0 4px 16px rgba(0,0,0,0.06)",
+    padding: "20px",
+    borderRadius: "10px",
+    boxShadow: "0 2px 10px rgba(0,0,0,0.06)",
+    boxSizing: 'border-box',
+    width: '100%',
   },
-
   tableHeader: {
     display: "flex",
     borderBottom: "1px solid #eee",
-    paddingBottom: "12px",
-    marginBottom: "12px",
-    fontSize: "14px",
+    paddingBottom: "10px",
+    marginBottom: "10px",
+    fontSize: "13px",
     fontWeight: "600",
     color: "#222",
   },
-
   headerCol: {
     flex: 1,
-    padding: "0 10px",
+    padding: "0 8px",
   },
-
-  cartRow: {
+   cartRow: {
     display: "flex",
     alignItems: "center",
-    padding: "16px 0",
+    padding: "12px 0",
     borderBottom: "1px solid #f0e8d5",
+    flexWrap: 'wrap',
+    '@media (max-width: 768px)': {
+      flexDirection: 'column',
+      alignItems: 'flex-start',
+      gap: '10px',
+    },
   },
-
   productCol: {
     flex: 2,
     display: "flex",
     alignItems: "center",
-    gap: "16px",
+    gap: "12px",
+    minWidth: '200px',
+    '@media (max-width: 768px)': {
+      width: '100%',
+    },
   },
-
-  imageContainer: {
-    position: "relative",
-  },
-
-  itemImage: {
-    width: "80px",
-    height: "80px",
-    objectFit: "cover",
-    borderRadius: "6px",
-  },
-
-  discountBadgeOverlay: {
-    position: "absolute",
-    top: "-8px",
-    right: "-8px",
-    background: "#E74C3C",
-    color: "white",
-    padding: "4px 8px",
-    borderRadius: "12px",
-    fontSize: "10px",
-    fontWeight: "700",
-    boxShadow: "0 2px 6px rgba(0,0,0,0.2)",
-  },
-
-  itemDetails: {
-    flex: 1,
-  },
-
-  itemName: {
-    fontSize: "14px",
-    fontWeight: "600",
-    color: "#222",
-    margin: "0 0 4px 0",
-    lineHeight: "1.4",
-  },
-
-  unitPrice: {
-    fontSize: "12px",
-    color: "#666",
-    margin: 0,
-  },
-
-  originalUnitPrice: {
-    fontSize: "11px",
-    color: "#999",
-    textDecoration: "line-through",
-    marginLeft: "8px",
-  },
-
   quantityCol: {
     flex: 1,
     textAlign: "center",
+    minWidth: '100px',
+    '@media (max-width: 768px)': {
+      width: '100%',
+      textAlign: 'left',
+    },
   },
-
+  priceCol: {
+    flex: 1,
+    display: "flex",
+    justifyContent: "space-between",
+    alignItems: "center",
+    minWidth: '120px',
+    '@media (max-width: 768px)': {
+      width: '100%',
+      justifyContent: 'space-between',
+    },
+  },
+  productCol: {
+    flex: 2,
+    display: "flex",
+    alignItems: "center",
+    gap: "12px",
+    minWidth: '200px',
+  },
+  imageContainer: {
+    position: "relative",
+  },
+  itemImage: {
+    width: "60px",
+    height: "60px",
+    objectFit: "cover",
+    borderRadius: "6px",
+  },
+  discountBadgeOverlay: {
+    position: "absolute",
+    top: "-6px",
+    right: "-6px",
+    background: "#E74C3C",
+    color: "white",
+    padding: "3px 6px",
+    borderRadius: "10px",
+    fontSize: "9px",
+    fontWeight: "700",
+    boxShadow: "0 2px 4px rgba(0,0,0,0.2)",
+  },
+  itemDetails: {
+    flex: 1,
+  },
+  itemName: {
+    fontSize: "13px",
+    fontWeight: "600",
+    color: "#222",
+    margin: "0 0 3px 0",
+    lineHeight: "1.3",
+  },
+  unitPrice: {
+    fontSize: "11px",
+    color: "#666",
+    margin: 0,
+  },
+  originalUnitPrice: {
+    fontSize: "10px",
+    color: "#999",
+    textDecoration: "line-through",
+    marginLeft: "6px",
+  },
+  quantityCol: {
+    flex: 1,
+    textAlign: "center",
+    minWidth: '100px',
+  },
   qtyControl: {
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
-    gap: "8px",
+    gap: "6px",
   },
-
   qtyBtn: {
-    width: "28px",
-    height: "28px",
+    width: "24px",
+    height: "24px",
     border: "1px solid #ddd",
     background: "white",
     borderRadius: "4px",
@@ -731,319 +1581,313 @@ const styles = {
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
-    fontSize: "14px",
+    fontSize: "12px",
   },
-
   qtyInput: {
-    width: "40px",
-    height: "28px",
+    width: "35px",
+    height: "24px",
     textAlign: "center",
     border: "1px solid #ddd",
     borderRadius: "4px",
-    fontSize: "14px",
+    fontSize: "12px",
   },
-
-  updatingText: {
-    fontSize: "10px",
-    color: "#D4AF37",
-    marginTop: "4px",
-    fontStyle: "italic",
-  },
-
   priceCol: {
     flex: 1,
     display: "flex",
     justifyContent: "space-between",
     alignItems: "center",
+    minWidth: '120px',
   },
-
-  // Price display styles
   priceContainer: {
     display: "flex",
     flexDirection: "column",
     alignItems: "flex-end",
-    gap: "4px",
+    gap: "3px",
   },
-
   originalPriceLine: {
     display: "flex",
     alignItems: "center",
-    gap: "8px",
+    gap: "6px",
   },
-
   originalPrice: {
-    fontSize: "12px",
+    fontSize: "11px",
     color: "#999",
     textDecoration: "line-through",
   },
-
   discountPrice: {
-    fontSize: "14px",
+    fontSize: "13px",
     color: "#D4AF37",
     fontWeight: "700",
   },
-
   normalPrice: {
-    fontSize: "14px",
+    fontSize: "13px",
     color: "#D4AF37",
     fontWeight: "700",
   },
-
   discountBadge: {
-    fontSize: "10px",
+    fontSize: "9px",
     color: "#E74C3C",
     fontWeight: "600",
     background: "#FFEaea",
-    padding: "2px 6px",
-    borderRadius: "8px",
+    padding: "2px 5px",
+    borderRadius: "6px",
   },
-
   removeBtn: {
     background: "none",
     border: "none",
-    fontSize: "18px",
+    fontSize: "16px",
     cursor: "pointer",
     color: "#888",
   },
-
-  orderSummary: {
-    flex: "1",
+  content: {
+    display: "flex",
+    gap: "25px",
+    flexWrap: "wrap",
+    justifyContent: "space-between",
+    marginBottom: "30px",
+    width: '100%',
+    boxSizing: 'border-box',
+    '@media (max-width: 768px)': {
+      flexDirection: 'column',
+    },
+  },
+  cartItems: {
+    flex: "2",
     minWidth: "280px",
     backgroundColor: "#fff",
-    padding: "25px",
-    borderRadius: "12px",
-    boxShadow: "0 4px 16px rgba(0,0,0,0.06)",
+    padding: "20px",
+    borderRadius: "10px",
+    boxShadow: "0 2px 10px rgba(0,0,0,0.06)",
+    boxSizing: 'border-box',
+    width: '100%',
+    '@media (max-width: 768px)': {
+      order: 2,
+    },
+  },
+  orderSummary: {
+    flex: "1",
+    minWidth: "450px",
+    backgroundColor: "#fff",
+    padding: "20px",
+    borderRadius: "10px",
+    boxShadow: "0 2px 10px rgba(0,0,0,0.06)",
+    boxSizing: 'border-box',
+    width: '100%',
+    '@media (max-width: 768px)': {
+      minWidth: "auto",
+      order: 1,
+    },
   },
 
   summaryHeader: {
     display: "flex",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: "20px",
+    marginBottom: "15px",
   },
-
   summaryTitle: {
-    fontSize: "20px",
+    fontSize: "18px",
     fontWeight: "700",
     color: "#222",
     margin: 0,
   },
-
   itemCount: {
-    fontSize: "14px",
+    fontSize: "13px",
     color: "#666",
   },
-
   summaryRow: {
     display: "flex",
     justifyContent: "space-between",
-    padding: "8px 0",
-    fontSize: "14px",
+    padding: "6px 0",
+    fontSize: "13px",
     color: "#333",
   },
-
   summaryRowDiscount: {
     display: "flex",
     justifyContent: "space-between",
-    padding: "8px 0",
-    fontSize: "14px",
+    padding: "6px 0",
+    fontSize: "13px",
     color: "#E74C3C",
     fontWeight: "600",
   },
-
   summaryRowTotal: {
     display: "flex",
     justifyContent: "space-between",
-    padding: "12px 0",
+    padding: "10px 0",
     borderTop: "1px solid #eee",
-    marginTop: "12px",
-    fontSize: "16px",
+    marginTop: "10px",
+    fontSize: "15px",
     fontWeight: "700",
     color: "#222",
   },
-
   originalTotal: {
     textDecoration: "line-through",
     color: "#999",
   },
-
   discountAmount: {
     color: "#E74C3C",
   },
-
-  discountPercentage: {
-    fontSize: "12px",
-    color: "#E74C3C",
-    fontWeight: "600",
-    textAlign: "center",
-    padding: "8px",
-    background: "#FFEaea",
-    borderRadius: "6px",
-    margin: "8px 0",
-  },
-
-  deliveryOptions: {
-    display: "flex",
-    gap: "10px",
-    marginTop: "20px",
-  },
-
-  deliveryOption: {
-    flex: 1,
-    padding: "12px",
-    backgroundColor: "#f9f9f9",
-    borderRadius: "8px",
-    border: "1px solid #eee",
-    display: "flex",
-    alignItems: "center",
-    gap: "10px",
-    cursor: "pointer",
-    transition: "background 0.3s",
-  },
-
-  deliveryIcon: {
-    fontSize: "20px",
-    color: "#D4AF37",
-  },
-
-  deliveryLabel: {
-    fontSize: "14px",
-    fontWeight: "600",
-    color: "#222",
-  },
-
-  deliveryDesc: {
-    fontSize: "12px",
-    color: "#666",
-  },
-
   checkoutBtn: {
     width: "100%",
-    padding: "14px",
+    padding: "12px",
     backgroundColor: "#000",
     color: "#fff",
     border: "none",
-    borderRadius: "8px",
-    fontSize: "16px",
+    borderRadius: "6px",
+    fontSize: "14px",
     fontWeight: "700",
     cursor: "pointer",
-    marginTop: "20px",
+    marginTop: "15px",
     transition: "background 0.3s",
   },
-
   continueShoppingBtn: {
     width: "100%",
-    padding: "12px",
+    padding: "10px",
     backgroundColor: "transparent",
     color: "#D4AF37",
     border: "1px solid #D4AF37",
-    borderRadius: "8px",
-    fontSize: "15px",
+    borderRadius: "6px",
+    fontSize: "13px",
     fontWeight: "600",
     cursor: "pointer",
-    marginTop: "12px",
+    marginTop: "10px",
     transition: "background 0.3s",
   },
-
   emptyCart: {
     textAlign: "center",
-    padding: "60px 20px",
+    padding: "40px 20px",
     backgroundColor: "#fff",
-    borderRadius: "12px",
-    boxShadow: "0 4px 16px rgba(0,0,0,0.06)",
-    maxWidth: "600px",
+    borderRadius: "10px",
+    boxShadow: "0 2px 10px rgba(0,0,0,0.06)",
+    maxWidth: "400px",
     margin: "0 auto",
   },
-
   emptyText: {
-    fontSize: "18px",
-    color: "#666",
-    marginBottom: "20px",
-  },
-
-  continueBtn: {
-    padding: "10px 24px",
-    backgroundColor: "#D4AF37",
-    color: "#fff",
-    border: "none",
-    borderRadius: "6px",
     fontSize: "16px",
-    fontWeight: "600",
-    cursor: "pointer",
-    transition: "background 0.3s",
+    color: "#666",
+    marginBottom: "15px",
   },
-
-  // Popup Styles - Same as wishlist
-  popupOverlay: {
+   modalOverlay: {
     position: 'fixed',
     top: 0,
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: 'rgba(0, 0, 0, 0.6)',
+    backgroundColor: 'rgba(0, 0, 0, 0.7)',
     display: 'flex',
     justifyContent: 'center',
     alignItems: 'center',
     zIndex: 1000,
+    padding: '20px',
   },
-  popupContent: {
-    backgroundColor: 'white',
-    padding: '40px 30px',
+  modalContent: {
+    backgroundColor: '#fff',
     borderRadius: '12px',
+    maxWidth: '600px',
+    width: '100%',
+    maxHeight: '80vh',
+    overflow: 'hidden',
     boxShadow: '0 10px 30px rgba(0, 0, 0, 0.3)',
-    textAlign: 'center',
-    maxWidth: '380px',
-    width: '90%',
-    border: '1px solid #e0e0e0',
   },
-  popupTitle: {
-    fontSize: '22px',
-    fontWeight: 'bold',
-    marginBottom: '15px',
-    color: '#333',
-    fontFamily: 'Arial, sans-serif',
-  },
-  popupMessage: {
-    fontSize: '16px',
-    color: '#666',
-    marginBottom: '30px',
-    lineHeight: '1.5',
-    fontFamily: 'Arial, sans-serif',
-  },
-  popupButtons: {
+  modalHeader: {
     display: 'flex',
-    flexDirection: 'column',
-    gap: '12px',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: '20px',
+    borderBottom: '2px solid #D4AF37',
+    backgroundColor: '#fffaf0',
+  },
+  modalTitle: {
+    fontSize: '24px',
+    fontWeight: '700',
+    color: '#222',
+    margin: 0,
+  },
+  closeButton: {
+    background: 'none',
+    border: 'none',
+    fontSize: '28px',
+    cursor: 'pointer',
+    color: '#666',
+    padding: '0',
+    width: '30px',
+    height: '30px',
+    display: 'flex',
+    alignItems: 'center',
     justifyContent: 'center',
   },
-  loginButton: {
-    padding: '14px 24px',
-    backgroundColor: 'rgb(212, 175, 55)',
-    color: 'white',
+  modalBody: {
+    padding: '20px',
+    maxHeight: '50vh',
+    overflowY: 'auto',
+    lineHeight: '1.6',
+  },
+  modalFooter: {
+    padding: '20px',
+    borderTop: '1px solid #eee',
+    display: 'flex',
+    justifyContent: 'center',
+  },
+  modalCloseBtn: {
+    padding: '12px 30px',
+    backgroundColor: '#D4AF37',
+    color: '#fff',
     border: 'none',
     borderRadius: '6px',
-    cursor: 'pointer',
+    fontSize: '16px',
     fontWeight: '600',
-    fontSize: '15px',
-    width: '100%',
-    fontFamily: 'Arial, sans-serif',
-    letterSpacing: '0.5px',
-    transition: 'background-color 0.2s ease',
+    cursor: 'pointer',
   },
-  cancelButton: {
-    padding: '14px 24px',
-    backgroundColor: 'transparent',
-    color: '#666',
-    border: '1px solid #ddd',
-    borderRadius: '6px',
+
+  // Terms Link Style
+  termsLink: {
+    color: '#D4AF37',
+    textDecoration: 'underline',
     cursor: 'pointer',
     fontWeight: '600',
-    fontSize: '15px',
-    width: '100%',
-    fontFamily: 'Arial, sans-serif',
-    letterSpacing: '0.5px',
-    transition: 'background-color 0.2s ease',
+  },
+
+  continueBtn: {
+    padding: "10px 20px",
+    backgroundColor: "#D4AF37",
+    color: "#fff",
+    border: "none",
+    borderRadius: "6px",
+    fontSize: "14px",
+    fontWeight: "600",
+    cursor: "pointer",
+    transition: "background 0.3s",
   },
 };
+const responsiveStyles = {};
+Object.keys(styles).forEach(key => {
+  if (typeof styles[key] === 'object') {
+    responsiveStyles[key] = { ...styles[key] };
+    // Remove media queries from main style object and handle them separately
+    if (responsiveStyles[key]['@media (max-width: 768px)']) {
+      delete responsiveStyles[key]['@media (max-width: 768px)'];
+    }
+  } else {
+    responsiveStyles[key] = styles[key];
+  }
+});
+// Add media query support
+const addMediaQueries = () => {
+  const mediaQueryStyles = {};
+  
+  Object.keys(styles).forEach(key => {
+    if (typeof styles[key] === 'object' && styles[key]['@media (max-width: 768px)']) {
+      mediaQueryStyles[key] = {
+        ...styles[key],
+        '@media (max-width: 768px)': styles[key]['@media (max-width: 768px)']
+      };
+      delete styles[key]['@media (max-width: 768px)'];
+    } else {
+      mediaQueryStyles[key] = styles[key];
+    }
+  });
+  
+  return mediaQueryStyles;
+};
 
-export default Cart;
+export default Checkout;

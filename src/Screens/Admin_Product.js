@@ -120,92 +120,106 @@ const AdminProduct = () => {
     return true;
   };
 
-  const handleAddProduct = async () => {
-    if (!validateForm()) return;
+const handleAddProduct = async () => {
+  // Validate form
+  if (!productName.trim()) {
+    alert("Please enter a product name.");
+    return;
+  }
+  if (!selectedCategory) {
+    alert("Please select a category.");
+    return;
+  }
+  const price = parseFloat(productPrice);
+  if (isNaN(price) || price < 0) {
+    alert("Please enter a valid price (0 or positive).");
+    return;
+  }
 
-    try {
-      setIsSubmitting(true);
-      const token = await localforage.getItem("jwtToken");
-      if (!token) throw new Error("No token");
-
-      const formData = new FormData();
-      formData.append("CategoryID", selectedCategory);
-      formData.append("ProdName", productName.trim());
-      formData.append("Price", parseFloat(productPrice));
-      
-      // Calculate discount price from percentage
-      const discountPrice = discount && productPrice 
-        ? productPrice - (productPrice * (parseFloat(discount) / 100))
-        : productPrice;
-      formData.append("DiscountPrice", parseFloat(discountPrice) || 0);
-      
-      // For editing, pass the ID, for new product pass 0
-      formData.append("ID", editId || 0);
-
-      // ✅ Handle EXISTING IMAGES - Pass URLs via ExistingImageUrls
-      existingImages.forEach((imageUrl, index) => {
-        if (imageUrl && imageUrl.trim() !== "") {
-          formData.append("ExistingImageUrls", imageUrl.trim());
-        }
-      });
-
-      // ✅ Handle NEW IMAGES - Pass files via ImageFiles
-      newImages.forEach((imageFile, index) => {
-        if (imageFile && typeof imageFile !== "string") {
-          formData.append("ImageFiles", imageFile);
-        }
-      });
-
-      console.log("Submitting form data:", {
-        editId,
-        productName,
-        selectedCategory,
-        price: productPrice,
-        discount,
-        discountPrice,
-        existingImageCount: existingImages.length,
-        newImageCount: newImages.length
-      });
-
-      const response = await axios.post(
-        `${API_BASE_URL}api/Category/AddOrUpdateProductInfo`, 
-        formData, 
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "multipart/form-data",
-          },
-        }
-      );
-
-      if (response.data && response.data.statusCode === 200) {
-        // Refresh products list
-        const productsResponse = await axios.get(
-          `${API_BASE_URL}api/Category/GetProducts`,
-          { headers: { Authorization: `Bearer ${token}` } }
-        );
-
-        setProducts(productsResponse.data?.data || []);
-        resetForm();
-        
-        const successMessage = response.data.statusDesc || 
-          `Product ${editId ? "updated" : "added"} successfully!`;
-        alert(successMessage);
-      } else {
-        throw new Error(response.data?.statusDesc || "Operation failed");
-      }
-    } catch (error) {
-      console.error("Save error:", error);
-      if (error.response?.status === 401) {
-        alert("Session expired. Please log in again.");
-        window.location.href = "/login";
-      } else {
-        alert(error.response?.data?.statusDesc || error.message || "Failed to save product.");
-      }
-    } finally {
-      setIsSubmitting(false);
+  let discountValue = 0;
+  if (discount) {
+    discountValue = parseFloat(discount);
+    if (isNaN(discountValue) || discountValue < 0 || discountValue > 100) {
+      alert("Discount must be between 0 and 100.");
+      return;
     }
-  };
+  }
+
+  try {
+    setIsSubmitting(true);
+    const token = await localforage.getItem("jwtToken");
+    if (!token) throw new Error("No token");
+
+    const formData = new FormData();
+    formData.append("CategoryID", selectedCategory);
+    formData.append("ProdName", productName.trim());
+    formData.append("Price", price);
+
+    // ✅ CRITICAL: Send DISCOUNT PERCENTAGE (not DiscountPrice!)
+    formData.append("Discount", discountValue.toString());
+
+    // For editing or adding
+    formData.append("ID", editId || 0);
+
+    // ✅ Handle EXISTING image URLs
+    existingImages.forEach((imageUrl) => {
+      if (imageUrl && imageUrl.trim() !== "") {
+        formData.append("ExistingImageUrls", imageUrl.trim());
+      }
+    });
+
+    // ✅ Handle NEW image files
+    newImages.forEach((imageFile) => {
+      if (imageFile && typeof imageFile !== "string") {
+        formData.append("ImageFiles", imageFile);
+      }
+    });
+
+    // Optional: Log for debugging
+    console.log("Submitting product:", {
+      name: productName,
+      price,
+      discount: discountValue,
+      category: selectedCategory,
+      existingImages: existingImages.length,
+      newImages: newImages.length,
+    });
+
+    const response = await axios.post(
+      `${API_BASE_URL}api/Category/AddOrUpdateProductInfo`,
+      formData,
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "multipart/form-data",
+        },
+      }
+    );
+
+    if (response.data?.statusCode === 200) {
+      // Refresh product list
+      const productsResponse = await axios.get(
+        `${API_BASE_URL}api/Category/GetProducts`,
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      setProducts(productsResponse.data?.data || []);
+      resetForm();
+      alert(`Product ${editId ? "updated" : "added"} successfully!`);
+    } else {
+      throw new Error(response.data?.statusDesc || "Unknown error");
+    }
+  } catch (error) {
+    console.error("Save product error:", error);
+    if (error.response?.status === 401) {
+      alert("Session expired. Please log in again.");
+      window.location.href = "/login";
+    } else {
+      alert(error.response?.data?.statusDesc || error.message || "Failed to save product.");
+    }
+  } finally {
+    setIsSubmitting(false);
+  }
+};
 
 const handleEdit = async (id) => {
   try {
@@ -381,7 +395,7 @@ const handleRemoveImage = (index, type) => {
   const resetForm = () => {
     setProductName("");
     setProductPrice("");
-    setDiscount("");
+    setDiscount(""); 
     setExistingImages([]);
     setNewImages([]);
     setExpiryDate("");
