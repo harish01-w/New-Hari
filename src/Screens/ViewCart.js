@@ -29,6 +29,8 @@ const Checkout = () => {
   const [submitting, setSubmitting] = useState(false);
   const [showTermsModal, setShowTermsModal] = useState(false);
   const [termsAccepted, setTermsAccepted] = useState(false);
+  
+  const [orderDetails, setOrderDetails] = useState(null); // Full API response
   const navigate = useNavigate();
 
   const getFallbackImage = () => {
@@ -59,7 +61,6 @@ const Checkout = () => {
         setLoading(false);
         return;
       }
-
       const token = await localforage.getItem("jwtToken");
       const response = await axios.get(
         `${API_BASE_URL}api/Category/GetCustomerCartDetails?customerId=${customerId}`,
@@ -69,13 +70,11 @@ const Checkout = () => {
           }
         }
       );
-
       const transformedItems = response.data?.data?.map(item => {
         const hasDiscount = item.discountPrice && item.discountPrice < item.price;
         const discountPercentage = hasDiscount 
           ? Math.round(((item.price - item.discountPrice) / item.price) * 100)
           : 0;
-
         return {
           id: item.id,
           productId: item.productId,
@@ -88,7 +87,6 @@ const Checkout = () => {
           originalData: item
         };
       }) || [];
-
       setCartItems(transformedItems);
       setError(null);
     } catch (err) {
@@ -103,37 +101,32 @@ const Checkout = () => {
     fetchCartData();
   }, []);
 
-  // Cart functions
+  // === Cart Functions ===
   const updateQuantity = async (id, newQty) => {
     if (newQty < 1) {
       removeFromCart(id);
       return;
     }
-
     try {
       setUpdatingItems(prev => new Set(prev).add(id));
       const token = await localforage.getItem("jwtToken");
       const customerId = await getCustomerIdFromToken();
       const item = cartItems.find(i => i.id === id);
-
       setCartItems(prev => 
         prev.map(i => i.id === id ? { ...i, qty: newQty } : i)
       );
-
       const cartData = {
         companyId: 1,
         productId: parseInt(item.productId),
         customerIds: [parseInt(customerId)],
         quantity: newQty
       };
-
       await axios.post(`${API_BASE_URL}api/Category/AddToCart`, cartData, {
         headers: {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${token}`
         }
       });
-
       await fetchCartData();
     } catch (error) {
       console.error("Failed to update quantity:", error);
@@ -151,7 +144,6 @@ const Checkout = () => {
     try {
       const token = await localforage.getItem("jwtToken");
       setCartItems(prev => prev.filter(item => item.id !== cartId));
-
       await axios.post(
         `${API_BASE_URL}api/Category/DeleteCartItem`,
         { cartId: parseInt(cartId) },
@@ -162,7 +154,6 @@ const Checkout = () => {
           }
         }
       );
-
       await fetchCartData();
     } catch (error) {
       console.error("Failed to remove from cart:", error);
@@ -170,21 +161,19 @@ const Checkout = () => {
     }
   };
 
-  // Customer form functions
+  // === Form Handlers ===
   const handleInputChange = (e) => {
     const { name, value, type, checked } = e.target;
     setCustomerInfo(prev => ({
       ...prev,
       [name]: type === 'checkbox' ? checked : value
     }));
-
     if (name === 'sameAsContact' && checked) {
       setCustomerInfo(prev => ({
         ...prev,
         whatsappNumber: prev.contactNumber
       }));
     }
-
     if (name === 'contactNumber' && customerInfo.sameAsContact) {
       setCustomerInfo(prev => ({
         ...prev,
@@ -204,48 +193,43 @@ const Checkout = () => {
     setTermsAccepted(e.target.checked);
   };
 
-  const validateForm = () => {
-    const requiredFields = [
-      'firstName', 'contactNumber', 'whatsappNumber', 
-      'address', 'city', 'district', 'state', 'pinCode'
-    ];
-
-    for (let field of requiredFields) {
-      if (!customerInfo[field].trim()) {
-        setError(`Please fill in ${field.replace(/([A-Z])/g, ' $1').toLowerCase()}`);
-        return false;
-      }
-    }
-
-    if (customerInfo.contactNumber.length !== 10) {
-      setError("Contact number must be 10 digits");
+ const validateForm = () => {
+  const requiredFields = [
+    'firstName', 'contactNumber', 'whatsappNumber', 
+    'address', 'city', 'district', 'state', 'pinCode'
+  ];
+  for (let field of requiredFields) {
+    if (!customerInfo[field].trim()) {
+      const fieldName = field.replace(/([A-Z])/g, ' $1').toLowerCase();
+      setError(`Please fill in ${fieldName}`); // Keep for popup
       return false;
     }
-
-    if (customerInfo.whatsappNumber.length !== 10) {
-      setError("WhatsApp number must be 10 digits");
-      return false;
-    }
-
-    if (customerInfo.pinCode.length !== 6) {
-      setError("PIN code must be 6 digits");
-      return false;
-    }
-
-    if (!termsAccepted) {
-      setError("Please accept the Terms and Conditions");
-      return false;
-    }
-
-    return true;
-  };
+  }
+  if (customerInfo.contactNumber.length !== 10) {
+    setError("Contact number must be 10 digits");
+    return false;
+  }
+  if (customerInfo.whatsappNumber.length !== 10) {
+    setError("WhatsApp number must be 10 digits");
+    return false;
+  }
+  if (customerInfo.pinCode.length !== 6) {
+    setError("PIN code must be 6 digits");
+    return false;
+  }
+  if (!termsAccepted) {
+    setError("Please accept the Terms and Conditions");
+    return false;
+  }
+  setError(null); // Clear only internally
+  return true;
+};
 
   const prepareOrderData = () => {
     const products = cartItems.map(item => ({
       ProductId: parseInt(item.productId),
       Qty: item.qty
     }));
-
     const orderData = {
       CompanyId: 1,
       FirstName: customerInfo.firstName,
@@ -261,58 +245,63 @@ const Checkout = () => {
       DeliveryType: customerInfo.deliveryOption === 'delivery' ? 'Home Delivery' : 'Store Pickup',
       Products: products
     };
-
     return orderData;
   };
 
-  const handlePlaceOrder = async (e) => {
-    e.preventDefault();
-    setError(null);
+const [popup, setPopup] = useState({ show: false, message: "", type: "success" });
 
-    if (!validateForm()) return;
+const showPopup = (message, type = "success") => {
+  setPopup({ show: true, message, type });
+  setTimeout(() => setPopup({ show: false, message: "", type: "success" }), 3000);
+};
+const handlePlaceOrder = async (e) => {
+  e.preventDefault();
+  // ❌ Remove setError(null) that clears inline error
+  // Instead, only use popup for feedback
 
-    setSubmitting(true);
-    try {
-      const orderData = prepareOrderData();
-      
-      console.log("Placing order:", orderData);
+  if (!validateForm()) {
+    // Show validation error as popup instead of inline
+    showPopup(error, "error"); // `error` is set inside validateForm()
+    return;
+  }
 
-      // Call the actual order API
-      const token = await localforage.getItem("jwtToken");
-      const response = await axios.post(
-        `${API_BASE_URL}api/Category/PlaceOrder`,
-        orderData,
-        {
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`
-          }
+  setSubmitting(true);
+  try {
+    const orderData = prepareOrderData();
+    const token = await localforage.getItem("jwtToken");
+    const response = await axios.post(
+      `${API_BASE_URL}api/Category/PlaceOrder`,
+      orderData,
+      {
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
         }
-      );
-
-      if (response.data && response.data.success) {
-        // Clear cart after successful order
-        await clearCart();
-        setStep(3); // Move to confirmation step
-      } else {
-        throw new Error(response.data?.message || "Failed to place order");
       }
-      
-    } catch (err) {
-      console.error("Failed to place order:", err);
-      setError(err.response?.data?.message || "Failed to place order. Please try again.");
-    } finally {
-      setSubmitting(false);
+    );
+
+    if (response.data.statusCode === 200) {
+      await clearCart();
+      setOrderDetails(response.data); // store full response
+      setStep(3);
+      showPopup("Order placed successfully!", "success");
+    } else {
+      throw new Error(response.data.message || "Order failed");
     }
-  };
+  } catch (err) {
+    console.error("Failed to place order:", err);
+    const msg = err.response?.data?.message || "Failed to place order. Please try again.";
+    showPopup(msg, "error");
+  } finally {
+    setSubmitting(false);
+  }
+};
 
   const clearCart = async () => {
     try {
       const token = await localforage.getItem("jwtToken");
       const customerId = await getCustomerIdFromToken();
-      
       if (customerId) {
-        // Clear all cart items for this customer
         await axios.post(
           `${API_BASE_URL}api/Category/ClearCart`,
           { customerId: parseInt(customerId) },
@@ -329,111 +318,11 @@ const Checkout = () => {
     }
   };
 
-  // Calculation functions
+  // === Calculations ===
   const calculateItemTotal = (item) => item.price * item.qty;
   const getTotal = () => cartItems.reduce((sum, item) => sum + calculateItemTotal(item), 0);
-  const getOriginalTotal = () => cartItems.reduce((sum, item) => sum + (item.originalPrice * item.qty), 0);
-  const getTotalDiscount = () => getOriginalTotal() - getTotal();
 
-  const renderItemPrice = (item) => {
-    const hasDiscount = item.discountPercentage > 0;
-    return (
-      <div style={styles.priceContainer}>
-        {hasDiscount ? (
-          <>
-            <div style={styles.originalPriceLine}>
-              <span style={styles.originalPrice}>
-                ₹{(item.originalPrice * item.qty).toLocaleString('en-IN')}
-              </span>
-              <span style={styles.discountBadge}>
-                {item.discountPercentage}% OFF
-              </span>
-            </div>
-            <span style={styles.discountPrice}>
-              ₹{calculateItemTotal(item).toLocaleString('en-IN')}
-            </span>
-          </>
-        ) : (
-          <span style={styles.normalPrice}>
-            ₹{calculateItemTotal(item).toLocaleString('en-IN')}
-          </span>
-        )}
-      </div>
-    );
-  };
-const renderTermsModal = () => {
-  if (!showTermsModal) return null;
-
-  return (
-    <div style={styles.modalOverlay}>
-      <div style={styles.modalContent}>
-        <div style={styles.modalHeader}>
-          <h2 style={styles.modalTitle}>Terms and Conditions</h2>
-          <button 
-            onClick={() => setShowTermsModal(false)}
-            style={styles.closeButton}
-          >
-            ×
-          </button>
-        </div>
-        <div style={styles.modalBody}>
-          <p><strong>Welcome to Hari Silk Sarees.</strong> These Terms and Conditions govern your use of our website and services. Please read them carefully before placing an order.</p>
-          
-          <h3>1. Acceptance of Terms</h3>
-          <p>By accessing or using our services, you agree to be bound by these terms. If you do not agree, please do not use our services.</p>
-          
-          <h3>2. Product Information</h3>
-          <p>We make every effort to display our silk sarees and products as accurately as possible. However, slight variations in color, texture, and design may occur due to photographic lighting, monitor settings, and the handmade nature of our products.</p>
-          
-          <h3>3. Orders and Payments</h3>
-          <p>All orders are subject to availability and confirmation of payment. We reserve the right to cancel any order at any time. Payments are processed securely through our payment gateway partners.</p>
-          
-          <h3>4. Shipping and Delivery</h3>
-          <p>We aim to dispatch your order within 2-3 business days. Delivery times may vary based on your location. For silk sarees, we recommend choosing insured shipping for valuable items.</p>
-          
-          <h3>5. Returns and Exchanges</h3>
-          <p>Due to the delicate nature of silk products and hygiene reasons, we accept returns only in case of manufacturing defects or damaged items received. Returns must be initiated within 7 days of delivery. The product must be in original condition with all tags intact.</p>
-          
-          <h3>6. Care Instructions</h3>
-          <p>Silk sarees require special care. We recommend dry cleaning only. Store in a cool, dry place away from direct sunlight. Use padded hangers for sarees and avoid folding for long periods to prevent creases.</p>
-          
-          <h3>7. Authenticity Guarantee</h3>
-          <p>All our silk sarees come with authenticity certification. We guarantee the purity of silk and the quality of craftsmanship. Any claims regarding authenticity will be thoroughly investigated.</p>
-          
-          <h3>8. Custom Orders</h3>
-          <p>For custom-designed sarees, please allow 4-6 weeks for completion. Custom orders cannot be cancelled once production has begun. A 50% advance is required for all custom orders.</p>
-          
-          <h3>9. Pricing and Availability</h3>
-          <p>Prices are subject to change without notice. While we strive to maintain accurate stock levels, occasionally items may be out of stock. In such cases, we will notify you promptly and offer alternatives or refund.</p>
-          
-          <h3>10. Limitation of Liability</h3>
-          <p>In no event shall Hari Silk Sarees be liable for any indirect, incidental, or consequential damages arising out of the use of our products beyond the cost of the product itself.</p>
-          
-          <h3>11. Policy Updates</h3>
-          <p>We may update these terms from time to time. Continued use of the service constitutes acceptance of the updated terms.</p>
-          
-          <h3>12. Governing Law</h3>
-          <p>These Terms are governed by the laws of India. Any disputes shall be resolved in the courts of [Your City], India.</p>
-          
-          <h3>13. Contact Information</h3>
-          <p>For any queries regarding these terms or our products, please contact us at:<br />
-          Email: info@harisilksarees.com<br />
-          Phone: [Your Phone Number]<br />
-          Address: [Your Store Address]</p>
-        </div>
-        <div style={styles.modalFooter}>
-          <button
-            onClick={() => setShowTermsModal(false)}
-            style={styles.modalCloseBtn}
-          >
-            I Understand
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-};
-
+  // === Render Functions ===
   const renderCartStep = () => (
     <div style={styles.content}>
       {/* Cart Items */}
@@ -443,7 +332,6 @@ const renderTermsModal = () => {
           <div style={styles.headerCol}>Quantity</div>
           <div style={styles.headerCol}>Price</div>
         </div>
-
         {cartItems.map((item) => (
           <div key={item.id} style={styles.cartRow}>
             <div style={styles.productCol}>
@@ -505,15 +393,13 @@ const renderTermsModal = () => {
           </div>
         ))}
       </div>
-
       {/* Order Summary */}
       <div style={styles.orderSummary}>
         <div style={styles.summaryHeader}>
           <h2 style={styles.summaryTitle}>Your Order</h2>
           <span style={styles.itemCount}>({cartItems.length} Item{cartItems.length !== 1 ? 's' : ''})</span>
         </div>
-
-        {getTotalDiscount() > 0 && (
+        {getTotal() > 0 && getTotalDiscount() > 0 && (
           <>
             <div style={styles.summaryRow}>
               <span>Original Price</span>
@@ -525,7 +411,6 @@ const renderTermsModal = () => {
             </div>
           </>
         )}
-
         <div style={styles.summaryRow}>
           <span>Subtotal</span>
           <span>₹{getTotal().toLocaleString('en-IN')}</span>
@@ -538,7 +423,6 @@ const renderTermsModal = () => {
           <strong>Total Amount</strong>
           <strong style={{ color: '#D4AF37' }}>₹{getTotal().toLocaleString('en-IN')}</strong>
         </div>
-
         {/* Delivery Options */}
         <div style={styles.deliverySection}>
           <h3 style={styles.deliveryTitle}>Select Delivery Option</h3>
@@ -559,7 +443,6 @@ const renderTermsModal = () => {
                 {customerInfo.deliveryOption === 'delivery' && <div style={styles.radioInner} />}
               </div>
             </div>
-            
             <div 
               style={{
                 ...styles.deliveryOption,
@@ -578,7 +461,6 @@ const renderTermsModal = () => {
             </div>
           </div>
         </div>
-
         <button
           onClick={() => setStep(2)}
           style={styles.checkoutBtn}
@@ -586,7 +468,6 @@ const renderTermsModal = () => {
         >
           CHECKOUT
         </button>
-
         <button
           onClick={() => navigate('/')}
           style={styles.continueShoppingBtn}
@@ -596,255 +477,276 @@ const renderTermsModal = () => {
       </div>
     </div>
   );
-const renderCustomerDetailsStep = () => (
-  <div style={styles.formContainer}>
-    <div style={styles.formContent}>
-      <h2 style={styles.formMainTitle}>Fill Your Details</h2>
-      
-      <form onSubmit={handlePlaceOrder}>
-        <div style={styles.twoColumnLayout}>
-          {/* Left Column - Personal Information */}
-          <div style={styles.leftColumn}>
-            <div style={styles.formSection}>
-              <h3 style={styles.sectionTitle}>Personal Information</h3>
-              
-              <div style={styles.formRow}>
-                <div style={styles.formGroup}>
-                  <label style={styles.label}>
-                    <strong>First Name*</strong>
-                  </label>
-                  <input
-                    type="text"
-                    name="firstName"
-                    value={customerInfo.firstName}
-                    onChange={handleInputChange}
-                    placeholder="Enter your first name"
-                    style={styles.input}
-                    required
-                  />
-                </div>
-                <div style={styles.formGroup}>
-                  <label style={styles.label}>Last Name</label>
-                  <input
-                    type="text"
-                    name="lastName"
-                    value={customerInfo.lastName}
-                    onChange={handleInputChange}
-                    placeholder="Enter your last name"
-                    style={styles.input}
-                  />
-                </div>
-              </div>
-              
-              <div style={styles.formRow}>
-                <div style={styles.formGroup}>
-                  <label style={styles.label}>
-                    <strong>Contact Number*</strong>
-                  </label>
-                  <input
-                    type="tel"
-                    name="contactNumber"
-                    value={customerInfo.contactNumber}
-                    onChange={handleInputChange}
-                    placeholder="Enter 10-digit mobile number"
-                    style={styles.input}
-                    maxLength="10"
-                    required
-                  />
-                </div>
-                <div style={styles.formGroup}>
-                  <label style={styles.label}>
-                    <strong>WhatsApp Number*</strong>
-                  </label>
-                  <input
-                    type="tel"
-                    name="whatsappNumber"
-                    value={customerInfo.whatsappNumber}
-                    onChange={handleInputChange}
-                    placeholder="Enter 10-digit WhatsApp number"
-                    style={styles.input}
-                    maxLength="10"
-                    required
-                  />
-                </div>
-              </div>
-              
-              <div style={styles.checkboxGroup}>
-                <input
-                  type="checkbox"
-                  name="sameAsContact"
-                  checked={customerInfo.sameAsContact}
-                  onChange={handleInputChange}
-                  style={styles.checkbox}
-                />
-                <label style={styles.checkboxLabel}>Same as Contact Number</label>
-              </div>
-              
-              <div style={styles.formGroup}>
-                <label style={styles.label}>Email Address</label>
-                <input
-                  type="email"
-                  name="email"
-                  value={customerInfo.email}
-                  onChange={handleInputChange}
-                  placeholder="Enter your email address"
-                  style={styles.input}
-                />
-              </div>
-            </div>
-          </div>
 
-          {/* Right Column - Address Information */}
-          <div style={styles.rightColumn}>
-            <div style={styles.formSection}>
-              <h3 style={styles.sectionTitle}>Address Information</h3>
-              
-              <div style={styles.formGroup}>
-                <label style={styles.label}>
-                  <strong>House/Flat No., Building Name, Area*</strong>
-                </label>
-                <input
-                  type="text"
-                  name="address"
-                  value={customerInfo.address}
-                  onChange={handleInputChange}
-                  placeholder="Enter your (House/Flat No., Building Name)"
-                  style={styles.input}
-                  required
-                />
-              </div>
-              
-              <div style={styles.formRow}>
-                <div style={styles.formGroup}>
-                  <label style={styles.label}>
-                    <strong>City*</strong>
-                  </label>
+  const renderCustomerDetailsStep = () => (
+    <div style={styles.formContainer}>
+      <div style={styles.formContent}>
+        <h2 style={styles.formMainTitle}>Fill Your Details</h2>
+        <form onSubmit={handlePlaceOrder}>
+          <div style={styles.twoColumnLayout}>
+            {/* Left Column - Personal Information */}
+            <div style={styles.leftColumn}>
+              <div style={styles.formSection}>
+                <h3 style={styles.sectionTitle}>Personal Information</h3>
+                <div style={styles.formRow}>
+                  <div style={styles.formGroup}>
+                    <label style={styles.label}>
+                      <strong>First Name*</strong>
+                    </label>
+                    <input
+                      type="text"
+                      name="firstName"
+                      value={customerInfo.firstName}
+                      onChange={handleInputChange}
+                      placeholder="Enter your first name"
+                      style={styles.input}
+                      required
+                    />
+                  </div>
+                  <div style={styles.formGroup}>
+                    <label style={styles.label}>Last Name</label>
+                    <input
+                      type="text"
+                      name="lastName"
+                      value={customerInfo.lastName}
+                      onChange={handleInputChange}
+                      placeholder="Enter your last name"
+                      style={styles.input}
+                    />
+                  </div>
+                </div>
+                <div style={styles.formRow}>
+                  <div style={styles.formGroup}>
+                    <label style={styles.label}>
+                      <strong>Contact Number*</strong>
+                    </label>
+                    <input
+                      type="tel"
+                      name="contactNumber"
+                      value={customerInfo.contactNumber}
+                      onChange={handleInputChange}
+                      placeholder="Enter 10-digit mobile number"
+                      style={styles.input}
+                      maxLength="10"
+                      required
+                    />
+                  </div>
+                  <div style={styles.formGroup}>
+                    <label style={styles.label}>
+                      <strong>WhatsApp Number*</strong>
+                    </label>
+                    <input
+                      type="tel"
+                      name="whatsappNumber"
+                      value={customerInfo.whatsappNumber}
+                      onChange={handleInputChange}
+                      placeholder="Enter 10-digit WhatsApp number"
+                      style={styles.input}
+                      maxLength="10"
+                      required
+                    />
+                  </div>
+                </div>
+                <div style={styles.checkboxGroup}>
                   <input
-                    type="text"
-                    name="city"
-                    value={customerInfo.city}
+                    type="checkbox"
+                    name="sameAsContact"
+                    checked={customerInfo.sameAsContact}
                     onChange={handleInputChange}
-                    placeholder="City"
-                    style={styles.input}
-                    required
+                    style={styles.checkbox}
                   />
+                  <label style={styles.checkboxLabel}>Same as Contact Number</label>
                 </div>
                 <div style={styles.formGroup}>
-                  <label style={styles.label}>
-                    <strong>District*</strong>
-                  </label>
+                  <label style={styles.label}>Email Address</label>
                   <input
-                    type="text"
-                    name="district"
-                    value={customerInfo.district}
+                    type="email"
+                    name="email"
+                    value={customerInfo.email}
                     onChange={handleInputChange}
-                    placeholder="Enter district"
+                    placeholder="Enter your email address"
                     style={styles.input}
-                    required
-                  />
-                </div>
-              </div>
-              
-              <div style={styles.formRow}>
-                <div style={styles.formGroup}>
-                  <label style={styles.label}>
-                    <strong>State*</strong>
-                  </label>
-                  <input
-                    type="text"
-                    name="state"
-                    value={customerInfo.state}
-                    onChange={handleInputChange}
-                    placeholder="State"
-                    style={styles.input}
-                    required
-                  />
-                </div>
-                <div style={styles.formGroup}>
-                  <label style={styles.label}>
-                    <strong>PIN Code*</strong>
-                  </label>
-                  <input
-                    type="text"
-                    name="pinCode"
-                    value={customerInfo.pinCode}
-                    onChange={handleInputChange}
-                    placeholder="PIN Code"
-                    style={styles.input}
-                    maxLength="6"
-                    required
                   />
                 </div>
               </div>
             </div>
+            {/* Right Column - Address Information */}
+            <div style={styles.rightColumn}>
+              <div style={styles.formSection}>
+                <h3 style={styles.sectionTitle}>Address Information</h3>
+                <div style={styles.formGroup}>
+                  <label style={styles.label}>
+                    <strong>House/Flat No., Building Name, Area*</strong>
+                  </label>
+                  <input
+                    type="text"
+                    name="address"
+                    value={customerInfo.address}
+                    onChange={handleInputChange}
+                    placeholder="Enter your (House/Flat No., Building Name)"
+                    style={styles.input}
+                    required
+                  />
+                </div>
+                <div style={styles.formRow}>
+                  <div style={styles.formGroup}>
+                    <label style={styles.label}>
+                      <strong>City*</strong>
+                    </label>
+                    <input
+                      type="text"
+                      name="city"
+                      value={customerInfo.city}
+                      onChange={handleInputChange}
+                      placeholder="City"
+                      style={styles.input}
+                      required
+                    />
+                  </div>
+                  <div style={styles.formGroup}>
+                    <label style={styles.label}>
+                      <strong>District*</strong>
+                    </label>
+                    <input
+                      type="text"
+                      name="district"
+                      value={customerInfo.district}
+                      onChange={handleInputChange}
+                      placeholder="Enter district"
+                      style={styles.input}
+                      required
+                    />
+                  </div>
+                </div>
+                <div style={styles.formRow}>
+                  <div style={styles.formGroup}>
+                    <label style={styles.label}>
+                      <strong>State*</strong>
+                    </label>
+                    <input
+                      type="text"
+                      name="state"
+                      value={customerInfo.state}
+                      onChange={handleInputChange}
+                      placeholder="State"
+                      style={styles.input}
+                      required
+                    />
+                  </div>
+                  <div style={styles.formGroup}>
+                    <label style={styles.label}>
+                      <strong>PIN Code*</strong>
+                    </label>
+                    <input
+                      type="text"
+                      name="pinCode"
+                      value={customerInfo.pinCode}
+                      onChange={handleInputChange}
+                      placeholder="PIN Code"
+                      style={styles.input}
+                      maxLength="6"
+                      required
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
-        </div>
-
-        {/* Terms and Conditions */}
-        <div style={styles.termsSection}>
-          <input 
-            type="checkbox" 
-            checked={termsAccepted}
-            onChange={handleTermsCheckboxChange}
-            style={styles.checkbox} 
-          />
-          <label style={styles.termsLabel}>
-            <strong>I have read and agree to the </strong>
-            <span 
-              style={styles.termsLink}
-              onClick={() => setShowTermsModal(true)}
+          {/* Terms and Conditions */}
+          <div style={styles.termsSection}>
+            <input 
+              type="checkbox" 
+              checked={termsAccepted}
+              onChange={handleTermsCheckboxChange}
+              style={styles.checkbox} 
+            />
+            <label style={styles.termsLabel}>
+              <strong>I have read and agree to the </strong>
+              <span 
+                style={styles.termsLink}
+                onClick={() => setShowTermsModal(true)}
+              >
+                Terms and Conditions *
+              </span>
+            </label>
+          </div>
+          <div style={styles.formActions}>
+            <button
+              type="button"
+              onClick={() => setStep(1)}
+              style={styles.backBtn}
             >
-              Terms and Conditions *
-            </span>
-          </label>
-        </div>
-
-        <div style={styles.formActions}>
-          <button
-            type="button"
-            onClick={() => setStep(1)}
-            style={styles.backBtn}
-          >
-            Back
-          </button>
-          <button
-            type="submit"
-            style={{
-              ...styles.placeOrderBtn,
-              ...(submitting ? styles.submitBtnDisabled : {})
-            }}
-            disabled={submitting}
-          >
-            {submitting ? "Placing Order..." : `Place Order - ₹${getTotal().toLocaleString('en-IN')}`}
-          </button>
-        </div>
-      </form>
+              Back
+            </button>
+            <button
+              type="submit"
+              style={{
+                ...styles.placeOrderBtn,
+                ...(submitting ? styles.submitBtnDisabled : {})
+              }}
+              disabled={submitting}
+            >
+              {submitting ? "Placing Order..." : `Place Order - ₹${getTotal().toLocaleString('en-IN')}`}
+            </button>
+          </div>
+        </form>
+      </div>
     </div>
-  </div>
-);
-  // Step 3: Order Confirmation
-  const renderOrderConfirmation = () => (
+  );
+
+const renderOrderConfirmation = () => {
+  if (!orderDetails) return null;
+  return (
     <div style={styles.confirmationContainer}>
       <div style={styles.confirmationContent}>
-        <div style={styles.successIcon}>✓</div>
-        <h2 style={styles.confirmationTitle}>Order Placed Successfully!</h2>
-        <p style={styles.confirmationText}>
-          Thank you for your order. Your order has been confirmed.
-        </p>
-        <p style={styles.confirmationDesc}>
-          You will receive a confirmation call shortly.
-        </p>
-        
-        <div style={styles.confirmationActions}>
+        <div style={{ textAlign: 'center', marginBottom: '20px' }}>
+          <div style={{ fontSize: '50px', color: '#4CAF50', marginBottom: '10px' }}>✓</div>
+          <h2 style={{ fontSize: '22px', fontWeight: '700', color: '#222', margin: '0' }}>
+            Order Confirmed!
+          </h2>
+          <p style={{ fontSize: '16px', color: '#666', marginTop: '12px', lineHeight: '1.5' }}>
+            Thank you for your order! 🙏<br />
+            We’ll get in touch with you shortly to confirm the details.
+          </p>
+        </div>
+        <div style={{
+          display: 'flex',
+          gap: '12px',
+          justifyContent: 'center',
+          flexWrap: 'wrap',
+          marginTop: '20px'
+        }}>
           <button
             onClick={() => navigate('/')}
-            style={styles.continueShoppingBtn}
+            style={{
+              padding: '12px 24px',
+              backgroundColor: 'transparent',
+              color: '#D4AF37',
+              border: '1px solid #D4AF37',
+              borderRadius: '6px',
+              fontSize: '15px',
+              fontWeight: '600',
+              cursor: 'pointer',
+              flex: 1,
+              maxWidth: '220px'
+            }}
           >
             Continue Shopping
           </button>
           <button
             onClick={() => navigate('/orders')}
-            style={styles.viewOrdersBtn}
+            style={{
+              padding: '12px 24px',
+              backgroundColor: '#000',
+              color: '#fff',
+              border: 'none',
+              borderRadius: '6px',
+              fontSize: '15px',
+              fontWeight: '600',
+              cursor: 'pointer',
+              flex: 1,
+              maxWidth: '220px'
+            }}
           >
             View My Orders
           </button>
@@ -852,6 +754,7 @@ const renderCustomerDetailsStep = () => (
       </div>
     </div>
   );
+};
 
   const renderProgressSteps = () => (
     <div style={styles.progressSteps}>
@@ -899,20 +802,118 @@ const renderCustomerDetailsStep = () => (
     </div>
   );
 
-  if (loading) {
+  const renderTermsModal = () => {
+    if (!showTermsModal) return null;
     return (
-      <>
-        <Header />
-        <div style={styles.page}>
-          <div style={styles.container}>
-            <div style={styles.loading}>Loading...</div>
+      <div style={styles.modalOverlay}>
+        <div style={styles.modalContent}>
+          <div style={styles.modalHeader}>
+            <h2 style={styles.modalTitle}>Terms and Conditions</h2>
+            <button 
+              onClick={() => setShowTermsModal(false)}
+              style={styles.closeButton}
+            >
+              ×
+            </button>
+          </div>
+          <div style={styles.modalBody}>
+            <p><strong>Welcome to Hari Silk Sarees.</strong> These Terms and Conditions govern your use of our website and services. Please read them carefully before placing an order.</p>
+            <h3>1. Acceptance of Terms</h3>
+            <p>By accessing or using our services, you agree to be bound by these terms. If you do not agree, please do not use our services.</p>
+            <h3>2. Product Information</h3>
+            <p>We make every effort to display our silk sarees and products as accurately as possible. However, slight variations in color, texture, and design may occur due to photographic lighting, monitor settings, and the handmade nature of our products.</p>
+            <h3>3. Orders and Payments</h3>
+            <p>All orders are subject to availability and confirmation of payment. We reserve the right to cancel any order at any time. Payments are processed securely through our payment gateway partners.</p>
+            <h3>4. Shipping and Delivery</h3>
+            <p>We aim to dispatch your order within 2-3 business days. Delivery times may vary based on your location. For silk sarees, we recommend choosing insured shipping for valuable items.</p>
+            <h3>5. Returns and Exchanges</h3>
+            <p>Due to the delicate nature of silk products and hygiene reasons, we accept returns only in case of manufacturing defects or damaged items received. Returns must be initiated within 7 days of delivery. The product must be in original condition with all tags intact.</p>
+            <h3>6. Care Instructions</h3>
+            <p>Silk sarees require special care. We recommend dry cleaning only. Store in a cool, dry place away from direct sunlight. Use padded hangers for sarees and avoid folding for long periods to prevent creases.</p>
+            <h3>7. Authenticity Guarantee</h3>
+            <p>All our silk sarees come with authenticity certification. We guarantee the purity of silk and the quality of craftsmanship. Any claims regarding authenticity will be thoroughly investigated.</p>
+            <h3>8. Custom Orders</h3>
+            <p>For custom-designed sarees, please allow 4-6 weeks for completion. Custom orders cannot be cancelled once production has begun. A 50% advance is required for all custom orders.</p>
+            <h3>9. Pricing and Availability</h3>
+            <p>Prices are subject to change without notice. While we strive to maintain accurate stock levels, occasionally items may be out of stock. In such cases, we will notify you promptly and offer alternatives or refund.</p>
+            <h3>10. Limitation of Liability</h3>
+            <p>In no event shall Hari Silk Sarees be liable for any indirect, incidental, or consequential damages arising out of the use of our products beyond the cost of the product itself.</p>
+            <h3>11. Policy Updates</h3>
+            <p>We may update these terms from time to time. Continued use of the service constitutes acceptance of the updated terms.</p>
+            <h3>12. Governing Law</h3>
+            <p>These Terms are governed by the laws of India. Any disputes shall be resolved in the courts of [Your City], India.</p>
+            <h3>13. Contact Information</h3>
+            <p>For any queries regarding these terms or our products, please contact us at:<br />
+              Email: info@harisilksarees.com<br />
+              Phone: [Your Phone Number]<br />
+              Address: [Your Store Address]</p>
+          </div>
+          <div style={styles.modalFooter}>
+            <button
+              onClick={() => setShowTermsModal(false)}
+              style={styles.modalCloseBtn}
+            >
+              I Understand
+            </button>
           </div>
         </div>
-        <Footer />
-      </>
+      </div>
     );
-  }
+  };
 
+ const renderPopup = () => {
+  if (!popup.show) return null;
+  return (
+    <div style={{
+      position: 'fixed',
+      top: '20px',
+      right: '20px',
+      padding: '12px 20px',
+      color: '#fff',
+      borderRadius: '6px',
+      fontSize: '14px',
+      fontWeight: '600',
+      zIndex: 10000,
+      backgroundColor: popup.type === 'success' ? '#4CAF50' : '#f44336',
+      boxShadow: '0 4px 12px rgba(0,0,0,0.15)',
+      maxWidth: '300px',
+      wordWrap: 'break-word',
+      textAlign: 'center'
+    }}>
+      {popup.message}
+    </div>
+  );
+};
+
+  // Helper functions for discount
+  const getOriginalTotal = () => cartItems.reduce((sum, item) => sum + (item.originalPrice * item.qty), 0);
+  const getTotalDiscount = () => getOriginalTotal() - getTotal();
+  const renderItemPrice = (item) => {
+    const hasDiscount = item.discountPercentage > 0;
+    return (
+      <div style={styles.priceContainer}>
+        {hasDiscount ? (
+          <>
+            <div style={styles.originalPriceLine}>
+              <span style={styles.originalPrice}>
+                ₹{(item.originalPrice * item.qty).toLocaleString('en-IN')}
+              </span>
+              <span style={styles.discountBadge}>
+                {item.discountPercentage}% OFF
+              </span>
+            </div>
+            <span style={styles.discountPrice}>
+              ₹{calculateItemTotal(item).toLocaleString('en-IN')}
+            </span>
+          </>
+        ) : (
+          <span style={styles.normalPrice}>
+            ₹{calculateItemTotal(item).toLocaleString('en-IN')}
+          </span>
+        )}
+      </div>
+    );
+  };
 
   if (loading) {
     return (
@@ -930,18 +931,11 @@ const renderCustomerDetailsStep = () => (
 
   return (
     <>
-       <Header />
+      <Header />
       <div style={styles.page}>
         <div style={styles.container}>
-          {/* Progress Steps */}
           {renderProgressSteps()}
-
-          {error && (
-            <div style={styles.errorContainer}>
-              <p style={styles.errorText}>{error}</p>
-            </div>
-          )}
-
+         
           {cartItems.length === 0 && step === 1 ? (
             <div style={styles.emptyCart}>
               <p style={styles.emptyText}>Your shopping bag is empty.</p>
@@ -962,12 +956,13 @@ const renderCustomerDetailsStep = () => (
         </div>
       </div>
       <Footer />
-      
-      {/* Terms and Conditions Modal */}
       {renderTermsModal()}
+      {renderPopup()}
     </>
   );
 };
+
+// ✅ Updated Styles (added popup & confirmation styles)
 const styles = {
   page: {
     fontFamily: "'Playfair Display', serif",
@@ -975,24 +970,18 @@ const styles = {
     minHeight: "100vh",
     padding: "20px 0",
   },
-
   container: {
     maxWidth: "1100px",
     margin: "0 auto",
     padding: "0 15px",
     boxSizing: 'border-box',
-    '@media (max-width: 768px)': {
-      padding: "0 10px",
-    },
   },
-
   loading: {
     textAlign: 'center',
     padding: '40px',
     fontSize: '18px',
     color: '#666',
   },
-
   errorContainer: {
     textAlign: 'center',
     padding: '20px',
@@ -1003,13 +992,11 @@ const styles = {
     margin: '0 auto 20px',
     boxSizing: 'border-box',
   },
-
   errorText: {
     fontSize: '16px',
     color: '#f44336',
     margin: 0,
   },
-
   // Progress Steps Styles
   progressSteps: {
     display: 'flex',
@@ -1056,28 +1043,14 @@ const styles = {
     fontWeight: '600',
     textAlign: 'center',
   },
-progressSteps: {
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: '30px',
-    padding: '15px 0',
-    flexWrap: 'wrap',
-    boxSizing: 'border-box',
-    '@media (max-width: 768px)': {
-      gap: '5px',
-    },
-  },
   progressLine: {
     width: '60px',
     height: '2px',
     backgroundColor: '#f0f0f0',
     margin: '0 8px',
-    '@media (max-width: 768px)': {
-      width: '30px',
-    },
   },
-   deliverySection: {
+  // Form & Cart Styles (your original ones — kept intact)
+  deliverySection: {
     margin: '15px 0',
     padding: '15px',
     backgroundColor: '#f9f9f9',
@@ -1093,14 +1066,11 @@ progressSteps: {
     color: '#222',
     marginBottom: '12px',
   },
- deliveryOptions: {
+  deliveryOptions: {
     display: 'flex',
     gap: '12px',
     width: '100%',
     boxSizing: 'border-box',
-    '@media (max-width: 768px)': {
-      flexDirection: 'column',
-    },
   },
   deliveryOption: {
     flex: '1 1 calc(50% - 6px)',
@@ -1116,9 +1086,6 @@ progressSteps: {
     minWidth: '0',
     boxSizing: 'border-box',
     overflow: 'hidden',
-    '@media (max-width: 768px)': {
-      flex: '1 1 100%',
-    },
   },
   deliveryOptionSelected: {
     borderColor: '#D4AF37',
@@ -1166,7 +1133,6 @@ progressSteps: {
     borderRadius: '50%',
     backgroundColor: '#D4AF37',
   },
-
   formContainer: {
     width: '100%',
     marginBottom: '30px',
@@ -1200,34 +1166,24 @@ progressSteps: {
     width: '100%',
     boxSizing: 'border-box',
   },
-   twoColumnLayout: {
+  twoColumnLayout: {
     display: 'flex',
     gap: '25px',
     marginBottom: '20px',
     width: '100%',
     boxSizing: 'border-box',
-    '@media (max-width: 768px)': {
-      flexDirection: 'column',
-      gap: '20px',
-    },
   },
   leftColumn: {
     flex: 1,
     minWidth: '0',
     boxSizing: 'border-box',
-    '@media (max-width: 768px)': {
-      width: '100%',
-    },
   },
   rightColumn: {
     flex: 1,
     minWidth: '0',
     boxSizing: 'border-box',
-    '@media (max-width: 768px)': {
-      width: '100%',
-    },
   },
-   formSection: {
+  formSection: {
     marginBottom: "0",
     padding: "0",
     backgroundColor: "transparent",
@@ -1244,26 +1200,18 @@ progressSteps: {
     paddingBottom: "8px",
     borderBottom: "1px solid #f0f0f0",
   },
-    formRow: {
+  formRow: {
     display: "flex",
     gap: "12px",
     marginBottom: "15px",
     width: '100%',
     boxSizing: 'border-box',
-    '@media (max-width: 768px)': {
-      flexDirection: 'column',
-      gap: '15px',
-    },
   },
   formGroup: {
     flex: "1",
     minWidth: '0',
     marginBottom: "15px",
     boxSizing: 'border-box',
-    '@media (max-width: 768px)': {
-      width: '100%',
-      flex: 'none',
-    },
   },
   label: {
     display: "block",
@@ -1303,7 +1251,7 @@ progressSteps: {
     color: "#666",
     fontWeight: "500",
   },
-   termsSection: {
+  termsSection: {
     display: "flex",
     alignItems: "center",
     gap: "10px",
@@ -1320,8 +1268,7 @@ progressSteps: {
     color: "#222",
     fontWeight: "600",
   },
-
-    formActions: {
+  formActions: {
     display: 'flex',
     gap: '15px',
     marginTop: '20px',
@@ -1330,10 +1277,6 @@ progressSteps: {
     flexWrap: 'wrap',
     width: '100%',
     boxSizing: 'border-box',
-    '@media (max-width: 768px)': {
-      flexDirection: 'column',
-      gap: '10px',
-    },
   },
   backBtn: {
     padding: '12px 20px',
@@ -1349,11 +1292,6 @@ progressSteps: {
     boxSizing: 'border-box',
     flex: '1',
     maxWidth: '200px',
-    '@media (max-width: 768px)': {
-      maxWidth: '100%',
-      width: '100%',
-      order: 2,
-    },
   },
   placeOrderBtn: {
     padding: '12px 20px',
@@ -1369,59 +1307,83 @@ progressSteps: {
     boxSizing: 'border-box',
     flex: '2',
     maxWidth: '300px',
-    '@media (max-width: 768px)': {
-      maxWidth: '100%',
-      width: '100%',
-      order: 1,
-    },
   },
   submitBtnDisabled: {
     backgroundColor: "#ccc",
     cursor: "not-allowed",
   },
+  // ✅ NEW: Confirmation Styles
+ confirmationContainer: {
+  display: 'flex',
+  justifyContent: 'center',
+  alignItems: 'flex-start',
+  width: '100%',
+  padding: '20px',
+  boxSizing: 'border-box',
+  minHeight: '50vh', // Full viewport height
+  backgroundColor: 'rgba(253, 250, 245, 0.9)', // Optional subtle bg
+},
 
-  // Order Confirmation Styles
-  confirmationContainer: {
-    display: 'flex',
-    justifyContent: 'center',
-    alignItems: 'center',
-    minHeight: '300px',
-  },
-  confirmationContent: {
-    textAlign: 'center',
-    backgroundColor: '#fff',
-    padding: '30px',
-    borderRadius: '10px',
-    boxShadow: '0 2px 10px rgba(0,0,0,0.06)',
-    maxWidth: '400px',
-    width: '100%',
-  },
+confirmationContent: {
+  backgroundColor: '#fff',
+  padding: '25px',
+  borderRadius: '12px',
+  boxShadow: '0 4px 20px rgba(0,0,0,0.08)',
+  width: '100%',
+  maxWidth: '800px', // Half to two-thirds on desktop
+  boxSizing: 'border-box',
+  // Prevent internal scroll — let content wrap naturally
+  wordBreak: 'break-word',
+  overflow: 'hidden', // No scroll
+},
   successIcon: {
     fontSize: '50px',
     color: '#4CAF50',
     marginBottom: '15px',
+    textAlign: 'center'
   },
   confirmationTitle: {
     fontSize: '20px',
     fontWeight: '700',
     color: '#222',
-    marginBottom: '12px',
-  },
-  confirmationText: {
-    fontSize: '14px',
-    color: '#666',
-    marginBottom: '8px',
-  },
-  confirmationDesc: {
-    fontSize: '13px',
-    color: '#999',
     marginBottom: '20px',
+    textAlign: 'center'
+  },
+  confirmationSection: {
+    marginBottom: '20px',
+    paddingBottom: '15px',
+    borderBottom: '1px solid #f0f0f0'
+  },
+  sectionHeading: {
+    fontSize: '16px',
+    fontWeight: '700',
+    color: '#D4AF37',
+    marginBottom: '8px'
+  },
+  productItem: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    fontSize: '14px',
+    padding: '4px 0'
   },
   confirmationActions: {
     display: 'flex',
     gap: '12px',
     justifyContent: 'center',
     flexWrap: 'wrap',
+    marginTop: '10px'
+  },
+  continueShoppingBtn: {
+    padding: '10px 20px',
+    backgroundColor: 'transparent',
+    color: '#D4AF37',
+    border: '1px solid #D4AF37',
+    borderRadius: '6px',
+    fontSize: '14px',
+    fontWeight: '600',
+    cursor: 'pointer',
+    flex: 1,
+    maxWidth: '200px'
   },
   viewOrdersBtn: {
     padding: '10px 20px',
@@ -1432,23 +1394,39 @@ progressSteps: {
     fontSize: '14px',
     fontWeight: '600',
     cursor: 'pointer',
-    minWidth: '120px',
+    flex: 1,
+    maxWidth: '200px'
   },
-
-  // Cart Items Styles
-  content: {
-    display: "flex",
-    gap: "25px",
-    flexWrap: "wrap",
-    justifyContent: "space-between",
-    marginBottom: "30px",
-    '@media (max-width: 768px)': {
-      flexDirection: 'column',
-    },
+  // ✅ NEW: Popup Style
+  popup: {
+    position: 'fixed',
+    top: '20px',
+    right: '20px',
+    padding: '12px 20px',
+    color: '#fff',
+    borderRadius: '6px',
+    fontSize: '14px',
+    fontWeight: '600',
+    zIndex: 10000,
+    boxShadow: '0 4px 12px rgba(0,0,0,0.2)',
+    maxWidth: '300px',
+    wordWrap: 'break-word',
+    textAlign: 'center'
   },
-   cartItems: {
+  // Cart & Summary (your original styles — kept)
+  cartItems: {
     flex: "2",
     minWidth: "280px",
+    backgroundColor: "#fff",
+    padding: "20px",
+    borderRadius: "10px",
+    boxShadow: "0 2px 10px rgba(0,0,0,0.06)",
+    boxSizing: 'border-box',
+    width: '100%',
+  },
+  orderSummary: {
+    flex: "1",
+    minWidth: "450px",
     backgroundColor: "#fff",
     padding: "20px",
     borderRadius: "10px",
@@ -1469,47 +1447,12 @@ progressSteps: {
     flex: 1,
     padding: "0 8px",
   },
-   cartRow: {
+  cartRow: {
     display: "flex",
     alignItems: "center",
     padding: "12px 0",
     borderBottom: "1px solid #f0e8d5",
     flexWrap: 'wrap',
-    '@media (max-width: 768px)': {
-      flexDirection: 'column',
-      alignItems: 'flex-start',
-      gap: '10px',
-    },
-  },
-  productCol: {
-    flex: 2,
-    display: "flex",
-    alignItems: "center",
-    gap: "12px",
-    minWidth: '200px',
-    '@media (max-width: 768px)': {
-      width: '100%',
-    },
-  },
-  quantityCol: {
-    flex: 1,
-    textAlign: "center",
-    minWidth: '100px',
-    '@media (max-width: 768px)': {
-      width: '100%',
-      textAlign: 'left',
-    },
-  },
-  priceCol: {
-    flex: 1,
-    display: "flex",
-    justifyContent: "space-between",
-    alignItems: "center",
-    minWidth: '120px',
-    '@media (max-width: 768px)': {
-      width: '100%',
-      justifyContent: 'space-between',
-    },
   },
   productCol: {
     flex: 2,
@@ -1639,46 +1582,6 @@ progressSteps: {
     cursor: "pointer",
     color: "#888",
   },
-  content: {
-    display: "flex",
-    gap: "25px",
-    flexWrap: "wrap",
-    justifyContent: "space-between",
-    marginBottom: "30px",
-    width: '100%',
-    boxSizing: 'border-box',
-    '@media (max-width: 768px)': {
-      flexDirection: 'column',
-    },
-  },
-  cartItems: {
-    flex: "2",
-    minWidth: "280px",
-    backgroundColor: "#fff",
-    padding: "20px",
-    borderRadius: "10px",
-    boxShadow: "0 2px 10px rgba(0,0,0,0.06)",
-    boxSizing: 'border-box',
-    width: '100%',
-    '@media (max-width: 768px)': {
-      order: 2,
-    },
-  },
-  orderSummary: {
-    flex: "1",
-    minWidth: "450px",
-    backgroundColor: "#fff",
-    padding: "20px",
-    borderRadius: "10px",
-    boxShadow: "0 2px 10px rgba(0,0,0,0.06)",
-    boxSizing: 'border-box',
-    width: '100%',
-    '@media (max-width: 768px)': {
-      minWidth: "auto",
-      order: 1,
-    },
-  },
-
   summaryHeader: {
     display: "flex",
     justifyContent: "space-between",
@@ -1767,7 +1670,18 @@ progressSteps: {
     color: "#666",
     marginBottom: "15px",
   },
-   modalOverlay: {
+  continueBtn: {
+    padding: "10px 20px",
+    backgroundColor: "#D4AF37",
+    color: "#fff",
+    border: "none",
+    borderRadius: "6px",
+    fontSize: "14px",
+    fontWeight: "600",
+    cursor: "pointer",
+    transition: "background 0.3s",
+  },
+  modalOverlay: {
     position: 'fixed',
     top: 0,
     left: 0,
@@ -1838,56 +1752,12 @@ progressSteps: {
     fontWeight: '600',
     cursor: 'pointer',
   },
-
-  // Terms Link Style
   termsLink: {
     color: '#D4AF37',
     textDecoration: 'underline',
     cursor: 'pointer',
     fontWeight: '600',
   },
-
-  continueBtn: {
-    padding: "10px 20px",
-    backgroundColor: "#D4AF37",
-    color: "#fff",
-    border: "none",
-    borderRadius: "6px",
-    fontSize: "14px",
-    fontWeight: "600",
-    cursor: "pointer",
-    transition: "background 0.3s",
-  },
-};
-const responsiveStyles = {};
-Object.keys(styles).forEach(key => {
-  if (typeof styles[key] === 'object') {
-    responsiveStyles[key] = { ...styles[key] };
-    // Remove media queries from main style object and handle them separately
-    if (responsiveStyles[key]['@media (max-width: 768px)']) {
-      delete responsiveStyles[key]['@media (max-width: 768px)'];
-    }
-  } else {
-    responsiveStyles[key] = styles[key];
-  }
-});
-// Add media query support
-const addMediaQueries = () => {
-  const mediaQueryStyles = {};
-  
-  Object.keys(styles).forEach(key => {
-    if (typeof styles[key] === 'object' && styles[key]['@media (max-width: 768px)']) {
-      mediaQueryStyles[key] = {
-        ...styles[key],
-        '@media (max-width: 768px)': styles[key]['@media (max-width: 768px)']
-      };
-      delete styles[key]['@media (max-width: 768px)'];
-    } else {
-      mediaQueryStyles[key] = styles[key];
-    }
-  });
-  
-  return mediaQueryStyles;
 };
 
 export default Checkout;

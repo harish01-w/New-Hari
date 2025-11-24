@@ -745,7 +745,7 @@ const navLinkStyle = {
 
 // ===== STYLES =====
 const headerStyle = {
-  backgroundColor: '#fff',
+  backgroundColor: '#ffffffff',
   padding: '1rem 2rem',
   display: 'flex',
   alignItems: 'center',
@@ -939,8 +939,8 @@ const navItemButtonStyle = {
   cursor: 'pointer',
   padding: '0.5rem 0.8rem',
   fontFamily: "'Playfair Display', serif",
-  fontSize: '0.55rem',
-  fontWeight: '500',
+  fontSize: '0.60rem',
+  fontWeight: '900',
   textTransform: 'uppercase',
   letterSpacing: '1px',
   color: '#1a1a1a',

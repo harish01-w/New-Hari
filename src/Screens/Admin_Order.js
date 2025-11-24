@@ -49,10 +49,10 @@ const [isDispatching, setIsDispatching] = useState(false);
   const fetchOrderStatuses = async () => {
   try {
     const token = await localforage.getItem('jwtToken');
-    const companyId = 2; // hardcoded for now
+    const companyId = 1; // hardcoded for now
 
     const response = await axios.get(
-      `${API_BASE_URL}api/Crackers/GetOrderStatusList`,
+      `${API_BASE_URL}api/Category/GetOrderStatusList`,
       {
         headers: {
           Authorization: `Bearer ${token}`
@@ -83,7 +83,7 @@ const fetchOrders = async () => {
     const token = await localforage.getItem('jwtToken');
 
     // ✅ Added companyId=2 to query parameters
-    const url = `${API_BASE_URL}api/Crackers/GetOrdersByStatus?Id=${selectedStatusId}&companyId=2`;
+    const url = `${API_BASE_URL}api/Category/GetOrdersByStatus?Id=${selectedStatusId}&companyId=1`;
 
     const response = await axios.get(url, {
       headers: {
@@ -156,7 +156,7 @@ const generateNewPDF = async (order) => {
     const token = await localforage.getItem("jwtToken");
     // Fetch full order details
     const detailsResponse = await axios.get(
-      `${API_BASE_URL}api/Crackers/GetOrderDetailsByOrderId?OrderId=${order.orderId}&CompanyId=2`,
+      `${API_BASE_URL}api/Category/GetOrderDetailsByOrderId?OrderId=${order.orderId}&CompanyId=1`,
       {
         headers: { Authorization: `Bearer ${token}` }
       }
@@ -503,11 +503,11 @@ const handleUpdatePayment = async () => {
       PaymentDate: paymentDate
         ? new Date(paymentDate).toISOString().split("T")[0] + "T00:00:00"
         : null,
-      CompanyId: 2,
+      CompanyId: 1,
     };
 
     const response = await axios.post(
-      `${API_BASE_URL}api/Crackers/AddOrderPayment`,
+      `${API_BASE_URL}api/Category/AddOrderPayment`,
       payload,
       {
         headers: {
@@ -530,7 +530,7 @@ const handleUpdatePayment = async () => {
 
     // 🔁 Step 2: Fetch full order details for PDF
     const detailsResponse = await axios.get(
-      `${API_BASE_URL}api/Crackers/GetOrderDetailsByOrderId?OrderId=${selectedOrder.orderId}&CompanyId=2`,
+      `${API_BASE_URL}api/Category/GetOrderDetailsByOrderId?OrderId=${selectedOrder.orderId}&CompanyId=1`,
       { headers: { Authorization: `Bearer ${token}` } }
     );
 
@@ -563,11 +563,11 @@ const handleUpdatePayment = async () => {
         // ✅ 2. Upload PDF to SendInvoiceDoc
         const formData = new FormData();
         formData.append("InvoiceNo", invoiceNo);
-        formData.append("CompanyId", 2);
+        formData.append("CompanyId", 1);
         formData.append("Document", pdfBlob, `Invoice_${invoiceNo}.pdf`);
 
         const uploadResponse = await axios.post(
-          `${API_BASE_URL}api/Crackers/SendInvoiceDoc`,
+          `${API_BASE_URL}api/Category/SendInvoiceDoc`,
           formData,
           {
             headers: {
@@ -747,7 +747,7 @@ const handleDispatchOrder = async () => {
 
   try {
     const token = await localforage.getItem("jwtToken");
-    const companyId = 2;
+    const companyId = 1;
     const orderStatusID = 12;
     const payload = {
       OrderID: selectedOrder.orderId,
@@ -768,7 +768,7 @@ const handleDispatchOrder = async () => {
     };
 
     const response = await axios.post(
-      `${API_BASE_URL}api/Crackers/AddOrderPayment`,
+      `${API_BASE_URL}api/Category/AddOrderPayment`,
       payload,
       {
         headers: {
@@ -878,7 +878,7 @@ const handleSearch = async () => {
     const params = new URLSearchParams();
 
     // ✅ Hardcode CompanyId as 2
-    params.append("companyId", 2);
+    params.append("companyId", 1);
 
     // Only append phoneNumber if provided
     if (cleanedPhone) {
@@ -898,7 +898,7 @@ const handleSearch = async () => {
     // Always send selectedStatusId
     params.append("id", selectedStatusId);
 
-    const url = `${API_BASE_URL}api/Crackers/GetOverallOrders?${params.toString()}`;
+    const url = `${API_BASE_URL}api/Category/GetOverallOrders?${params.toString()}`;
     
     console.log("🔍 Searching with URL:", url); // Debug log
 
@@ -936,10 +936,10 @@ const generatePDF = async (order) => {
   try {
     setLoading(true);
     const token = await localforage.getItem('jwtToken');
-    const companyId = 2;
+    const companyId = 1;
 
     const response = await axios.get(
-      `${API_BASE_URL}api/Crackers/GetOrderDetailsByOrderId?OrderId=${order.orderId}&CompanyId=${companyId}`,
+      `${API_BASE_URL}api/Category/GetOrderDetailsByOrderId?OrderId=${order.orderId}&CompanyId=${companyId}`,
       {
         headers: {
           Authorization: `Bearer ${token}`
