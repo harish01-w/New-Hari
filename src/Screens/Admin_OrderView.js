@@ -25,7 +25,7 @@ useEffect(() => {
 
       // 1. Fetch all products
       const productRes = await axios.get(
-        `${API_BASE_URL}api/Crackers/GetProductSummary?companyId=2`,
+        `${API_BASE_URL}api/Crackers/GetProductSummary?companyId=1`,
         { headers: { Authorization: `Bearer ${token}` } }
       );
       const allProducts = productRes.data.statusCode === 200 ? productRes.data.result || [] : [];
@@ -37,7 +37,7 @@ useEffect(() => {
 
       if (id) {
         const orderRes = await axios.get(
-          `${API_BASE_URL}api/Crackers/GetOrderDetailsByOrderId?OrderId=${id}&CompanyId=2`,
+          `${API_BASE_URL}api/Category/GetOrderDetailsByOrderId?OrderId=${id}&CompanyId=1`,
           { headers: { Authorization: `Bearer ${token}` } }
         );
 
