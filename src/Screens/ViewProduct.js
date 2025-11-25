@@ -18,7 +18,7 @@ const ProductDetail = () => {
   const [wishlistLoading, setWishlistLoading] = useState(false);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [openSection, setOpenSection] = useState(null);
-  const [notification, setNotification] = useState({ show: false, message: '', type: '' });
+  const [modal, setModal] = useState({ show: false, title: '', message: '', onClose: null });
   const [wishlistItems, setWishlistItems] = useState([]);
   const [wishlistLoadingState, setWishlistLoadingState] = useState(false);
   const [cartLoading, setCartLoading] = useState(false);
@@ -92,7 +92,7 @@ const ProductDetail = () => {
     });
   };
 
-  // Fetch product data
+  // Fetch product data - FIXED TO EXTRACT DISCOUNT FIELDS
   useEffect(() => {
     const fetchProduct = async () => {
       if (!id) {
@@ -110,32 +110,87 @@ const ProductDetail = () => {
         });
 
         const data = response.data?.data || response.data;
+        console.log("Full API Response:", data); // Debug log
 
-        // Map main product with proper price handling
+        // Extract product data with proper discount handling
+        const productData = data.product || data;
+        
+        // Calculate final price based on discount
+        const originalPrice = parseFloat(productData.price || 0);
+        const discountPercentage = parseFloat(productData.discount || 0);
+        const discountAmount = parseFloat(productData.discountAmmt || 0);
+        
+        let finalPrice = originalPrice;
+        let calculatedDiscountAmount = discountAmount;
+        let calculatedDiscountPercentage = discountPercentage;
+
+        // If we have discount percentage but not amount, calculate the amount
+        if (discountPercentage > 0 && discountAmount === 0) {
+          calculatedDiscountAmount = (originalPrice * discountPercentage) / 100;
+        }
+        
+        // If we have discount amount but not percentage, calculate the percentage
+        if (discountAmount > 0 && discountPercentage === 0) {
+          calculatedDiscountPercentage = (discountAmount / originalPrice) * 100;
+        }
+
+        // Calculate final price
+        if (calculatedDiscountAmount > 0) {
+          finalPrice = originalPrice - calculatedDiscountAmount;
+        }
+
+        // Map main product with proper discount handling
         const mainProduct = {
-          id: data.product?.id || data.id,
-          name: data.product?.prodName || data.prodName || "Unnamed Product",
-          code: data.product?.prodCode || data.prodCode || "N/A",
-          price: parseFloat(data.product?.price || data.price || 0),
-          discountPrice: data.product?.discountPrice ? parseFloat(data.product.discountPrice) : null,
-          description: data.product?.description || data.description || "No description available.",
-          images: ((data.product?.imagePath || data.imagePath || "")
+          id: productData.id,
+          name: productData.prodName || "Unnamed Product",
+          code: productData.prodCode || "N/A",
+          price: originalPrice,
+          discountPrice: finalPrice,
+          discountPercentage: Math.round(calculatedDiscountPercentage),
+          discountAmount: calculatedDiscountAmount,
+          description: productData.description || "No description available.",
+          images: ((productData.imagePath || "")
             .split(",")
             .map(img => img.trim())
             .filter(img => img)),
         };
 
-        // Map related products with proper price handling
+        // Map related products with proper discount handling
         const related = Array.isArray(data.relatedProducts)
-          ? data.relatedProducts.map((item) => ({
-              id: item.id,
-              name: item.prodName || "Related Product",
-              price: parseFloat(item.price || 0),
-              discountPrice: item.discountPrice ? parseFloat(item.discountPrice) : null,
-              image: (item.imagePath || "")
-                .split(",")[0]
-                ?.trim() || getFallbackImage(),
-            }))
+          ? data.relatedProducts.map((item) => {
+              const relatedOriginalPrice = parseFloat(item.price || 0);
+              const relatedDiscountPercentage = parseFloat(item.discount || 0);
+              const relatedDiscountAmount = parseFloat(item.discountAmmt || 0);
+              
+              let relatedFinalPrice = relatedOriginalPrice;
+              let relatedCalculatedDiscountAmount = relatedDiscountAmount;
+              let relatedCalculatedDiscountPercentage = relatedDiscountPercentage;
+
+              // Calculate discounts for related products
+              if (relatedDiscountPercentage > 0 && relatedDiscountAmount === 0) {
+                relatedCalculatedDiscountAmount = (relatedOriginalPrice * relatedDiscountPercentage) / 100;
+              }
+              
+              if (relatedDiscountAmount > 0 && relatedDiscountPercentage === 0) {
+                relatedCalculatedDiscountPercentage = (relatedDiscountAmount / relatedOriginalPrice) * 100;
+              }
+
+              if (relatedCalculatedDiscountAmount > 0) {
+                relatedFinalPrice = relatedOriginalPrice - relatedCalculatedDiscountAmount;
+              }
+
+              return {
+                id: item.id,
+                name: item.prodName || "Related Product",
+                price: relatedOriginalPrice,
+                discountPrice: relatedFinalPrice,
+                discountPercentage: Math.round(relatedCalculatedDiscountPercentage),
+                discountAmount: relatedCalculatedDiscountAmount,
+                image: (item.imagePath || "")
+                  .split(",")[0]
+                  ?.trim() || getFallbackImage(),
+              };
+            })
           : [];
 
         setProduct({ ...mainProduct, related });
@@ -155,9 +210,19 @@ const ProductDetail = () => {
     setOpenSection(openSection === section ? null : section);
   };
 
+  // Custom modal function
+  const showModal = (title, message) => {
+    setModal({
+      show: true,
+      title: title,
+      message: message,
+      onClose: () => setModal({ show: false, title: '', message: '', onClose: null })
+    });
+  };
+
   const addToCart = async () => {
     if (!product || !id) {
-      showCustomNotification('Product information is missing!', 'error');
+      showModal('Error', 'Product information is missing!');
       return;
     }
 
@@ -166,7 +231,7 @@ const ProductDetail = () => {
       
       const token = await localforage.getItem("jwtToken");
       if (!token) {
-        showCustomNotification('Please login to add items to cart', 'error');
+        showModal('Login Required', 'Please login to add items to cart');
         setTimeout(() => {
           navigate("/account");
         }, 2000);
@@ -175,7 +240,7 @@ const ProductDetail = () => {
 
       const customerId = await getCustomerIdFromToken();
       if (!customerId) {
-        showCustomNotification('Please login to add items to cart', 'error');
+        showModal('Login Required', 'Please login to add items to cart');
         setTimeout(() => {
           navigate("/account");
         }, 2000);
@@ -201,20 +266,20 @@ const ProductDetail = () => {
       );
 
       if (response.data.statusCode === 200 || response.data.success) {
-        showCustomNotification(`Added ${product.name} to cart!`, 'success');
+        showModal('Success', `Added ${product.name} to cart!`);
       } else {
-        showCustomNotification('Failed to add to cart', 'error');
+        showModal('Error', 'Failed to add to cart');
       }
 
     } catch (error) {
       console.error('Add to cart error:', error);
       if (error.response?.status === 401) {
-        showCustomNotification('Please login to add items to cart', 'error');
+        showModal('Login Required', 'Please login to add items to cart');
         setTimeout(() => {
           navigate("/account");
         }, 2000);
       } else {
-        showCustomNotification('Failed to add to cart', 'error');
+        showModal('Error', 'Failed to add to cart');
       }
     } finally {
       setCartLoading(false);
@@ -224,7 +289,7 @@ const ProductDetail = () => {
   // BUY NOW function
   const handleBuyNow = async () => {
     if (!product || !id) {
-      showCustomNotification('Product information is missing!', 'error');
+      showModal('Error', 'Product information is missing!');
       return;
     }
 
@@ -233,7 +298,7 @@ const ProductDetail = () => {
       
       const token = await localforage.getItem("jwtToken");
       if (!token) {
-        showCustomNotification('Please login to proceed with purchase', 'error');
+        showModal('Login Required', 'Please login to proceed with purchase');
         setTimeout(() => {
           navigate("/account");
         }, 2000);
@@ -242,7 +307,7 @@ const ProductDetail = () => {
 
       const customerId = await getCustomerIdFromToken();
       if (!customerId) {
-        showCustomNotification('Please login to proceed with purchase', 'error');
+        showModal('Login Required', 'Please login to proceed with purchase');
         setTimeout(() => {
           navigate("/account");
         }, 2000);
@@ -268,23 +333,23 @@ const ProductDetail = () => {
       );
 
       if (response.data.statusCode === 200 || response.data.success) {
-        showCustomNotification(`Added ${product.name} to cart! Redirecting to cart...`, 'success');
+        showModal('Success', `Added ${product.name} to cart! Redirecting to cart...`);
         setTimeout(() => {
           navigate("/viewcart");
         }, 1500);
       } else {
-        showCustomNotification('Failed to add to cart', 'error');
+        showModal('Error', 'Failed to add to cart');
       }
 
     } catch (error) {
       console.error('Buy Now error:', error);
       if (error.response?.status === 401) {
-        showCustomNotification('Please login to proceed with purchase', 'error');
+        showModal('Login Required', 'Please login to proceed with purchase');
         setTimeout(() => {
           navigate("/account");
         }, 2000);
       } else {
-        showCustomNotification('Failed to proceed with purchase', 'error');
+        showModal('Error', 'Failed to proceed with purchase');
       }
     } finally {
       setCartLoading(false);
@@ -298,7 +363,7 @@ const ProductDetail = () => {
       
       const token = await localforage.getItem("jwtToken");
       if (!token) {
-        showCustomNotification('Please login to add items to cart', 'error');
+        showModal('Login Required', 'Please login to add items to cart');
         setTimeout(() => {
           navigate("/account");
         }, 2000);
@@ -307,7 +372,7 @@ const ProductDetail = () => {
 
       const customerId = await getCustomerIdFromToken();
       if (!customerId) {
-        showCustomNotification('Please login to add items to cart', 'error');
+        showModal('Login Required', 'Please login to add items to cart');
         setTimeout(() => {
           navigate("/account");
         }, 2000);
@@ -333,20 +398,20 @@ const ProductDetail = () => {
       );
 
       if (response.data.statusCode === 200 || response.data.success) {
-        showCustomNotification(`Added ${productName} to cart!`, 'success');
+        showModal('Success', `Added ${productName} to cart!`);
       } else {
-        showCustomNotification('Failed to add to cart', 'error');
+        showModal('Error', 'Failed to add to cart');
       }
 
     } catch (error) {
       console.error('Quick add to cart error:', error);
       if (error.response?.status === 401) {
-        showCustomNotification('Please login to add items to cart', 'error');
+        showModal('Login Required', 'Please login to add items to cart');
         setTimeout(() => {
           navigate("/account");
         }, 2000);
       } else {
-        showCustomNotification('Failed to add to cart', 'error');
+        showModal('Error', 'Failed to add to cart');
       }
     } finally {
       setCartLoading(false);
@@ -356,7 +421,7 @@ const ProductDetail = () => {
   const handleQuickAddToWishlist = async (productId, productName) => {
     const token = await localforage.getItem("jwtToken");
     if (!token) {
-      showCustomNotification('Please login to add items to wishlist', 'error');
+      showModal('Login Required', 'Please login to add items to wishlist');
       setTimeout(() => {
         navigate("/account");
       }, 2000);
@@ -371,7 +436,7 @@ const ProductDetail = () => {
       const companyId = getCompanyId();
 
       if (!customerId || !authToken) {
-        showCustomNotification('Please login to add items to wishlist', 'error');
+        showModal('Login Required', 'Please login to add items to wishlist');
         setTimeout(() => {
           navigate("/account");
         }, 2000);
@@ -396,38 +461,25 @@ const ProductDetail = () => {
       );
 
       if (response.data.statusCode === 200 || response.data.success) {
-        showCustomNotification(`❤️ ${productName} added to wishlist!`, 'success');
+        showModal('Success', `❤️ ${productName} added to wishlist!`);
         await fetchWishlistItems();
       } else {
-        showCustomNotification('Failed to add to wishlist', 'error');
+        showModal('Error', 'Failed to add to wishlist');
       }
 
     } catch (error) {
       console.error('Quick wishlist error:', error);
       if (error.response?.status === 401) {
-        showCustomNotification('Please login to add items to wishlist', 'error');
+        showModal('Login Required', 'Please login to add items to wishlist');
         setTimeout(() => {
           navigate("/account");
         }, 2000);
       } else {
-        showCustomNotification('Failed to add to wishlist', 'error');
+        showModal('Error', 'Failed to add to wishlist');
       }
     } finally {
       setWishlistLoading(false);
     }
-  };
-
-  // Custom notification function
-  const showCustomNotification = (message, type = 'success') => {
-    setNotification({
-      show: true,
-      message: message,
-      type: type
-    });
-    
-    setTimeout(() => {
-      setNotification({ show: false, message: '', type: '' });
-    }, 3000);
   };
 
   // Helper functions
@@ -473,7 +525,7 @@ const ProductDetail = () => {
     }
 
     if (!product || !id) {
-      showCustomNotification('Product information is missing!', 'error');
+      showModal('Error', 'Product information is missing!');
       return;
     }
 
@@ -484,7 +536,7 @@ const ProductDetail = () => {
       const authToken = await getAuthToken();
       
       if (!authToken) {
-        showCustomNotification('Please login to add items to wishlist', 'error');
+        showModal('Login Required', 'Please login to add items to wishlist');
         setTimeout(() => {
           navigate("/account");
         }, 2000);
@@ -492,7 +544,7 @@ const ProductDetail = () => {
       }
 
       if (!customerId) {
-        showCustomNotification('Please login to add items to wishlist', 'error');
+        showModal('Login Required', 'Please login to add items to wishlist');
         setTimeout(() => {
           navigate("/account");
         }, 2000);
@@ -519,7 +571,7 @@ const ProductDetail = () => {
       );
 
       if (response.data.statusCode === 200 || response.data.success) {
-        showCustomNotification('✅ Product added to wishlist successfully!', 'success');
+        showModal('Success', 'Added To Wishlist Successfully!');
         await fetchWishlistItems();
         
         const localWishlist = JSON.parse(localStorage.getItem('wishlist')) || [];
@@ -527,36 +579,35 @@ const ProductDetail = () => {
           localStorage.setItem('wishlist', JSON.stringify([...localWishlist, product]));
         }
       } else {
-        showCustomNotification('❌ ' + (response.data.message || 'Failed to add to wishlist'), 'error');
+        showModal('Error', 'Failed to add to wishlist');
       }
 
     } catch (error) {
       console.error('Error adding to wishlist:', error);
       
       if (error.response?.status === 401) {
-        showCustomNotification('Please login to add items to wishlist', 'error');
+        showModal('Login Required', 'Please login to add items to wishlist');
         setTimeout(() => {
           navigate("/account");
         }, 2000);
       } else {
-        showCustomNotification('❌ ' + (error.response?.data?.message || 'Failed to add to wishlist'), 'error');
+        showModal('Error', 'Failed to add to wishlist');
       }
     } finally {
       setWishlistLoading(false);
     }
   };
 
-  // Helper function to format price with discount display
-  const renderPrice = (price, discountPrice) => {
-    const hasDiscount = discountPrice && discountPrice < price && discountPrice > 0;
-    const discountPercentage = hasDiscount ? Math.round(((price - discountPrice) / price) * 100) : 0;
+  // IMPROVED Helper function to format price with discount display
+  const renderPrice = (price, discountPrice, discountPercentage, discountAmount) => {
+    const hasDiscount = discountPrice < price && discountPrice > 0;
     
     return (
       <div style={styles.priceContainer}>
         {hasDiscount ? (
           <>
-            <span style={styles.originalPrice}>₹{parseInt(price).toLocaleString('en-IN')}</span>
             <span style={styles.discountPrice}>₹{parseInt(discountPrice).toLocaleString('en-IN')}</span>
+            <span style={styles.originalPrice}>₹{parseInt(price).toLocaleString('en-IN')}</span>
             {discountPercentage > 0 && (
               <span style={styles.discountBadge}>
                 {discountPercentage}% OFF
@@ -646,13 +697,15 @@ const ProductDetail = () => {
               <FiHeart size={12} fill="#e74c3c" color="#e74c3c" />
             </div>
           )}
+
+        
         </div>
         
         <div style={styles.productInfo}>
           <h3 style={styles.relatedName}>{item.name}</h3>
           
           <div style={styles.priceSection}>
-            {renderPrice(item.price, item.discountPrice)}
+            {renderPrice(item.price, item.discountPrice, item.discountPercentage, item.discountAmount)}
           </div>
           
           <button 
@@ -675,14 +728,21 @@ const ProductDetail = () => {
     <>
       <Header />
       
-      {/* Custom Notification */}
-      {notification.show && (
-        <div style={{
-          ...styles.notification,
-          backgroundColor: notification.type === 'success' ? '#4CAF50' : 
-                          notification.type === 'error' ? '#f44336' : '#2196F3'
-        }}>
-          {notification.message}
+      {/* Modal Popup */}
+      {modal.show && (
+        <div style={styles.modalOverlay}>
+          <div style={styles.modal}>
+            <div style={styles.modalContent}>
+              <h3 style={styles.modalTitle}>{modal.title}</h3>
+              <p style={styles.modalMessage}>{modal.message}</p>
+              <button
+                onClick={modal.onClose}
+                style={styles.modalButton}
+              >
+                OK
+              </button>
+            </div>
+          </div>
         </div>
       )}
 
@@ -716,6 +776,7 @@ const ProductDetail = () => {
                         e.target.src = getFallbackImage();
                       }}
                     />
+                   
                   </div>
                   <div style={styles.thumbnailGrid}>
                     {product.images.map((img, i) => (
@@ -742,7 +803,10 @@ const ProductDetail = () => {
                   <h1 style={styles.productTitle}>{product.name}</h1>
                   <p style={styles.productCode}>Product Code: {product.code}</p>
                   
-                  {renderPrice(product.price, product.discountPrice)}
+                  {renderPrice(product.price, product.discountPrice, product.discountPercentage, product.discountAmount)}
+
+                 
+                
 
                   <p style={styles.description}>{product.description}</p>
 
@@ -773,27 +837,44 @@ const ProductDetail = () => {
                   </div>
 
                   <div style={styles.wishlistSection}>
-                    <button 
-                      onClick={(e) => addToWishlist(e)} 
-                      style={{
-                        ...styles.wishlistBtn,
-                        opacity: wishlistLoading ? 0.7 : 1,
-                        cursor: wishlistLoading ? 'not-allowed' : 'pointer',
-                        color: isProductInWishlist(product.id) ? '#e74c3c' : '#D4AF37'
-                      }}
-                      disabled={wishlistLoading}
-                    >
-                      {wishlistLoading ? (
-                        <>
-                          <span style={{ marginRight: '8px' }}>⏳</span>
-                          ADDING TO WISHLIST...
-                        </>
-                      ) : isProductInWishlist(product.id) ? (
-                        '❤️ ADDED TO WISHLIST'
-                      ) : (
-                        '🤍 ADD TO WISHLIST'
-                      )}
-                    </button>
+             <button 
+  onClick={(e) => addToWishlist(e)} 
+  style={{
+    ...styles.wishlistBtn,
+    opacity: wishlistLoading ? 0.7 : 1,
+    cursor: wishlistLoading ? 'not-allowed' : 'pointer',
+    color: isProductInWishlist(product.id) ? '#e74c3c' : '#D4AF37'
+  }}
+  disabled={wishlistLoading}
+>
+  {wishlistLoading ? (
+    <>
+     
+      
+    </>
+  ) : isProductInWishlist(product.id) ? (
+    <>
+      <FiHeart
+        size={18}
+        fill="#e74c3c"
+        stroke="#e74c3c"
+        style={{ marginRight: "6px" }}
+      />
+      ADDED TO WISHLIST
+    </>
+  ) : (
+    <>
+      <FiHeart
+        size={18}
+        fill="none"
+        stroke="#D4AF37"
+        style={{ marginRight: "6px" }}
+      />
+      ADD TO WISHLIST
+    </>
+  )}
+</button>
+
                     {wishlistLoading && (
                       <div style={styles.loadingText}>Please wait...</div>
                     )}
@@ -854,7 +935,7 @@ const ProductDetail = () => {
   );
 };
 
-// ✅ ELEGANT STYLES (Gold & Serif Theme) with Circular Quick Actions
+// ✅ ELEGANT STYLES (Gold & Serif Theme) with Modal Popup
 const styles = {
   page: {
     fontFamily: "'Playfair Display', serif",
@@ -869,21 +950,62 @@ const styles = {
     padding: "0 20px",
   },
 
-  notification: {
-    position: 'fixed',
-    top: '80px',
-    right: '20px',
-    color: 'white',
-    padding: '8px 12px',
-    borderRadius: '4px',
-    zIndex: 10000,
-    boxShadow: '0 2px 8px rgba(0,0,0,0.2)',
-    fontFamily: 'Arial, sans-serif',
-    fontWeight: '500',
-    fontSize: '12px',
-    backgroundColor: '#222',
-    transition: 'opacity 0.3s ease',
+  // Modal Popup Styles
+
+  modalOverlay: {
+    position: "fixed",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: "rgba(0,0,0,0.5)",
+    zIndex: 9999,
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    backdropFilter: "blur(2px)"
   },
+  modal: {
+    backgroundColor: "#fff",
+    borderRadius: "12px",
+    textAlign: "center",
+    boxShadow: "0 10px 30px rgba(0,0,0,0.15)",
+    maxWidth: "320px",
+    width: "85%",
+    animation: "fadeIn 0.3s ease-out",
+    overflow: "hidden"
+  },
+  modalContent: {
+    padding: "25px 20px",
+  },
+  modalTitle: {
+    fontSize: "18px",
+    fontWeight: "700",
+    color: "#2c2c2c",
+    margin: "0 0 12px",
+    lineHeight: "1.3"
+  },
+  modalMessage: {
+    fontSize: "14px",
+    color: "#555",
+    marginBottom: "20px",
+    lineHeight: "1.4"
+  },
+  modalButton: {
+    padding: "10px 24px",
+    backgroundColor: "#2ecc71",
+    color: "#fff",
+    border: "none",
+    borderRadius: "6px",
+    fontSize: "14px",
+    fontWeight: "600",
+    cursor: "pointer",
+    transition: "background 0.2s",
+    width: "100%",
+    maxWidth: "120px",
+    margin: "0 auto"
+  },
+
 
   breadcrumb: {
     fontSize: "13px",
@@ -917,6 +1039,7 @@ const styles = {
     flex: "1",
     minWidth: "400px",
     maxWidth: "400px",
+    position: "relative",
   },
 
   mainImageContainer: {
@@ -930,6 +1053,7 @@ const styles = {
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: "#f8f8f8",
+    position: "relative",
   },
 
   mainImage: {
@@ -937,6 +1061,20 @@ const styles = {
     height: "100%",
     objectFit: "contain",
     borderRadius: "8px",
+  },
+
+  discountMainBadge: {
+    position: "absolute",
+    top: "12px",
+    right: "12px",
+    backgroundColor: "#ff4444",
+    color: "white",
+    fontSize: "14px",
+    fontWeight: "600",
+    padding: "6px 12px",
+    borderRadius: "4px",
+    zIndex: 5,
+    boxShadow: "0 2px 8px rgba(0,0,0,0.3)",
   },
 
   thumbnailGrid: {
@@ -982,31 +1120,34 @@ const styles = {
     marginBottom: "12px",
   },
 
-  // Price Styles
+  // Enhanced Price Styles
   priceContainer: {
     display: "flex",
     alignItems: "center",
     gap: "12px",
-    marginBottom: "20px",
+    marginBottom: "12px",
     flexWrap: "wrap",
+    
   },
 
   originalPrice: {
     fontSize: "20px",
     color: "#999",
     textDecoration: "line-through",
+    fontWeight: "500",
   },
 
   discountPrice: {
     fontSize: "28px",
     fontWeight: "700",
-    color: "#D4AF37",
+    color: "#00A166",
   },
 
   normalPrice: {
     fontSize: "28px",
     fontWeight: "700",
-    color: "#D4AF37",
+    color: "#00A166",
+    
   },
 
   discountBadge: {
@@ -1016,6 +1157,17 @@ const styles = {
     fontWeight: "600",
     padding: "4px 8px",
     borderRadius: "4px",
+  },
+
+  discountInfo: {
+    marginBottom: "16px",
+  },
+
+  discountSavings: {
+    fontSize: "14px",
+    color: "#ff4444",
+    fontWeight: "600",
+    fontStyle: "italic",
   },
 
   description: {
@@ -1059,18 +1211,20 @@ const styles = {
     marginBottom: "20px",
   },
 
-  wishlistBtn: {
-    background: "none",
-    border: "none",
-    fontSize: "15px",
-    cursor: "pointer",
-    fontWeight: "600",
-    display: "flex",
-    alignItems: "center",
-    gap: "6px",
-    padding: "8px 0",
-    transition: "color 0.3s",
-  },
+ wishlistBtn: {
+  background: "none",
+  border: "none",
+  fontSize: "15px",
+  cursor: "pointer",
+  fontWeight: "600",
+  display: "flex",
+  alignItems: "center",
+  gap: "6px",
+  padding: "8px 0",
+  transition: "color 0.3s",
+  // Add this to make the heart outline
+  color: "#D4AF37", // default color for outline heart
+},
 
   loadingText: {
     fontSize: "12px",
@@ -1153,6 +1307,20 @@ const styles = {
     transition: "transform 0.3s ease",
   },
 
+  discountCornerBadge: {
+    position: "absolute",
+    top: "12px",
+    right: "12px",
+    backgroundColor: "#ff4444",
+    color: "white",
+    fontSize: "11px",
+    fontWeight: "600",
+    padding: "4px 8px",
+    borderRadius: "4px",
+    zIndex: 5,
+    boxShadow: "0 2px 6px rgba(0,0,0,0.2)",
+  },
+
   productInfo: {
     padding: "16px",
     textAlign: "center",
@@ -1171,7 +1339,13 @@ const styles = {
   },
 
   priceSection: {
-    marginBottom: "15px",
+      display: "flex",
+    alignItems: "center",
+    gap: "12px",
+    marginBottom: "12px",
+    flexWrap: "wrap",
+     justifyContent: "center",
+  
   },
 
   relatedBuyBtn: {
@@ -1218,11 +1392,6 @@ const styles = {
     width: "44px",
     height: "44px",
     boxShadow: "0 4px 12px rgba(0,0,0,0.15)",
-    '&:hover': {
-      backgroundColor: "#D4AF37",
-      color: "white",
-      transform: "scale(1.1)",
-    }
   },
 
   wishlistBadge: {
@@ -1240,6 +1409,45 @@ const styles = {
     zIndex: 5,
   },
 };
+
+// Add CSS animations for modal
+const modalAnimations = `
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes slideIn {
+  from {
+    opacity: 0;
+    transform: translateY(-50px) scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.modal-button:hover {
+  background-color: #c19b2e !important;
+  transform: translateY(-2px) !important;
+}
+`;
+
+// Inject modal animations
+const styleSheet = document.styleSheets[0];
+if (styleSheet) {
+  const rules = modalAnimations.split('}');
+  rules.forEach(rule => {
+    if (rule.trim()) {
+      styleSheet.insertRule(rule + '}', styleSheet.cssRules.length);
+    }
+  });
+}
 
 // Add hover effects
 const hoverStyles = `
@@ -1261,10 +1469,15 @@ const hoverStyles = `
     backgroundColor: '#D4AF37';
     color: '#fff';
   }
+  
+  .quick-action-btn:hover {
+    backgroundColor: '#D4AF37';
+    color: 'white';
+    transform: scale(1.1);
+  }
 `;
 
 // Inject hover styles
-const styleSheet = document.styleSheets[0];
 if (styleSheet) {
   const rules = hoverStyles.split('}');
   rules.forEach(rule => {

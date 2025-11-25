@@ -1,5 +1,3 @@
-
-
 import React, { useState, useMemo, useEffect } from "react";
 import { useLocation, useNavigate, Link } from "react-router-dom";
 import Header from './HeaderLayouts';
@@ -18,7 +16,7 @@ const KanchipuramPattuSarees = () => {
   // Parse categoryId from URL query
   const getCategoryIdFromUrl = () => {
     const params = new URLSearchParams(location.search);
-    return params.get('categoryId') || '20'; // fallback to 13 if not provided
+    return params.get('categoryId') || '20'; // fallback to 20 if not provided
   };
 
   const [categoryId] = useState(getCategoryIdFromUrl());
@@ -211,21 +209,22 @@ const KanchipuramPattuSarees = () => {
           const firstImage = images[0] || "https://via.placeholder.com/300/e0e0e0/999999?text=No+Image";
 
           let discount = null;
+          let discountAmount = null;
           let displayPrice = String(item.price ?? 0);
           let originalPrice = null;
 
-          if (item.discountPrice !== null && 
-              item.discountPrice !== undefined && 
-              item.price !== null && 
-              item.price !== undefined && 
-              item.price > 0 && 
-              item.discountPrice < item.price) {
+          // Use the discountAmnt field directly from API
+          if (item.discountAmnt !== null && item.discountAmnt !== undefined && item.discountAmnt > 0) {
+            discountAmount = item.discountAmnt;
             
-            const discountPercent = Math.round(((item.price - item.discountPrice) / item.price) * 100);
-            if (discountPercent >= 1) {
-              discount = `${discountPercent}% OFF`;
-              displayPrice = String(item.discountPrice);
-              originalPrice = String(item.price);
+            // Calculate discount percentage
+            if (item.price > 0) {
+              const discountPercent = Math.round((discountAmount / item.price) * 100);
+              if (discountPercent >= 1) {
+                discount = `${discountPercent}% OFF`;
+                displayPrice = String(item.price - discountAmount);
+                originalPrice = String(item.price);
+              }
             }
           }
 
@@ -235,6 +234,7 @@ const KanchipuramPattuSarees = () => {
             price: displayPrice,
             originalPrice: originalPrice,
             discount: discount,
+            discountAmount: discountAmount, // Use the discount amount from API
             image: firstImage,
           };
         });
@@ -439,72 +439,70 @@ const KanchipuramPattuSarees = () => {
         <div style={contentWrapper}>
           {/* Left Filter Panel */}
           <div style={filterSidebar}>
-           {/* Price Range Slider */}
-<h3 style={filterTitle}>Price</h3>
-<div style={{ padding: '1rem 0.5rem' }}>
-  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '1rem' }}>
-    <span style={{ fontSize: '0.9rem', color: '#555' }}>₹{priceRange.min.toLocaleString('en-IN')}</span>
-    <span style={{ fontSize: '0.9rem', color: '#555' }}>to</span>
-    <span style={{ fontSize: '0.9rem', color: '#555' }}>₹{priceRange.max.toLocaleString('en-IN')}</span>
-  </div>
+            {/* Price Range Slider */}
+            <h3 style={filterTitle}>Price</h3>
+            <div style={{ padding: '1rem 0.5rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '1rem' }}>
+                <span style={{ fontSize: '0.9rem', color: '#555' }}>₹{priceRange.min.toLocaleString('en-IN')}</span>
+                <span style={{ fontSize: '0.9rem', color: '#555' }}>to</span>
+                <span style={{ fontSize: '0.9rem', color: '#555' }}>₹{priceRange.max.toLocaleString('en-IN')}</span>
+              </div>
 
-  {/* RC Slider */}
-  <Slider
-    range
-    min={globalPriceRange.min}
-    max={globalPriceRange.max}
-    value={[priceRange.min, priceRange.max]}
-    onChange={(value) => setPriceRange({ min: value[0], max: value[1] })}
-    trackStyle={{ backgroundColor: '#F4D03F', height: '6px' }}
-    handleStyle={{
-      borderColor: '#F4D03F',
-      backgroundColor: 'white',
-      width: '20px',
-      height: '20px',
-      marginTop: '-7px',
-      boxShadow: '0 2px 8px rgba(0,0,0,0.2)'
-    }}
-    railStyle={{ backgroundColor: '#ddd', height: '6px' }}
-    dotStyle={{ display: 'none' }}
-    step={10} // optional: snap to multiples of 10
-  />
-</div>
+              {/* RC Slider */}
+              <Slider
+                range
+                min={globalPriceRange.min}
+                max={globalPriceRange.max}
+                value={[priceRange.min, priceRange.max]}
+                onChange={(value) => setPriceRange({ min: value[0], max: value[1] })}
+                trackStyle={{ backgroundColor: '#F4D03F', height: '6px' }}
+                handleStyle={{
+                  borderColor: '#F4D03F',
+                  backgroundColor: 'white',
+                  width: '20px',
+                  height: '20px',
+                  marginTop: '-7px',
+                  boxShadow: '0 2px 8px rgba(0,0,0,0.2)'
+                }}
+                railStyle={{ backgroundColor: '#ddd', height: '6px' }}
+                dotStyle={{ display: 'none' }}
+                step={10} // optional: snap to multiples of 10
+              />
+            </div>
 
-{/* Color Filter */}
-<h3 style={filterTitle}>Color</h3>
-<div style={colorGrid}>
-  {['#ffc0cb', '#e6e6fa', '#93c572', '#ffdb58', '#8b0000', '#4b0082', '#000000', '#ffffff', '#ffff00', '#99cc00', '#ff6600', '#0066cc', '#00cc99'].map((color, i) => (
-    <div
-      key={i}
-      style={{
-        ...colorDot,
-        backgroundColor: color,
-        border: selectedColor === color ? '2px solid #F4D03F' : '2px solid transparent'
-      }}
-      onClick={() => setSelectedColor(selectedColor === color ? null : color)}
-    />
-  ))}
-</div>
+            {/* Color Filter */}
+            <h3 style={filterTitle}>Color</h3>
+            <div style={colorGrid}>
+              {['#ffc0cb', '#e6e6fa', '#93c572', '#ffdb58', '#8b0000', '#4b0082', '#000000', '#ffffff', '#ffff00', '#99cc00', '#ff6600', '#0066cc', '#00cc99'].map((color, i) => (
+                <div
+                  key={i}
+                  style={{
+                    ...colorDot,
+                    backgroundColor: color,
+                    border: selectedColor === color ? '2px solid #F4D03F' : '2px solid transparent'
+                  }}
+                  onClick={() => setSelectedColor(selectedColor === color ? null : color)}
+                />
+              ))}
+            </div>
 
-{/* Clear Filters Button */}
-<button
-  onClick={clearFilters}
-  style={{
-    width: '100%',
-    padding: '0.6rem',
-    backgroundColor: '#f8f9fa',
-    border: '1px solid #ddd',
-    borderRadius: '8px',
-    color: '#e74c3c',
-    fontWeight: '600',
-    cursor: 'pointer',
-    marginTop: '1.5rem'
-  }}
->
-  Clear Filters
-</button>
-
-           
+            {/* Clear Filters Button */}
+            <button
+              onClick={clearFilters}
+              style={{
+                width: '100%',
+                padding: '0.6rem',
+                backgroundColor: '#f8f9fa',
+                border: '1px solid #ddd',
+                borderRadius: '8px',
+                color: '#e74c3c',
+                fontWeight: '600',
+                cursor: 'pointer',
+                marginTop: '1.5rem'
+              }}
+            >
+              Clear Filters
+            </button>
           </div>
 
           {/* Right Product Grid */}
@@ -559,9 +557,9 @@ const KanchipuramPattuSarees = () => {
                             transform: isHovered ? 'scale(1.08)' : 'scale(1)'
                           }}
                         />
-                        {product.discount && (
-                          <div style={discountBadge}>{product.discount}</div>
-                        )}
+                        
+                        {/* Discount Badge with Amount */}
+                     
                         
                         {isInWishlist && !isClicked && !isHovered && (
                           <div style={wishlistHeartIcon}>
@@ -615,12 +613,19 @@ const KanchipuramPattuSarees = () => {
                       </div>
                       <div style={productInfo}>
                         <h4 style={productName}>{product.name}</h4>
-                        <div style={priceWrapper}>
-                          <span style={productPrice}>₹{parseInt(product.price).toLocaleString('en-IN')}</span>
-                          {product.originalPrice && (
-                            <span style={originalPrice}>₹{parseInt(product.originalPrice).toLocaleString('en-IN')}</span>
-                          )}
-                        </div>
+                     <div style={priceWrapper}>
+  <span style={productPrice}>₹{parseInt(product.price).toLocaleString('en-IN')}</span>
+  {product.originalPrice && (
+    <>
+      <span style={originalPrice}>₹{parseInt(product.originalPrice).toLocaleString('en-IN')}</span>
+      {product.discount && (
+        <div style={discountBadgeSmall}>
+          {product.discount}
+        </div>
+      )}
+    </>
+  )}
+</div>
                       </div>
                     </div>
                   </Link>
@@ -718,6 +723,16 @@ const KanchipuramPattuSarees = () => {
 };
 
 // ===== STYLES =====
+const discountBadgeSmall = {
+  backgroundColor: '#E74C3C',
+  color: 'white',
+  padding: '2px 6px',
+  borderRadius: '4px',
+  fontSize: '0.75rem',
+  fontWeight: '700',
+  marginLeft: '8px',
+  display: 'inline-block',
+};
 const pageContainer = {
   maxWidth: '100%',
   marginTop:'0px',
@@ -841,6 +856,45 @@ const productImage = {
   transition: 'transform 0.5s cubic-bezier(0.25, 0.46, 0.45, 0.94)',
 };
 
+const discountBadge = {
+  position: 'absolute',
+  top: '16px',
+  right: '16px',
+  background: '#E74C3C',
+  color: 'white',
+  padding: '8px 10px',
+  borderRadius: '6px',
+  fontSize: '0.8rem',
+  fontWeight: '700',
+  zIndex: 2,
+  boxShadow: '0 2px 6px rgba(0,0,0,0.2)',
+  display: 'flex',
+  flexDirection: 'column',
+  alignItems: 'center',
+  gap: '2px',
+  minWidth: '70px',
+};
+
+const discountPercentage = {
+  fontSize: '0.85rem',
+  fontWeight: '700',
+  lineHeight: 1.2,
+};
+
+const discountAmountText = {
+  fontSize: '0.7rem',
+  fontWeight: '600',
+  opacity: 0.9,
+  lineHeight: 1.1,
+};
+
+const youSaveText = {
+  fontSize: '0.85rem',
+  color: '#27ae60',
+  fontWeight: '600',
+  marginTop: '4px',
+};
+
 const wishlistHeartIcon = {
   position: 'absolute',
   top: '16px',
@@ -889,20 +943,6 @@ const loadingSpinner = {
   animation: 'spin 1s linear infinite',
 };
 
-const discountBadge = {
-  position: 'absolute',
-  top: '16px',
-  right: '16px',
-  background: '#E74C3C',
-  color: 'white',
-  padding: '6px 12px',
-  borderRadius: '6px',
-  fontSize: '0.85rem',
-  fontWeight: '700',
-  zIndex: 2,
-  boxShadow: '0 2px 6px rgba(0,0,0,0.2)',
-};
-
 const productInfo = {
   padding: '1.3rem 1rem 1.2rem',
   textAlign: 'center',
@@ -927,7 +967,7 @@ const priceWrapper = {
 const productPrice = {
   fontSize: '1.25rem',
   fontWeight: '800',
-  color: '#F4D03F',
+  color: '#00A166',
 };
 
 const originalPrice = {
