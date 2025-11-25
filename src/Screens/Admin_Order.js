@@ -1225,12 +1225,12 @@ const parseWithoutCommas = (value) => {
           <table style={styles.table}>
             <thead>
           <tr>
-            <th style={styles.th}>S.No</th>
+           <th style={{ ...styles.th, ...styles.snoColumn }}>S.No</th>
             <th style={styles.th}>Order No</th>
             <th style={styles.th}>Order Date</th>
             <th style={styles.th}>Customer Name</th>
             <th style={styles.th}>Phone Number</th>
-            <th style={styles.th}>Address</th>
+           <th style={{ ...styles.th, width: "25%" }}>Address</th>
             {selectedStatusId === -1 && <th style={styles.th}>Status</th>} {/* Only show for All Orders */}
              <th style={styles.th}>Payment Amount</th>
             <th style={styles.th}>Action</th>
@@ -1255,11 +1255,11 @@ const parseWithoutCommas = (value) => {
                     <td style={styles.tdCenter}>{index + 1}</td>
                     <td style={styles.tdCenter}>
                       <span style={{ 
-                        backgroundColor: "#dee2e4ff",
+                        backgroundColor: "#D4AF37",
                         padding: "4px 8px",
                         borderRadius: "4px",
                         fontWeight: "bold",
-                        color: "rgb(128, 0, 0)"
+                        color: "rgba(0, 0, 0, 1)"
                       }}>
                         {order.orderId || `ORD${String(order.id).padStart(3, '0')}`}
                       </span>
@@ -1276,12 +1276,12 @@ const parseWithoutCommas = (value) => {
                   {selectedStatusId === -1 && (
           <td style={styles.tdCenter}>
             <span style={{
-              backgroundColor: order.orderStatusID === 11 ? "#fff3cd" : 
-                           order.orderStatusID === 10 ? "#cce5ff" : 
-                           order.orderStatusID === 12 ? "#d4edda" : "#f8d7da",
-              color: order.orderStatusID === 11 ? "#856404" : 
-                     order.orderStatusID === 10 ? "#004085" : 
-                     order.orderStatusID === 12 ? "#155724" : "#721c24",
+              backgroundColor: order.orderStatusID === 1 ? "#fff3cd" : 
+                           order.orderStatusID === 2 ? "#cce5ff" : 
+                           order.orderStatusID === 3 ? "#d4edda" : "#f8d7da",
+              color: order.orderStatusID === 1 ? "#856404" : 
+                     order.orderStatusID === 2 ? "#004085" : 
+                     order.orderStatusID === 3 ? "#155724" : "#721c24",
               padding: "4px 8px",
               borderRadius: "10px",
               fontSize: "12px",
@@ -1692,7 +1692,7 @@ const parseWithoutCommas = (value) => {
       fontSize: "24px",
       fontWeight: "700",
       color: "#1a1a1a",
-      marginBottom: "24px",
+      marginBottom: "5px",
       fontFamily: "'Playfair Display', serif",
       textAlign: "center",
     },
@@ -1701,13 +1701,13 @@ const parseWithoutCommas = (value) => {
       flexWrap: "wrap",
       gap: "12px",
       justifyContent: "center",
-      padding: "16px",
+      padding: "14px",
       backgroundColor: "rgba(255, 255, 255, 0.85)",
       backdropFilter: "blur(6px)",
       WebkitBackdropFilter: "blur(6px)",
       borderRadius: "12px",
       border: "1px solid rgba(212, 175, 55, 0.2)",
-      marginBottom: "24px",
+      marginBottom: "15px",
       boxShadow: "0 4px 12px rgba(0,0,0,0.06)",
     },
     statusButton: (isActive, color) => ({
@@ -1723,128 +1723,149 @@ const parseWithoutCommas = (value) => {
       fontFamily: "'Montserrat', sans-serif",
       boxShadow: isActive ? "0 2px 6px rgba(212, 175, 55, 0.3)" : "none",
     }),
-    filterContainer: {
-      backgroundColor: "rgba(255, 255, 255, 0.85)",
-      backdropFilter: "blur(6px)",
-      WebkitBackdropFilter: "blur(6px)",
-      borderRadius: "12px",
-      padding: "20px",
-      marginBottom: "24px",
-      boxShadow: "0 4px 12px rgba(0,0,0,0.06)",
-      border: "1px solid rgba(212, 175, 55, 0.2)",
-    },
-    filterRow: {
-      display: "flex",
-      flexWrap: "wrap",
-      gap: "20px",
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    filterGroup: {
-      display: "flex",
-      flexDirection: "column",
-      gap: "6px",
-      flex: "1",
-      minWidth: "180px",
-    },
-    filterLabel: {
-      fontWeight: "600",
-      fontSize: "14px",
-      color: "#333",
-      fontFamily: "'Lora', serif",
-    },
-    input: {
-      width: "100%",
-      padding: "10px 12px",
-      fontSize: "14px",
-      borderRadius: "8px",
-      border: "1px solid rgba(212, 175, 55, 0.3)",
-      backgroundColor: "rgba(255, 255, 255, 0.95)",
-      fontFamily: "'Lora', serif",
-      color: "#1a1a1a",
-      boxSizing: "border-box",
-    },
-    buttonGroup: {
-      display: "flex",
-      gap: "12px",
-      justifyContent: "center",
-      marginTop: "8px",
-    },
-    searchButton: {
-      padding: "10px 20px",
-      backgroundColor: "#D4AF37",
-      color: "#000",
-      border: "none",
-      borderRadius: "28px",
-      fontSize: "15px",
-      fontWeight: "700",
-      fontFamily: "'Montserrat', sans-serif",
-      cursor: "pointer",
-      transition: "all 0.3s ease",
-      boxShadow: "0 4px 12px rgba(212, 175, 55, 0.3)",
-      minWidth: "100px",
-    },
-    resetButton: {
-      padding: "10px 20px",
-      backgroundColor: "#6c757d",
-      color: "white",
-      border: "none",
-      borderRadius: "28px",
-      fontSize: "15px",
-      fontWeight: "600",
-      fontFamily: "'Montserrat', sans-serif",
-      cursor: "pointer",
-    },
-    tableContainer: {
-      backgroundColor: "rgba(255, 255, 255, 0.85)",
-      backdropFilter: "blur(6px)",
-      WebkitBackdropFilter: "blur(6px)",
-      borderRadius: "12px",
-      overflow: "hidden",
-      boxShadow: "0 6px 20px rgba(0, 0, 0, 0.08)",
-      border: "1px solid rgba(212, 175, 55, 0.2)",
-    },
-    table: {
-      width: "100%",
-      borderCollapse: "collapse",
-      fontFamily: "'Lora', serif",
-    },
-    th: {
-      backgroundColor: "#D4AF37",
-      color: "#000",
-      textAlign: "center",
-      fontSize: "15px",
-      fontWeight: "700",
-      padding: "14px 12px",
-      fontFamily: "'Playfair Display', serif",
-    },
-    td: {
-      padding: "12px",
-      textAlign: "left",
-      fontSize: "14px",
-      border: "1px solid rgba(212, 175, 55, 0.15)",
-      backgroundColor: "#fff",
-    },
-    tdRight: {
-      padding: "12px",
-      textAlign: "right",
-      fontSize: "14px",
-      border: "1px solid rgba(212, 175, 55, 0.15)",
-      backgroundColor: "#fff",
-    },
-    tdCenter: {
-      textAlign: "center",
-      padding: "12px",
-      fontSize: "14px",
-      border: "1px solid rgba(212, 175, 55, 0.15)",
-      backgroundColor: "#fff",
-    },
-    addressCell: {
-      maxWidth: "180px",
-      whiteSpace: "normal",
-      wordWrap: "break-word",
-      lineHeight: "1.4",
-    },
+   filterContainer: {
+  backgroundColor: "rgba(255, 255, 255, 0.85)",
+  backdropFilter: "blur(6px)",
+  WebkitBackdropFilter: "blur(6px)",
+  borderRadius: "12px",
+  padding: "16px", // 👈 Reduced from 20px
+  marginBottom: "20px", // Optional: slightly reduce bottom margin
+  boxShadow: "0 4px 12px rgba(0,0,0,0.06)",
+  border: "1px solid rgba(212, 175, 55, 0.2)",
+},
+filterRow: {
+  display: "flex",
+  flexWrap: "nowrap", // 👈 Prevent wrapping on small screens (optional)
+  gap: "12px", // 👈 Reduced gap between fields
+  alignItems: "center",
+  justifyContent: "center",
+},
+filterGroup: {
+  display: "flex",
+  flexDirection: "column",
+  gap: "4px", // 👈 Reduced from 6px (space between label & input)
+  flex: 1,
+  minWidth: "160px", // 👈 Slightly smaller to fit better
+},
+filterLabel: {
+  fontWeight: "600",
+  fontSize: "13px", // 👈 Optional: slightly smaller
+  color: "#333",
+  fontFamily: "'Lora', serif",
+  lineHeight: "1", // Prevent extra spacing
+},
+input: {
+  width: "100%",
+  padding: "8px 10px", // 👈 Reduced from 10px 12px
+  fontSize: "14px",
+  borderRadius: "6px", // Optional: slightly smaller radius
+  border: "1px solid rgba(212, 175, 55, 0.3)",
+  backgroundColor: "rgba(255, 255, 255, 0.95)",
+  fontFamily: "'Lora', serif",
+  color: "#1a1a1a",
+  boxSizing: "border-box",
+},
+buttonGroup: {
+  display: "flex",
+  gap: "10px", // 👈 Reduced from 12px
+  justifyContent: "center",
+  // Removed marginTop to align buttons with inputs
+  alignSelf: "flex-end", // Align with input height
+  paddingBottom: "4px", // Compensate for label height difference
+},
+searchButton: {
+  padding: "8px 16px", // 👈 Reduced vertical padding
+  backgroundColor: "#D4AF37",
+  color: "#000",
+  border: "none",
+  borderRadius: "24px", // Slightly smaller
+  fontSize: "14px", // Optional
+  fontWeight: "700",
+  fontFamily: "'Montserrat', sans-serif",
+  cursor: "pointer",
+  transition: "all 0.3s ease",
+  boxShadow: "0 3px 8px rgba(212, 175, 55, 0.3)", // Slightly softer
+  minWidth: "90px", // Slightly smaller
+},
+resetButton: {
+  padding: "8px 16px", // 👈 Reduced
+  backgroundColor: "#6c757d",
+  color: "white",
+  border: "none",
+  borderRadius: "24px",
+  fontSize: "14px",
+  fontWeight: "600",
+  fontFamily: "'Montserrat', sans-serif",
+  cursor: "pointer",
+},
+  tableContainer: {
+  backgroundColor: "rgba(255, 255, 255, 0.85)",
+  backdropFilter: "blur(6px)",
+  WebkitBackdropFilter: "blur(6px)",
+  borderRadius: "12px",
+  overflow: "hidden",
+  boxShadow: "0 6px 20px rgba(234, 236, 112, 0.08)",
+  border: "1px solid #f8ea8fff", // Optional: black border around container
+  maxHeight: "300px",
+  overflowY: "auto",
+  position: "relative",
+},
+table: {
+  width: "100%",
+  borderCollapse: "collapse", // 👈 Ensures clean borders
+  fontFamily: "'Lora', serif",
+  tableLayout: "fixed",
+},
+th: {
+  backgroundColor: "#D4AF37",
+  color: "#000",
+  textAlign: "center",
+  fontSize: "14px",
+  fontWeight: "600",
+  padding: "14px 12px",
+  fontFamily: "'Playfair Display', serif",
+  position: "sticky",
+  top: 0,
+  zIndex: 10,
+  border: "1px solid #d4d473ff", // 👈 Black border for header cells
+},
+td: {
+  padding: "12px",
+  textAlign: "left",
+  fontSize: "14px",
+  border: "1px solid #ded86aff", // 👈 Black border for body cells
+  backgroundColor: "#fff",
+},
+tdRight: {
+  padding: "12px",
+  textAlign: "right",
+  fontSize: "14px",
+  border: "1px solid #dad860ff",
+  backgroundColor: "#fff",
+},
+tdCenter: {
+  textAlign: "center",
+  padding: "12px",
+  fontSize: "14px",
+  border: "1px solid #e7de7dff",
+  backgroundColor: "#fff",
+},
+// 👇 Reduce S.No column width
+snoColumn: {
+  width: "5%", // Was likely ~10-15%, now narrow
+  whiteSpace: "nowrap",
+},
+// 👇 Increase Address column width
+addressCell: {
+  width: "25%", // Adjust as needed (was auto/min-content)
+  whiteSpace: "normal",
+  wordWrap: "break-word",
+  lineHeight: "1.4",
+  padding: "12px",
+  fontSize: "14px",
+  border: "1px solid #d4bb60ff",
+  backgroundColor: "#fff",
+},
     actionContainer: {
       display: "flex",
       justifyContent: "center",
