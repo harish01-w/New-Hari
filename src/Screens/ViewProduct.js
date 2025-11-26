@@ -5,7 +5,7 @@ import Footer from '../Screens/FooterLayouts';
 import axios from "axios";
 import API_BASE_URL from "./apiConfig"; 
 import localforage from "localforage";
-import { FiEye, FiShoppingBag, FiHeart, FiArrowLeft } from "react-icons/fi";
+import { FiEye, FiShoppingBag, FiHeart, FiArrowLeft, FiCheck, FiX } from "react-icons/fi";
 
 const ProductDetail = () => {
   const { id } = useParams();
@@ -18,7 +18,14 @@ const ProductDetail = () => {
   const [wishlistLoading, setWishlistLoading] = useState(false);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [openSection, setOpenSection] = useState(null);
-  const [modal, setModal] = useState({ show: false, title: '', message: '', onClose: null });
+  const [modal, setModal] = useState({ 
+    show: false, 
+    title: '', 
+    message: '', 
+    type: 'success', // 'success', 'error', 'info'
+    autoClose: true,
+    duration: 1000 
+  });
   const [wishlistItems, setWishlistItems] = useState([]);
   const [wishlistLoadingState, setWishlistLoadingState] = useState(false);
   const [cartLoading, setCartLoading] = useState(false);
@@ -89,6 +96,36 @@ const ProductDetail = () => {
     return wishlistItems.some(wishlistItem => {
       const wishlistProductId = parseInt(wishlistItem);
       return wishlistProductId === productIdNum;
+    });
+  };
+
+  // Enhanced modal function with auto-close
+  const showModal = (title, message, type = 'success', autoClose = true, duration = 3000) => {
+    setModal({
+      show: true,
+      title: title,
+      message: message,
+      type: type,
+      autoClose: autoClose,
+      duration: duration
+    });
+
+    // Auto close after specified duration
+    if (autoClose) {
+      setTimeout(() => {
+        hideModal();
+      }, duration);
+    }
+  };
+
+  const hideModal = () => {
+    setModal({ 
+      show: false, 
+      title: '', 
+      message: '', 
+      type: 'success',
+      autoClose: true,
+      duration: 3000 
     });
   };
 
@@ -210,19 +247,9 @@ const ProductDetail = () => {
     setOpenSection(openSection === section ? null : section);
   };
 
-  // Custom modal function
-  const showModal = (title, message) => {
-    setModal({
-      show: true,
-      title: title,
-      message: message,
-      onClose: () => setModal({ show: false, title: '', message: '', onClose: null })
-    });
-  };
-
   const addToCart = async () => {
     if (!product || !id) {
-      showModal('Error', 'Product information is missing!');
+      showModal('Error', 'Product information is missing!', 'error');
       return;
     }
 
@@ -231,7 +258,7 @@ const ProductDetail = () => {
       
       const token = await localforage.getItem("jwtToken");
       if (!token) {
-        showModal('Login Required', 'Please login to add items to cart');
+        showModal('Login Required', 'Please login to add items to cart', 'error');
         setTimeout(() => {
           navigate("/account");
         }, 2000);
@@ -240,7 +267,7 @@ const ProductDetail = () => {
 
       const customerId = await getCustomerIdFromToken();
       if (!customerId) {
-        showModal('Login Required', 'Please login to add items to cart');
+        showModal('Login Required', 'Please login to add items to cart', 'error');
         setTimeout(() => {
           navigate("/account");
         }, 2000);
@@ -266,20 +293,20 @@ const ProductDetail = () => {
       );
 
       if (response.data.statusCode === 200 || response.data.success) {
-        showModal('Success', `Added ${product.name} to cart!`);
+        showModal( `Added ${product.name} to cart!`);
       } else {
-        showModal('Error', 'Failed to add to cart');
+        showModal('Error', 'Failed to add to cart', 'error');
       }
 
     } catch (error) {
       console.error('Add to cart error:', error);
       if (error.response?.status === 401) {
-        showModal('Login Required', 'Please login to add items to cart');
+        showModal('Login Required', 'Please login to add items to cart', 'error');
         setTimeout(() => {
           navigate("/account");
         }, 2000);
       } else {
-        showModal('Error', 'Failed to add to cart');
+        showModal('Error', 'Failed to add to cart', 'error');
       }
     } finally {
       setCartLoading(false);
@@ -289,7 +316,7 @@ const ProductDetail = () => {
   // BUY NOW function
   const handleBuyNow = async () => {
     if (!product || !id) {
-      showModal('Error', 'Product information is missing!');
+      showModal('Error', 'Product information is missing!', 'error');
       return;
     }
 
@@ -298,7 +325,7 @@ const ProductDetail = () => {
       
       const token = await localforage.getItem("jwtToken");
       if (!token) {
-        showModal('Login Required', 'Please login to proceed with purchase');
+        showModal('Login Required', 'Please login to proceed with purchase', 'error');
         setTimeout(() => {
           navigate("/account");
         }, 2000);
@@ -307,7 +334,7 @@ const ProductDetail = () => {
 
       const customerId = await getCustomerIdFromToken();
       if (!customerId) {
-        showModal('Login Required', 'Please login to proceed with purchase');
+        showModal('Login Required', 'Please login to proceed with purchase', 'error');
         setTimeout(() => {
           navigate("/account");
         }, 2000);
@@ -333,23 +360,23 @@ const ProductDetail = () => {
       );
 
       if (response.data.statusCode === 200 || response.data.success) {
-        showModal('Success', `Added ${product.name} to cart! Redirecting to cart...`);
+        showModal(`Added ${product.name} to cart! Redirecting to cart...`);
         setTimeout(() => {
           navigate("/viewcart");
         }, 1500);
       } else {
-        showModal('Error', 'Failed to add to cart');
+        showModal('Error', 'Failed to add to cart', 'error');
       }
 
     } catch (error) {
       console.error('Buy Now error:', error);
       if (error.response?.status === 401) {
-        showModal('Login Required', 'Please login to proceed with purchase');
+        showModal('Login Required', 'Please login to proceed with purchase', 'error');
         setTimeout(() => {
           navigate("/account");
         }, 2000);
       } else {
-        showModal('Error', 'Failed to proceed with purchase');
+        showModal('Error', 'Failed to proceed with purchase', 'error');
       }
     } finally {
       setCartLoading(false);
@@ -363,7 +390,7 @@ const ProductDetail = () => {
       
       const token = await localforage.getItem("jwtToken");
       if (!token) {
-        showModal('Login Required', 'Please login to add items to cart');
+        showModal('Login Required', 'Please login to add items to cart', 'error');
         setTimeout(() => {
           navigate("/account");
         }, 2000);
@@ -372,7 +399,7 @@ const ProductDetail = () => {
 
       const customerId = await getCustomerIdFromToken();
       if (!customerId) {
-        showModal('Login Required', 'Please login to add items to cart');
+        showModal('Login Required', 'Please login to add items to cart', 'error');
         setTimeout(() => {
           navigate("/account");
         }, 2000);
@@ -398,20 +425,20 @@ const ProductDetail = () => {
       );
 
       if (response.data.statusCode === 200 || response.data.success) {
-        showModal('Success', `Added ${productName} to cart!`);
+        showModal( `Added ${productName} to cart!`);
       } else {
-        showModal('Error', 'Failed to add to cart');
+        showModal('Error', 'Failed to add to cart', 'error');
       }
 
     } catch (error) {
       console.error('Quick add to cart error:', error);
       if (error.response?.status === 401) {
-        showModal('Login Required', 'Please login to add items to cart');
+        showModal('Login Required', 'Please login to add items to cart', 'error');
         setTimeout(() => {
           navigate("/account");
         }, 2000);
       } else {
-        showModal('Error', 'Failed to add to cart');
+        showModal('Error', 'Failed to add to cart', 'error');
       }
     } finally {
       setCartLoading(false);
@@ -421,7 +448,7 @@ const ProductDetail = () => {
   const handleQuickAddToWishlist = async (productId, productName) => {
     const token = await localforage.getItem("jwtToken");
     if (!token) {
-      showModal('Login Required', 'Please login to add items to wishlist');
+      showModal('Login Required', 'Please login to add items to wishlist', 'error');
       setTimeout(() => {
         navigate("/account");
       }, 2000);
@@ -436,7 +463,7 @@ const ProductDetail = () => {
       const companyId = getCompanyId();
 
       if (!customerId || !authToken) {
-        showModal('Login Required', 'Please login to add items to wishlist');
+        showModal('Login Required', 'Please login to add items to wishlist', 'error');
         setTimeout(() => {
           navigate("/account");
         }, 2000);
@@ -461,21 +488,21 @@ const ProductDetail = () => {
       );
 
       if (response.data.statusCode === 200 || response.data.success) {
-        showModal('Success', `❤️ ${productName} added to wishlist!`);
+        showModal( `❤️ ${productName} added to wishlist!`, );
         await fetchWishlistItems();
       } else {
-        showModal('Error', 'Failed to add to wishlist');
+        showModal('Error', 'Failed to add to wishlist', 'error');
       }
 
     } catch (error) {
       console.error('Quick wishlist error:', error);
       if (error.response?.status === 401) {
-        showModal('Login Required', 'Please login to add items to wishlist');
+        showModal('Login Required', 'Please login to add items to wishlist', 'error');
         setTimeout(() => {
           navigate("/account");
         }, 2000);
       } else {
-        showModal('Error', 'Failed to add to wishlist');
+        showModal('Error', 'Failed to add to wishlist', 'error');
       }
     } finally {
       setWishlistLoading(false);
@@ -525,7 +552,7 @@ const ProductDetail = () => {
     }
 
     if (!product || !id) {
-      showModal('Error', 'Product information is missing!');
+      showModal('Error', 'Product information is missing!', 'error');
       return;
     }
 
@@ -536,7 +563,7 @@ const ProductDetail = () => {
       const authToken = await getAuthToken();
       
       if (!authToken) {
-        showModal('Login Required', 'Please login to add items to wishlist');
+        showModal('Login Required', 'Please login to add items to wishlist', 'error');
         setTimeout(() => {
           navigate("/account");
         }, 2000);
@@ -544,7 +571,7 @@ const ProductDetail = () => {
       }
 
       if (!customerId) {
-        showModal('Login Required', 'Please login to add items to wishlist');
+        showModal('Login Required', 'Please login to add items to wishlist', 'error');
         setTimeout(() => {
           navigate("/account");
         }, 2000);
@@ -571,7 +598,7 @@ const ProductDetail = () => {
       );
 
       if (response.data.statusCode === 200 || response.data.success) {
-        showModal('Success', 'Added To Wishlist Successfully!');
+        showModal( 'Added To Wishlist Successfully!');
         await fetchWishlistItems();
         
         const localWishlist = JSON.parse(localStorage.getItem('wishlist')) || [];
@@ -579,19 +606,19 @@ const ProductDetail = () => {
           localStorage.setItem('wishlist', JSON.stringify([...localWishlist, product]));
         }
       } else {
-        showModal('Error', 'Failed to add to wishlist');
+        showModal('Error', 'Failed to add to wishlist', 'error');
       }
 
     } catch (error) {
       console.error('Error adding to wishlist:', error);
       
       if (error.response?.status === 401) {
-        showModal('Login Required', 'Please login to add items to wishlist');
+        showModal('Login Required', 'Please login to add items to wishlist', 'error');
         setTimeout(() => {
           navigate("/account");
         }, 2000);
       } else {
-        showModal('Error', 'Failed to add to wishlist');
+        showModal('Error', 'Failed to add to wishlist', 'error');
       }
     } finally {
       setWishlistLoading(false);
@@ -724,28 +751,59 @@ const ProductDetail = () => {
     );
   };
 
+  // Get modal styles based on type
+  const getModalStyles = () => {
+    const baseStyle = {
+      ...styles.modal,
+      ...(modal.type === 'success' && styles.successModal),
+      ...(modal.type === 'error' && styles.errorModal),
+      ...(modal.type === 'info' && styles.infoModal),
+    };
+    return baseStyle;
+  };
+
+  // Get icon based on modal type
+  const getModalIcon = () => {
+    switch (modal.type) {
+      case 'success':
+        return <FiCheck size={24} style={styles.modalIcon} />;
+      case 'error':
+        return <FiX size={24} style={styles.modalIcon} />;
+      default:
+        return null;
+    }
+  };
+
   return (
     <>
       <Header />
       
-      {/* Modal Popup */}
+      {/* Enhanced Modal Popup */}
       {modal.show && (
-        <div style={styles.modalOverlay}>
-          <div style={styles.modal}>
-            <div style={styles.modalContent}>
-              <h3 style={styles.modalTitle}>{modal.title}</h3>
-              <p style={styles.modalMessage}>{modal.message}</p>
-              <button
-                onClick={modal.onClose}
-                style={styles.modalButton}
-              >
-                OK
-              </button>
+            <div style={styles.modalOverlay}>
+              <div style={styles.modal}>
+                <div style={styles.modalContent}>
+                  {/* Success Icon for success modals */}
+                  {modal.type === "success" && (
+                    <div style={styles.successIcon}>
+                      <FiCheck size={25} />
+                    </div>
+                  )}
+                  
+                  {/* Warning/Error Icon for other modals */}
+                  {modal.type !== "success" && (
+                    <div style={modal.type === "warning" ? styles.warningIcon : styles.errorIcon}>
+                      {modal.type === "warning" ? "⚠️" : "❌"}
+                    </div>
+                  )}
+                  
+                  <h3 style={styles.modalTitle}>{modal.title}</h3>
+                  <p style={styles.modalMessage}>{modal.message}</p>
+                  {/* Remove the OK button since modal auto-closes */}
+                </div>
+              </div>
             </div>
-          </div>
-        </div>
-      )}
-
+          )}
       <div style={styles.page}>
         <div style={styles.container}>
           {loading && <p style={{ textAlign: 'center', fontSize: '1.2rem', padding: '2rem' }}>Loading product...</p>}
@@ -935,7 +993,7 @@ const ProductDetail = () => {
   );
 };
 
-// ✅ ELEGANT STYLES (Gold & Serif Theme) with Modal Popup
+// ✅ ELEGANT STYLES (Gold & Serif Theme) with Enhanced Modal Popup
 const styles = {
   page: {
     fontFamily: "'Playfair Display', serif",
@@ -950,8 +1008,7 @@ const styles = {
     padding: "0 20px",
   },
 
-  // Modal Popup Styles
-
+  // Enhanced Modal Popup Styles
   modalOverlay: {
     position: "fixed",
     top: 0,
@@ -978,6 +1035,39 @@ const styles = {
   modalContent: {
     padding: "25px 20px",
   },
+  successIcon: {
+    width: "40px",
+    height: "40px",
+    borderRadius: "50%",
+    backgroundColor: "#4CAF50",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    margin: "0 auto 15px",
+    color: "white",
+  },
+  warningIcon: {
+    width: "60px",
+    height: "60px",
+    borderRadius: "50%",
+    backgroundColor: "#FF9800",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    margin: "0 auto 15px",
+    fontSize: "24px",
+  },
+  errorIcon: {
+    width: "60px",
+    height: "60px",
+    borderRadius: "50%",
+    backgroundColor: "#F44336",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    margin: "0 auto 15px",
+    fontSize: "24px",
+  },
   modalTitle: {
     fontSize: "18px",
     fontWeight: "700",
@@ -991,22 +1081,19 @@ const styles = {
     marginBottom: "20px",
     lineHeight: "1.4"
   },
-  modalButton: {
-    padding: "10px 24px",
-    backgroundColor: "#2ecc71",
-    color: "#fff",
-    border: "none",
-    borderRadius: "6px",
-    fontSize: "14px",
-    fontWeight: "600",
-    cursor: "pointer",
-    transition: "background 0.2s",
+  progressBar: {
+    height: "4px",
+    backgroundColor: "#f0f0f0",
     width: "100%",
-    maxWidth: "120px",
-    margin: "0 auto"
+    position: "relative",
+  },
+  progressFill: {
+    height: "100%",
+    width: "100%",
+    transformOrigin: "left",
   },
 
-
+  // ... (rest of your existing styles remain the same)
   breadcrumb: {
     fontSize: "13px",
     color: "#888",
@@ -1410,7 +1497,7 @@ const styles = {
   },
 };
 
-// Add CSS animations for modal
+// Add CSS animations for modal and progress bar
 const modalAnimations = `
 @keyframes fadeIn {
   from {
@@ -1432,9 +1519,23 @@ const modalAnimations = `
   }
 }
 
+@keyframes shrink {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
 .modal-button:hover {
   background-color: #c19b2e !important;
   transform: translateY(-2px) !important;
+}
+
+.modal-close-button:hover {
+  background-color: rgba(0,0,0,0.2) !important;
+  transform: scale(1.1) !important;
 }
 `;
 

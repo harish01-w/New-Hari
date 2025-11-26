@@ -1,10 +1,8 @@
-
-
 import React, { useState, useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import Header from './HeaderLayouts';
 import Footer from './FooterLayouts';
-import { FiHeart, FiShoppingBag, FiCheckCircle, FiXCircle } from 'react-icons/fi';
+import { FiHeart, FiShoppingBag, FiCheck, FiX } from 'react-icons/fi';
 import axios from "axios";
 import API_BASE_URL from "./apiConfig";
 import localforage from "localforage";
@@ -20,13 +18,14 @@ const SearchPage = () => {
   const navigate = useNavigate();
   const location = useLocation();
 
-  // ✅ Modal State
+  // ✅ Updated Modal State
   const [modal, setModal] = useState({
     show: false,
     type: "success", // "success" | "error"
     title: "",
     message: "",
-    onClose: () => {}
+    autoClose: true,
+    duration: 2000
   });
 
   // Close modal
@@ -34,15 +33,23 @@ const SearchPage = () => {
     setModal(prev => ({ ...prev, show: false }));
   };
 
-  // Show modal helper
-  const showModal = (type, title, message) => {
+  // Show modal helper with auto-close
+  const showModal = (type, title, message, autoClose = true, duration = 2000) => {
     setModal({
       show: true,
       type,
       title,
       message,
-      onClose: closeModal
+      autoClose,
+      duration
     });
+
+    // Auto close after specified duration
+    if (autoClose) {
+      setTimeout(() => {
+        closeModal();
+      }, duration);
+    }
   };
 
   // Get customer ID from JWT token
@@ -326,27 +333,73 @@ const SearchPage = () => {
 
   const popularTerms = ["Kanjivaram", "Banaras", "Tussar", "Raw Silk", "Soft Silk"];
 
+  // Get modal styles based on type
+  const getModalStyles = () => {
+    const baseStyle = {
+      ...styles.modal,
+      ...(modal.type === 'success' && styles.successModal),
+      ...(modal.type === 'error' && styles.errorModal),
+      ...(modal.type === 'warning' && styles.warningModal),
+    };
+    return baseStyle;
+  };
+
+  // Get icon based on modal type
+  const getModalIcon = () => {
+    switch (modal.type) {
+      case 'success':
+        return (
+          <div style={styles.successIcon}>
+            <FiCheck size={28} />
+          </div>
+        );
+      case 'error':
+        return (
+          <div style={styles.errorIcon}>
+            <FiX size={28} />
+          </div>
+        );
+      case 'warning':
+        return (
+          <div style={styles.warningIcon}>
+            <FiX size={28} />
+          </div>
+        );
+      default:
+        return null;
+    }
+  };
+
   return (
     <>
       <Header />
       
-      {/* ✅ Modal Popup */}
-      {modal.show && (
-        <div style={styles.modalOverlay}>
-          <div style={styles.modal}>
-            <div style={styles.modalContent}>
-              <h3 style={styles.modalTitle}>{modal.title}</h3>
-              <p style={styles.modalMessage}>{modal.message}</p>
-              <button
-                onClick={modal.onClose}
-                style={styles.modalButton}
-              >
-                OK
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* ✅ Updated Modal Popup - No OK button, auto-close */}
+     {modal.show && (
+                <div style={styles.modalOverlay}>
+                  <div style={styles.modal}>
+                    <div style={styles.modalContent}>
+                      {/* Success Icon for success modals */}
+                      {modal.type === "success" && (
+                        <div style={styles.successIcon}>
+                          <FiCheck size={25} />
+                        </div>
+                      )}
+                      
+                      {/* Warning/Error Icon for other modals */}
+                      {modal.type !== "success" && (
+                        <div style={modal.type === "warning" ? styles.warningIcon : styles.errorIcon}>
+                          {modal.type === "warning" ? "⚠️" : "❌"}
+                        </div>
+                      )}
+                      
+                      <h3 style={styles.modalTitle}>{modal.title}</h3>
+                      <p style={styles.modalMessage}>{modal.message}</p>
+                      {/* Remove the OK button since modal auto-closes */}
+                    </div>
+                  </div>
+                </div>
+              )}
 
       <div style={styles.page}>
         <main style={styles.main}>
@@ -479,7 +532,7 @@ const SearchPage = () => {
   );
 };
 
-// ✅ STYLES (Updated with smaller modal and green OK button)
+// ✅ UPDATED STYLES - No OK button, auto-close with progress bar
 const styles = {
   page: {
     fontFamily: "'Playfair Display', serif",
@@ -503,7 +556,7 @@ const styles = {
     textAlign: "center",
   },
 
-  // ✅ Updated Modal Styles (smaller size, removed tick mark, green button)
+  // ✅ Updated Modal Styles - No OK button, auto-close
   modalOverlay: {
     position: "fixed",
     top: 0,
@@ -522,44 +575,73 @@ const styles = {
     borderRadius: "12px",
     textAlign: "center",
     boxShadow: "0 10px 30px rgba(0,0,0,0.15)",
-    maxWidth: "320px", // Smaller width
+    maxWidth: "320px",
     width: "85%",
     animation: "fadeIn 0.3s ease-out",
     overflow: "hidden"
   },
   modalContent: {
-    padding: "25px 20px", // Reduced padding
+    padding: "25px 20px",
+  },
+  successIcon: {
+    width: "40px",
+    height: "40px",
+    borderRadius: "50%",
+    backgroundColor: "#4CAF50",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    margin: "0 auto 15px",
+    color: "white",
+  },
+  warningIcon: {
+    width: "60px",
+    height: "60px",
+    borderRadius: "50%",
+    backgroundColor: "#FF9800",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    margin: "0 auto 15px",
+    fontSize: "24px",
+  },
+  errorIcon: {
+    width: "60px",
+    height: "60px",
+    borderRadius: "50%",
+    backgroundColor: "#F44336",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    margin: "0 auto 15px",
+    fontSize: "24px",
   },
   modalTitle: {
-    fontSize: "18px", // Slightly smaller
+    fontSize: "18px",
     fontWeight: "700",
     color: "#2c2c2c",
-    margin: "0 0 12px", // Reduced margin
+    margin: "0 0 12px",
     lineHeight: "1.3"
   },
   modalMessage: {
-    fontSize: "18px", // Slightly smaller
+    fontSize: "14px",
     color: "#555",
     marginBottom: "20px",
     lineHeight: "1.4"
   },
- modalButton: {
-  padding: "8px 16px",
-  backgroundColor: "#27ae60",
-  color: "#fff",
-  border: "none",
-  borderRadius: "5px",
-  fontSize: "13px",
-  fontWeight: "600",
-  cursor: "pointer",
-  width: "100%",
-  maxWidth: "110px",
-  margin: "0 auto",
-  display: "block",
-  transition: "0.25s ease"
-},
+  progressBar: {
+    height: "3px",
+    backgroundColor: "#f0f0f0",
+    width: "100%",
+    position: "relative",
+  },
+  progressFill: {
+    height: "100%",
+    width: "100%",
+    transformOrigin: "left",
+  },
 
-  // Rest unchanged
+  // Rest of the styles remain the same
   pageHeader: { marginBottom: "25px", textAlign: "left" },
   heading: { fontSize: "28px", fontWeight: "700", color: "#2c2c2c", margin: 0 },
   subheading: { fontSize: "15px", color: "#777", marginBottom: "15px", fontStyle: "italic" },
@@ -588,16 +670,15 @@ const styles = {
     cursor: "pointer",
   },
   loading: { color: "#555", fontSize: "15px", margin: "25px 0", fontStyle: "italic" },
-error: {
-  color: "#b8860b", // Dark gold text
-  fontSize: "15px",
-  margin: "25px 0",
-  padding: "12px",
-  backgroundColor: "rgba(212,175,55,0.10)", // Light gold shade
-  borderRadius: "8px",
-  borderLeft: "4px solid #D4AF37" // Gold border
-},
-
+  error: {
+    color: "#b8860b",
+    fontSize: "15px",
+    margin: "25px 0",
+    padding: "12px",
+    backgroundColor: "rgba(212,175,55,0.10)",
+    borderRadius: "8px",
+    borderLeft: "4px solid #D4AF37"
+  },
   noResults: { color: "#D4AF37", fontSize: "16px", margin: "25px 0", fontStyle: "italic" },
   resultsSection: { marginTop: "20px", textAlign: "left" },
   resultsHeading: {
@@ -702,6 +783,14 @@ if (!document.getElementById("search-page-styles")) {
     @keyframes fadeIn {
       from { opacity: 0; transform: scale(0.95); }
       to { opacity: 1; transform: scale(1); }
+    }
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(-20px) scale(0.95); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    @keyframes shrink {
+      from { transform: scaleX(1); }
+      to { transform: scaleX(0); }
     }
     @keyframes spin {
       0% { transform: rotate(0deg); }
