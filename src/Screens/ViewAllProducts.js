@@ -2,7 +2,7 @@ import React, { useState, useMemo, useEffect } from "react";
 import { useLocation, useNavigate, Link } from "react-router-dom";
 import Header from './HeaderLayouts';
 import Footer from './FooterLayouts';
-import { FiEye, FiShoppingBag, FiHeart, FiTrash2 } from 'react-icons/fi';
+import { FiEye, FiShoppingBag, FiHeart, FiTrash2, FiFilter, FiX, FiCheck } from 'react-icons/fi';
 import axios from "axios";
 import API_BASE_URL from "./apiConfig";
 import localforage from "localforage";
@@ -36,6 +36,8 @@ const KanchipuramPattuSarees = () => {
   const [wishlistLoading, setWishlistLoading] = useState(null);
   const [wishlist, setWishlist] = useState([]);
   const [clickedWishlistProducts, setClickedWishlistProducts] = useState(new Set());
+  const [isFilterOpen, setIsFilterOpen] = useState(false);
+  const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
 
   // ✅ Modal State
   const [modal, setModal] = useState({
@@ -43,23 +45,44 @@ const KanchipuramPattuSarees = () => {
     type: "success", // "success" | "error" | "warning"
     title: "",
     message: "",
-    onClose: () => {}
+    autoClose: true
   });
+
+  // Handle window resize
+  useEffect(() => {
+    const handleResize = () => {
+      setIsMobile(window.innerWidth < 768);
+      if (window.innerWidth >= 768) {
+        setIsFilterOpen(false);
+      }
+    };
+
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
 
   // Close modal
   const closeModal = () => {
     setModal(prev => ({ ...prev, show: false }));
   };
 
-  // Show modal helper
-  const showModal = (type, title, message) => {
+  // Show modal helper with auto-close
+  const showModal = (type, title, message, autoClose = true) => {
     setModal({
       show: true,
       type,
       title,
       message,
-      onClose: closeModal
+      autoClose
     });
+
+    // Auto close after 2 seconds for success messages, 3 seconds for errors/warnings
+    if (autoClose) {
+      const closeTime = type === "success" ? 2000 : 3000;
+      setTimeout(() => {
+        closeModal();
+      }, closeTime);
+    }
   };
 
   // Function to get customer ID from token
@@ -382,7 +405,91 @@ const KanchipuramPattuSarees = () => {
     setSelectedColor(null);
     setPriceRange({ min: globalPriceRange.min, max: globalPriceRange.max });
     setCurrentPage(1);
+    if (isMobile) {
+      setIsFilterOpen(false);
+    }
   };
+
+  // Mobile Filter Sidebar Component
+  const FilterSidebar = () => (
+    <div style={isMobile ? mobileFilterSidebar : filterSidebar}>
+      {isMobile && (
+        <div style={mobileFilterHeader}>
+          <h3 style={mobileFilterTitle}>Filters</h3>
+          <button 
+            onClick={() => setIsFilterOpen(false)}
+            style={mobileCloseFilter}
+          >
+            <FiX size={24} />
+          </button>
+        </div>
+      )}
+      
+      {/* Price Range Slider */}
+      <h3 style={filterTitle}>Price</h3>
+      <div style={{ padding: '1rem 0.5rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '1rem' }}>
+          <span style={{ fontSize: isMobile ? '0.8rem' : '0.9rem', color: '#555' }}>₹{priceRange.min.toLocaleString('en-IN')}</span>
+          <span style={{ fontSize: isMobile ? '0.8rem' : '0.9rem', color: '#555' }}>to</span>
+          <span style={{ fontSize: isMobile ? '0.8rem' : '0.9rem', color: '#555' }}>₹{priceRange.max.toLocaleString('en-IN')}</span>
+        </div>
+
+        {/* RC Slider */}
+        <Slider
+          range
+          min={globalPriceRange.min}
+          max={globalPriceRange.max}
+          value={[priceRange.min, priceRange.max]}
+          onChange={(value) => setPriceRange({ min: value[0], max: value[1] })}
+          trackStyle={{ backgroundColor: '#F4D03F', height: isMobile ? '4px' : '6px' }}
+          handleStyle={{
+            borderColor: '#F4D03F',
+            backgroundColor: 'white',
+            width: isMobile ? '16px' : '20px',
+            height: isMobile ? '16px' : '20px',
+            marginTop: isMobile ? '-6px' : '-7px',
+            boxShadow: '0 2px 8px rgba(0,0,0,0.2)'
+          }}
+          railStyle={{ backgroundColor: '#ddd', height: isMobile ? '4px' : '6px' }}
+          dotStyle={{ display: 'none' }}
+          step={10}
+        />
+      </div>
+
+      {/* Color Filter */}
+      <h3 style={filterTitle}>Color</h3>
+      <div style={isMobile ? mobileColorGrid : colorGrid}>
+        {['#ffc0cb', '#e6e6fa', '#93c572', '#ffdb58', '#8b0000', '#4b0082', '#000000', '#ffffff', '#ffff00', '#99cc00', '#ff6600', '#0066cc', '#00cc99'].map((color, i) => (
+          <div
+            key={i}
+            style={{
+              ...(isMobile ? mobileColorDot : colorDot),
+              backgroundColor: color,
+              border: selectedColor === color ? '2px solid #F4D03F' : '2px solid transparent'
+            }}
+            onClick={() => setSelectedColor(selectedColor === color ? null : color)}
+          />
+        ))}
+      </div>
+
+      {/* Clear Filters Button */}
+      <button
+        onClick={clearFilters}
+        style={isMobile ? mobileClearFilterBtn : clearFilterBtn}
+      >
+        Clear Filters
+      </button>
+
+      {isMobile && (
+        <button
+          onClick={() => setIsFilterOpen(false)}
+          style={mobileApplyFilterBtn}
+        >
+          Apply Filters
+        </button>
+      )}
+    </div>
+  );
 
   if (loading) {
     return (
@@ -417,121 +524,112 @@ const KanchipuramPattuSarees = () => {
         <div style={styles.modalOverlay}>
           <div style={styles.modal}>
             <div style={styles.modalContent}>
+              {/* Success Icon for success modals */}
+              {modal.type === "success" && (
+                <div style={styles.successIcon}>
+                  <FiCheck size={25} />
+                </div>
+              )}
+              
+              {/* Warning/Error Icon for other modals */}
+              {modal.type !== "success" && (
+                <div style={modal.type === "warning" ? styles.warningIcon : styles.errorIcon}>
+                  {modal.type === "warning" ? "⚠️" : "❌"}
+                </div>
+              )}
+              
               <h3 style={styles.modalTitle}>{modal.title}</h3>
               <p style={styles.modalMessage}>{modal.message}</p>
-              <button
-                onClick={modal.onClose}
-                style={styles.modalButton}
-              >
-                OK
-              </button>
+              {/* Remove the OK button since modal auto-closes */}
             </div>
           </div>
         </div>
       )}
 
       <div style={pageContainer}>
-        <div style={pageTitle}>Kanchipuram Pattu Sarees</div>
-        <p style={pageDescription}>
-          Select from a wide range of <strong>Kanchipuram Pattu Sarees</strong>. Shop lightweight and elegant silks online in your favourite style and color. We offer silks under ₹5000 for any occasion!
-        </p>
-
-        <div style={contentWrapper}>
-          {/* Left Filter Panel */}
-          <div style={filterSidebar}>
-            {/* Price Range Slider */}
-            <h3 style={filterTitle}>Price</h3>
-            <div style={{ padding: '1rem 0.5rem' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '1rem' }}>
-                <span style={{ fontSize: '0.9rem', color: '#555' }}>₹{priceRange.min.toLocaleString('en-IN')}</span>
-                <span style={{ fontSize: '0.9rem', color: '#555' }}>to</span>
-                <span style={{ fontSize: '0.9rem', color: '#555' }}>₹{priceRange.max.toLocaleString('en-IN')}</span>
-              </div>
-
-              {/* RC Slider */}
-              <Slider
-                range
-                min={globalPriceRange.min}
-                max={globalPriceRange.max}
-                value={[priceRange.min, priceRange.max]}
-                onChange={(value) => setPriceRange({ min: value[0], max: value[1] })}
-                trackStyle={{ backgroundColor: '#F4D03F', height: '6px' }}
-                handleStyle={{
-                  borderColor: '#F4D03F',
-                  backgroundColor: 'white',
-                  width: '20px',
-                  height: '20px',
-                  marginTop: '-7px',
-                  boxShadow: '0 2px 8px rgba(0,0,0,0.2)'
-                }}
-                railStyle={{ backgroundColor: '#ddd', height: '6px' }}
-                dotStyle={{ display: 'none' }}
-                step={10} // optional: snap to multiples of 10
-              />
-            </div>
-
-            {/* Color Filter */}
-            <h3 style={filterTitle}>Color</h3>
-            <div style={colorGrid}>
-              {['#ffc0cb', '#e6e6fa', '#93c572', '#ffdb58', '#8b0000', '#4b0082', '#000000', '#ffffff', '#ffff00', '#99cc00', '#ff6600', '#0066cc', '#00cc99'].map((color, i) => (
-                <div
-                  key={i}
-                  style={{
-                    ...colorDot,
-                    backgroundColor: color,
-                    border: selectedColor === color ? '2px solid #F4D03F' : '2px solid transparent'
-                  }}
-                  onClick={() => setSelectedColor(selectedColor === color ? null : color)}
-                />
-              ))}
-            </div>
-
-            {/* Clear Filters Button */}
-            <button
-              onClick={clearFilters}
-              style={{
-                width: '100%',
-                padding: '0.6rem',
-                backgroundColor: '#f8f9fa',
-                border: '1px solid #ddd',
-                borderRadius: '8px',
-                color: '#e74c3c',
-                fontWeight: '600',
-                cursor: 'pointer',
-                marginTop: '1.5rem'
-              }}
+        {/* Mobile Filter Button */}
+        {isMobile && (
+          <div style={mobileFilterBar}>
+            <button 
+              onClick={() => setIsFilterOpen(true)}
+              style={mobileFilterButton}
             >
-              Clear Filters
+              <FiFilter size={18} />
+              Filters
             </button>
+            <span style={mobileItemCount}>{filteredProducts.length} items</span>
           </div>
+        )}
+
+        <div style={isMobile ? mobileContentWrapper : contentWrapper}>
+          {/* Left Filter Panel - Desktop */}
+          {!isMobile && <FilterSidebar />}
+
+          {/* Mobile Filter Overlay */}
+          {isMobile && isFilterOpen && (
+            <div style={mobileFilterOverlay} onClick={() => setIsFilterOpen(false)}>
+              <div style={mobileFilterContainer} onClick={(e) => e.stopPropagation()}>
+                <FilterSidebar />
+              </div>
+            </div>
+          )}
 
           {/* Right Product Grid */}
           <div style={productGridContainer}>
-            <div style={{ ...controlsBar, justifyContent: 'center' }}>
-              <select
-                style={controlSelect}
-                value={itemsPerPage}
-                onChange={(e) => {
-                  setItemsPerPage(Number(e.target.value));
-                  setCurrentPage(1);
-                }}
-              >
-                <option value={12}>Show 12 per page</option>
-                <option value={24}>Show 24 per page</option>
-              </select>
-              <select
-                style={controlSelect}
-                value={sortOrder}
-                onChange={(e) => setSortOrder(e.target.value)}
-              >
-                <option value="position">Sort by Position</option>
-                <option value="low">Price: Low to High</option>
-                <option value="high">Price: High to Low</option>
-              </select>
-              <span style={itemCount}>{filteredProducts.length} items</span>
-            </div>
+            {/* Desktop Controls */}
+            {!isMobile && (
+              <div style={controlsBar}>
+                <select
+                  style={controlSelect}
+                  value={itemsPerPage}
+                  onChange={(e) => {
+                    setItemsPerPage(Number(e.target.value));
+                    setCurrentPage(1);
+                  }}
+                >
+                  <option value={12}>Show 12 per page</option>
+                  <option value={24}>Show 24 per page</option>
+                </select>
+                <select
+                  style={controlSelect}
+                  value={sortOrder}
+                  onChange={(e) => setSortOrder(e.target.value)}
+                >
+                  <option value="position">Sort by Position</option>
+                  <option value="low">Price: Low to High</option>
+                  <option value="high">Price: High to Low</option>
+                </select>
+                <span style={itemCount}>{filteredProducts.length} items</span>
+              </div>
+            )}
 
-            <div style={productGrid}>
+            {/* Mobile Sort Controls */}
+            {isMobile && (
+              <div style={mobileSortControls}>
+                <select
+                  style={mobileControlSelect}
+                  value={sortOrder}
+                  onChange={(e) => setSortOrder(e.target.value)}
+                >
+                  <option value="position">Sort by Position</option>
+                  <option value="low">Price: Low to High</option>
+                  <option value="high">Price: High to Low</option>
+                </select>
+                <select
+                  style={mobileControlSelect}
+                  value={itemsPerPage}
+                  onChange={(e) => {
+                    setItemsPerPage(Number(e.target.value));
+                    setCurrentPage(1);
+                  }}
+                >
+                  <option value={12}>12 per page</option>
+                  <option value={24}>24 per page</option>
+                </select>
+              </div>
+            )}
+
+            <div style={isMobile ? mobileProductGrid : productGrid}>
               {paginatedProducts.map((product) => {
                 const isInWishlist = isProductInWishlist(product.id);
                 const isClicked = isProductClicked(product.id);
@@ -544,54 +642,53 @@ const KanchipuramPattuSarees = () => {
                     style={{ textDecoration: 'none', color: 'inherit' }}
                   >
                     <div
-                      style={productCard}
+                      style={isMobile ? mobileProductCard : productCard}
                       onMouseEnter={() => setHoveredCard(product.id)}
                       onMouseLeave={() => setHoveredCard(null)}
+                      onTouchStart={() => isMobile && setHoveredCard(product.id)}
                     >
-                      <div style={productImageWrapper}>
+                      <div style={isMobile ? mobileProductImageWrapper : productImageWrapper}>
                         <img
                           src={product.image}
                           alt={product.name}
                           style={{
-                            ...productImage,
+                            ...(isMobile ? mobileProductImage : productImage),
                             transform: isHovered ? 'scale(1.08)' : 'scale(1)'
                           }}
                         />
                         
-                        {/* Discount Badge with Amount */}
-                     
-                        
                         {isInWishlist && !isClicked && !isHovered && (
-                          <div style={wishlistHeartIcon}>
-                            <FiHeart size={18} color="#e74c3c" fill="#e74c3c" />
+                          <div style={isMobile ? mobileWishlistHeartIcon : wishlistHeartIcon}>
+                            <FiHeart size={isMobile ? 16 : 18} color="#e74c3c" fill="#e74c3c" />
                           </div>
                         )}
                         
+                        {/* Hover Icons - Show on both desktop and mobile when hovered */}
                         {isHovered && (
-                          <div style={hoverIcons}>
+                          <div style={isMobile ? mobileHoverIcons : hoverIcons}>
                             <button 
-                              style={iconBtn} 
+                              style={isMobile ? mobileIconBtn : iconBtn} 
                               onClick={(e) => { 
                                 e.preventDefault(); 
                                 e.stopPropagation(); 
                                 navigate(`/product/${product.id}`);
                               }}
                             >
-                              <FiEye size={16} />
+                              <FiEye size={isMobile ? 14 : 16} />
                             </button>
                             <button 
-                              style={iconBtn} 
+                              style={isMobile ? mobileIconBtn : iconBtn} 
                               onClick={(e) => { 
                                 e.preventDefault(); 
                                 e.stopPropagation(); 
                                 handleAddToCart(product); 
                               }}
                             >
-                              <FiShoppingBag size={16} />
+                              <FiShoppingBag size={isMobile ? 14 : 16} />
                             </button>
                             <button 
                               style={{
-                                ...iconBtn,
+                                ...(isMobile ? mobileIconBtn : iconBtn),
                                 backgroundColor: isInWishlist ? '#e74c3c' : wishlistLoading === product.id ? '#F4D03F' : 'white',
                                 color: isInWishlist ? 'white' : 'inherit'
                               }}
@@ -599,10 +696,10 @@ const KanchipuramPattuSarees = () => {
                               disabled={wishlistLoading === product.id || isInWishlist}
                             >
                               {wishlistLoading === product.id ? (
-                                <div style={loadingSpinner}></div>
+                                <div style={isMobile ? mobileLoadingSpinner : loadingSpinner}></div>
                               ) : (
                                 <FiHeart 
-                                  size={16} 
+                                  size={isMobile ? 14 : 16} 
                                   color={isInWishlist ? 'white' : 'inherit'}
                                   fill={isInWishlist ? 'white' : 'none'}
                                 />
@@ -611,21 +708,21 @@ const KanchipuramPattuSarees = () => {
                           </div>
                         )}
                       </div>
-                      <div style={productInfo}>
-                        <h4 style={productName}>{product.name}</h4>
-                     <div style={priceWrapper}>
-  <span style={productPrice}>₹{parseInt(product.price).toLocaleString('en-IN')}</span>
-  {product.originalPrice && (
-    <>
-      <span style={originalPrice}>₹{parseInt(product.originalPrice).toLocaleString('en-IN')}</span>
-      {product.discount && (
-        <div style={discountBadgeSmall}>
-          {product.discount}
-        </div>
-      )}
-    </>
-  )}
-</div>
+                      <div style={isMobile ? mobileProductInfo : productInfo}>
+                        <h4 style={isMobile ? mobileProductName : productName}>{product.name}</h4>
+                        <div style={isMobile ? mobilePriceWrapper : priceWrapper}>
+                          <span style={isMobile ? mobileProductPrice : productPrice}>₹{parseInt(product.price).toLocaleString('en-IN')}</span>
+                          {product.originalPrice && (
+                            <>
+                              <span style={isMobile ? mobileOriginalPrice : originalPrice}>₹{parseInt(product.originalPrice).toLocaleString('en-IN')}</span>
+                              {product.discount && (
+                                <div style={isMobile ? mobileDiscountBadgeSmall : discountBadgeSmall}>
+                                  {product.discount}
+                                </div>
+                              )}
+                            </>
+                          )}
+                        </div>
                       </div>
                     </div>
                   </Link>
@@ -633,24 +730,38 @@ const KanchipuramPattuSarees = () => {
               })}
             </div>
 
-            <div style={pagination}>
+            <div style={isMobile ? mobilePagination : pagination}>
+              {currentPage > 1 && (
+                <button
+                  onClick={() => setCurrentPage(currentPage - 1)}
+                  style={isMobile ? mobilePaginationLink : paginationLink}
+                >
+                  ← Prev
+                </button>
+              )}
+              
               {[...Array(Math.min(5, totalPages))].map((_, i) => {
                 const page = i + 1;
+                if (page > totalPages) return null;
                 return (
                   <button
                     key={page}
                     onClick={() => setCurrentPage(page)}
-                    style={page === currentPage ? paginationActive : paginationLink}
+                    style={page === currentPage ? 
+                      (isMobile ? mobilePaginationActive : paginationActive) : 
+                      (isMobile ? mobilePaginationLink : paginationLink)}
                   >
                     {page}
                   </button>
                 );
               })}
-              {totalPages > 5 && <span>...</span>}
+              
+              {totalPages > 5 && <span style={isMobile ? mobilePaginationDots : {}}>...</span>}
+              
               {currentPage < totalPages && (
                 <button
                   onClick={() => setCurrentPage(currentPage + 1)}
-                  style={paginationLink}
+                  style={isMobile ? mobilePaginationLink : paginationLink}
                 >
                   Next →
                 </button>
@@ -662,7 +773,7 @@ const KanchipuramPattuSarees = () => {
 
       {isCartOpen && (
         <div style={overlay} onClick={() => setIsCartOpen(false)}>
-          <div style={sideCart} onClick={(e) => e.stopPropagation()}>
+          <div style={isMobile ? mobileSideCart : sideCart} onClick={(e) => e.stopPropagation()}>
             <div style={cartHeader}>
               <h3>Your Cart ({cart.length})</h3>
               <button onClick={() => setIsCartOpen(false)} style={closeBtn}>×</button>
@@ -674,32 +785,40 @@ const KanchipuramPattuSarees = () => {
                 cart.map(item => (
                   <div
                     key={item.id}
-                    style={cartItem}
-                    onMouseEnter={() => setHoveredCartItem(item.id)}
-                    onMouseLeave={() => setHoveredCartItem(null)}
+                    style={isMobile ? mobileCartItem : cartItem}
+                    onMouseEnter={() => !isMobile && setHoveredCartItem(item.id)}
+                    onMouseLeave={() => !isMobile && setHoveredCartItem(null)}
                   >
-                    <img src={item.image} alt={item.name} style={cartItemImage} />
-                    <div style={cartItemDetails}>
-                      <h5>{item.name}</h5>
-                      <p>₹{parseInt(item.price).toLocaleString('en-IN')}</p>
-                      <div style={qtyControl}>
+                    <img src={item.image} alt={item.name} style={isMobile ? mobileCartItemImage : cartItemImage} />
+                    <div style={isMobile ? mobileCartItemDetails : cartItemDetails}>
+                      <h5 style={isMobile ? { fontSize: '0.9rem', margin: '0 0 0.3rem 0' } : {}}>{item.name}</h5>
+                      <p style={isMobile ? { fontSize: '0.8rem', margin: '0 0 0.5rem 0' } : {}}>₹{parseInt(item.price).toLocaleString('en-IN')}</p>
+                      <div style={isMobile ? mobileQtyControl : qtyControl}>
                         <button onClick={() => updateQty(item.id, item.qty - 1)}>-</button>
                         <input
                           type="number"
                           min="1"
                           value={item.qty}
                           onChange={(e) => updateQty(item.id, Number(e.target.value))}
-                          style={qtyInput}
+                          style={isMobile ? mobileQtyInput : qtyInput}
                         />
                         <button onClick={() => updateQty(item.id, item.qty + 1)}>+</button>
                       </div>
                     </div>
-                    {hoveredCartItem === item.id && (
+                    {(!isMobile && hoveredCartItem === item.id) && (
                       <button
                         style={deleteBtn}
                         onClick={() => removeFromCart(item.id)}
                       >
                         <FiTrash2 size={18} />
+                      </button>
+                    )}
+                    {isMobile && (
+                      <button
+                        style={mobileDeleteBtn}
+                        onClick={() => removeFromCart(item.id)}
+                      >
+                        <FiTrash2 size={16} />
                       </button>
                     )}
                   </div>
@@ -708,7 +827,7 @@ const KanchipuramPattuSarees = () => {
             </div>
             {cart.length > 0 && (
               <div style={checkoutBar}>
-                <button style={checkoutBtn} onClick={handleCheckout}>
+                <button style={isMobile ? mobileCheckoutBtn : checkoutBtn} onClick={handleCheckout}>
                   Proceed to Checkout
                 </button>
               </div>
@@ -733,12 +852,14 @@ const discountBadgeSmall = {
   marginLeft: '8px',
   display: 'inline-block',
 };
+
+// Base styles
 const pageContainer = {
   maxWidth: '100%',
-  marginTop:'0px',
+  marginTop: '0px',
   padding: '0 1.5rem',
   fontFamily: "'Playfair Display', serif",
-   backgroundColor: "#fdfaf5",
+  backgroundColor: "#fdfaf5",
 };
 
 const pageTitle = {
@@ -772,6 +893,8 @@ const filterSidebar = {
   boxShadow: '0 4px 20px rgba(0,0,0,0.08)',
   position: 'sticky',
   top: '2rem',
+  height: 'fit-content',
+  marginTop: '30px',
 };
 
 const filterTitle = {
@@ -798,9 +921,22 @@ const colorDot = {
   transition: 'all 0.2s ease',
 };
 
+const clearFilterBtn = {
+  width: '100%',
+  padding: '0.6rem',
+  backgroundColor: '#f8f9fa',
+  border: '1px solid #ddd',
+  borderRadius: '8px',
+  color: '#e74c3c',
+  fontWeight: '600',
+  cursor: 'pointer',
+  marginTop: '1.5rem'
+};
+
 const productGridContainer = {
   display: 'flex',
   flexDirection: 'column',
+  marginTop: '30px',
 };
 
 const controlsBar = {
@@ -854,45 +990,6 @@ const productImage = {
   height: '100%',
   objectFit: 'cover',
   transition: 'transform 0.5s cubic-bezier(0.25, 0.46, 0.45, 0.94)',
-};
-
-const discountBadge = {
-  position: 'absolute',
-  top: '16px',
-  right: '16px',
-  background: '#E74C3C',
-  color: 'white',
-  padding: '8px 10px',
-  borderRadius: '6px',
-  fontSize: '0.8rem',
-  fontWeight: '700',
-  zIndex: 2,
-  boxShadow: '0 2px 6px rgba(0,0,0,0.2)',
-  display: 'flex',
-  flexDirection: 'column',
-  alignItems: 'center',
-  gap: '2px',
-  minWidth: '70px',
-};
-
-const discountPercentage = {
-  fontSize: '0.85rem',
-  fontWeight: '700',
-  lineHeight: 1.2,
-};
-
-const discountAmountText = {
-  fontSize: '0.7rem',
-  fontWeight: '600',
-  opacity: 0.9,
-  lineHeight: 1.1,
-};
-
-const youSaveText = {
-  fontSize: '0.85rem',
-  color: '#27ae60',
-  fontWeight: '600',
-  marginTop: '4px',
 };
 
 const wishlistHeartIcon = {
@@ -958,22 +1055,25 @@ const productName = {
 };
 
 const priceWrapper = {
-  display: 'flex',
-  justifyContent: 'center',
-  alignItems: 'center',
+   display: 'flex',
+  justifyContent: 'center', // Centers items horizontally
+  alignItems: 'center',     // Centers items vertically
   gap: '0.8rem',
+  flexWrap: 'wrap',
 };
 
 const productPrice = {
   fontSize: '1.25rem',
   fontWeight: '800',
   color: '#00A166',
+  textAlign: "center",
 };
 
 const originalPrice = {
   fontSize: '1rem',
   color: '#888',
   textDecoration: 'line-through',
+   textAlign: 'center',
 };
 
 const pagination = {
@@ -994,6 +1094,7 @@ const paginationLink = {
   background: 'white',
   minWidth: '40px',
   textAlign: 'center',
+  cursor: 'pointer',
 };
 
 const paginationActive = {
@@ -1001,8 +1102,396 @@ const paginationActive = {
   color: '#1a1a1a',
   fontWeight: '700',
   border: '1px solid #F4D03F',
+  cursor: 'pointer',
 };
 
+// Mobile-specific styles
+const mobileContentWrapper = {
+  display: 'flex',
+  flexDirection: 'column',
+  gap: '1rem',
+};
+
+const mobileFilterBar = {
+  display: 'flex',
+  justifyContent: 'space-between',
+  alignItems: 'center',
+  padding: '1rem 0',
+  borderBottom: '1px solid #eee',
+};
+
+const mobileFilterButton = {
+  display: 'flex',
+  alignItems: 'center',
+  gap: '0.5rem',
+  padding: '0.7rem 1.2rem',
+  backgroundColor: '#F4D03F',
+  border: 'none',
+  borderRadius: '8px',
+  fontWeight: '600',
+  cursor: 'pointer',
+  fontSize: '0.9rem',
+};
+
+const mobileItemCount = {
+  fontSize: '0.9rem',
+  color: '#666',
+  fontWeight: '600',
+};
+
+const mobileFilterOverlay = {
+  position: 'fixed',
+  top: 0,
+  left: 0,
+  right: 0,
+  bottom: 0,
+  backgroundColor: 'rgba(0,0,0,0.5)',
+  zIndex: 1000,
+  display: 'flex',
+  justifyContent: 'flex-start',
+};
+
+const mobileFilterContainer = {
+  width: '85%',
+  maxWidth: '320px',
+  height: '100%',
+  backgroundColor: 'white',
+  overflowY: 'auto',
+};
+
+const mobileFilterSidebar = {
+  padding: '1.5rem 1rem',
+  backgroundColor: '#fff',
+  height: '100%',
+};
+
+const mobileFilterHeader = {
+  display: 'flex',
+  justifyContent: 'space-between',
+  alignItems: 'center',
+  marginBottom: '1.5rem',
+  paddingBottom: '1rem',
+  borderBottom: '2px solid #F4D03F',
+};
+
+const mobileFilterTitle = {
+  fontSize: '1.3rem',
+  fontWeight: '700',
+  color: '#1a1a1a',
+  margin: 0,
+};
+
+const mobileCloseFilter = {
+  background: 'none',
+  border: 'none',
+  cursor: 'pointer',
+  color: '#666',
+};
+
+const mobileColorGrid = {
+  display: 'grid',
+  gridTemplateColumns: 'repeat(6, 1fr)',
+  gap: '0.6rem',
+  marginTop: '1rem',
+};
+
+const mobileColorDot = {
+  width: '20px',
+  height: '20px',
+  borderRadius: '50%',
+  cursor: 'pointer',
+  transition: 'all 0.2s ease',
+};
+
+const mobileClearFilterBtn = {
+  width: '100%',
+  padding: '0.8rem',
+  backgroundColor: '#f8f9fa',
+  border: '1px solid #ddd',
+  borderRadius: '8px',
+  color: '#e74c3c',
+  fontWeight: '600',
+  cursor: 'pointer',
+  marginTop: '1.5rem',
+  fontSize: '0.9rem',
+};
+
+const mobileApplyFilterBtn = {
+  width: '100%',
+  padding: '0.8rem',
+  backgroundColor: '#F4D03F',
+  border: 'none',
+  borderRadius: '8px',
+  color: '#1a1a1a',
+  fontWeight: '600',
+  cursor: 'pointer',
+  marginTop: '1rem',
+  fontSize: '0.9rem',
+};
+
+const mobileSortControls = {
+  display: 'flex',
+  gap: '0.8rem',
+  marginBottom: '1.5rem',
+  justifyContent: 'space-between',
+};
+
+const mobileControlSelect = {
+  flex: 1,
+  padding: '0.6rem 0.8rem',
+  borderRadius: '8px',
+  border: '1px solid #ddd',
+  fontSize: '0.9rem',
+  backgroundColor: '#fff',
+  minWidth: '0',
+};
+
+const mobileProductGrid = {
+  display: 'grid',
+  gridTemplateColumns: 'repeat(1, 1fr)',
+  gap: '1rem',
+  marginBottom: '2rem',
+};
+
+const mobileProductCard = {
+  backgroundColor: '#fff',
+  borderRadius: '8px',
+  overflow: 'hidden',
+  boxShadow: '0 2px 8px rgba(0,0,0,0.1)',
+  position: 'relative',
+};
+
+const mobileProductImageWrapper = {
+  position: 'relative',
+  height: '220px',
+  overflow: 'hidden',
+};
+
+const mobileProductImage = {
+  width: '100%',
+  height: '100%',
+  objectFit: 'cover',
+  transition: 'transform 0.3s ease',
+};
+
+const mobileWishlistHeartIcon = {
+  position: 'absolute',
+  top: '8px',
+  left: '8px',
+  backgroundColor: 'white',
+  borderRadius: '50%',
+  width: '28px',
+  height: '28px',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  boxShadow: '0 2px 6px rgba(0,0,0,0.2)',
+  zIndex: 2,
+};
+
+// Mobile Hover Icons (similar to desktop but smaller)
+const mobileHoverIcons = {
+  position: 'absolute',
+  bottom: '12px',
+  left: '50%',
+  transform: 'translateX(-50%)',
+  display: 'flex',
+  gap: '8px',
+  zIndex: 3,
+};
+
+const mobileIconBtn = {
+  width: '36px',
+  height: '36px',
+  borderRadius: '50%',
+  background: 'white',
+  border: 'none',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  cursor: 'pointer',
+  boxShadow: '0 2px 8px rgba(0,0,0,0.25)',
+  transition: 'all 0.3s ease',
+};
+
+const mobileLoadingSpinner = {
+  width: '12px',
+  height: '12px',
+  border: '2px solid transparent',
+  borderTop: '2px solid #F4D03F',
+  borderRadius: '50%',
+  animation: 'spin 1s linear infinite',
+};
+
+const mobileProductInfo = {
+  padding: '0.8rem 0.6rem',
+  textAlign: 'center',
+};
+
+const mobileProductName = {
+  fontSize: '0.85rem',
+  fontWeight: '600',
+  color: '#1a1a1a',
+  margin: '0 0 0.4rem 0',
+  lineHeight: 1.3,
+  minHeight: '2.2rem',
+  display: '-webkit-box',
+  WebkitLineClamp: 2,
+  WebkitBoxOrient: 'vertical',
+  overflow: 'hidden',
+};
+
+const mobilePriceWrapper = {
+  display: 'flex',
+  alignItems: 'center',
+  gap: '0.5rem',
+  flexWrap: 'wrap',
+  justifyContent: 'center',
+};
+
+const mobileProductPrice = {
+  fontSize: '0.9rem',
+  fontWeight: '700',
+  color: '#00A166',
+   textAlign: "center",
+};
+
+const mobileOriginalPrice = {
+  fontSize: '0.75rem',
+  color: '#888',
+  textDecoration: 'line-through',
+  textAlign: "center",
+};
+
+const mobileDiscountBadgeSmall = {
+  backgroundColor: '#E74C3C',
+  color: 'white',
+  padding: '1px 4px',
+  borderRadius: '3px',
+  fontSize: '0.65rem',
+  fontWeight: '700',
+  marginLeft: '4px',
+  display: 'inline-block',
+};
+
+const mobilePagination = {
+  display: 'flex',
+  gap: '0.4rem',
+  justifyContent: 'center',
+  flexWrap: 'wrap',
+  marginBottom: '2rem',
+  alignItems: 'center',
+};
+
+const mobilePaginationLink = {
+  color: '#333',
+  textDecoration: 'none',
+  padding: '0.5rem 0.8rem',
+  borderRadius: '6px',
+  transition: 'all 0.2s',
+  border: '1px solid #eee',
+  background: 'white',
+  minWidth: 'auto',
+  textAlign: 'center',
+  fontSize: '0.8rem',
+  cursor: 'pointer',
+};
+
+const mobilePaginationActive = {
+  backgroundColor: '#F4D03F',
+  color: '#1a1a1a',
+  fontWeight: '700',
+  border: '1px solid #F4D03F',
+  padding: '0.5rem 0.8rem',
+  borderRadius: '6px',
+  fontSize: '0.8rem',
+  cursor: 'pointer',
+};
+
+const mobilePaginationDots = {
+  fontSize: '0.8rem',
+  color: '#666',
+  padding: '0 0.3rem',
+};
+
+// Cart mobile styles
+const mobileSideCart = {
+  width: '100%',
+  backgroundColor: 'white',
+  height: '100%',
+  display: 'flex',
+  flexDirection: 'column',
+};
+
+const mobileCartItem = {
+  display: 'flex',
+  padding: '1rem 0',
+  borderBottom: '1px solid #f5f5f5',
+  position: 'relative',
+  alignItems: 'flex-start',
+};
+
+const mobileCartItemImage = {
+  width: '60px',
+  height: '75px',
+  objectFit: 'cover',
+  borderRadius: '6px',
+  flexShrink: 0,
+};
+
+const mobileCartItemDetails = {
+  flex: 1,
+  marginLeft: '1rem',
+  paddingRight: '2rem',
+};
+
+const mobileQtyControl = {
+  display: 'flex',
+  alignItems: 'center',
+  gap: '0.4rem',
+  marginTop: '0.5rem',
+};
+
+const mobileQtyInput = {
+  width: '40px',
+  padding: '4px',
+  textAlign: 'center',
+  border: '1px solid #ddd',
+  borderRadius: '4px',
+  fontSize: '0.8rem',
+};
+
+const mobileDeleteBtn = {
+  position: 'absolute',
+  right: '0',
+  top: '1rem',
+  background: '#ff6b6b',
+  color: 'white',
+  border: 'none',
+  width: '28px',
+  height: '28px',
+  borderRadius: '50%',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  cursor: 'pointer',
+  fontSize: '0.8rem',
+};
+
+const mobileCheckoutBtn = {
+  width: '100%',
+  padding: '12px',
+  backgroundColor: '#F4D03F',
+  color: '#1a1a1a',
+  border: 'none',
+  borderRadius: '8px',
+  fontSize: '1rem',
+  fontWeight: '700',
+  cursor: 'pointer',
+  transition: 'background 0.3s',
+};
+
+// Existing cart styles (keep as fallback)
 const overlay = {
   position: 'fixed',
   top: 0,
@@ -1143,6 +1632,39 @@ const styles = {
   modalContent: {
     padding: "25px 20px",
   },
+  successIcon: {
+    width: "40px",
+    height: "40px",
+    borderRadius: "50%",
+    backgroundColor: "#4CAF50",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    margin: "0 auto 15px",
+    color: "white",
+  },
+  warningIcon: {
+    width: "60px",
+    height: "60px",
+    borderRadius: "50%",
+    backgroundColor: "#FF9800",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    margin: "0 auto 15px",
+    fontSize: "24px",
+  },
+  errorIcon: {
+    width: "60px",
+    height: "60px",
+    borderRadius: "50%",
+    backgroundColor: "#F44336",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    margin: "0 auto 15px",
+    fontSize: "24px",
+  },
   modalTitle: {
     fontSize: "18px",
     fontWeight: "700",
@@ -1155,20 +1677,6 @@ const styles = {
     color: "#555",
     marginBottom: "20px",
     lineHeight: "1.4"
-  },
-  modalButton: {
-    padding: "10px 24px",
-    backgroundColor: "#2ecc71",
-    color: "#fff",
-    border: "none",
-    borderRadius: "6px",
-    fontSize: "14px",
-    fontWeight: "600",
-    cursor: "pointer",
-    transition: "background 0.2s",
-    width: "100%",
-    maxWidth: "120px",
-    margin: "0 auto"
   }
 };
 
@@ -1181,6 +1689,37 @@ styleSheet.innerText = `
 @keyframes fadeIn {
   from { opacity: 0; transform: scale(0.95); }
   to { opacity: 1; transform: scale(1); }
+}
+
+/* Responsive media queries */
+@media (max-width: 768px) {
+  .page-container {
+    padding: 0 1rem;
+  }
+  
+  .page-title {
+    font-size: 1.8rem;
+  }
+  
+  .page-description {
+    font-size: 0.95rem;
+    padding: 0 0.5rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .page-title {
+    font-size: 1.5rem;
+  }
+  
+  .mobile-product-grid {
+    grid-template-columns: 1fr;
+    gap: 1rem;
+  }
+  
+  .mobile-product-image-wrapper {
+    height: 220px;
+  }
 }
 `;
 document.head.appendChild(styleSheet);
