@@ -12,7 +12,18 @@ const Wishlist = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [showLoginPopup, setShowLoginPopup] = useState(false);
+  const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
   const navigate = useNavigate();
+
+  // Handle window resize for mobile detection
+  useEffect(() => {
+    const handleResize = () => {
+      setIsMobile(window.innerWidth < 768);
+    };
+
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
 
   // Extract CustomerId from JWT token
   const getCustomerIdFromToken = async () => {
@@ -105,15 +116,69 @@ const Wishlist = () => {
 
   const handleLoginRedirect = () => {
     setShowLoginPopup(false);
-    navigate("/account"); // Fixed: redirect to account page instead of login
+    navigate("/account");
   };
 
   const handleClosePopup = () => {
     setShowLoginPopup(false);
   };
 
-  const handlePurchase = (item) => {
-    navigate(`/product/${item.productId}`);
+  const showModal = (type, title, message) => {
+    // You can replace this with your preferred modal/notification system
+    alert(`${title}: ${message}`);
+  };
+
+ const handleAddToCart = async (product) => {
+  try {
+    const customerId = await getCustomerIdFromToken();
+    if (!customerId) {
+      // Redirect to login without showing alert
+      navigate("/account");
+      return;
+    }
+
+    const token = await localforage.getItem("jwtToken");
+    if (!token) {
+      navigate("/account");
+      return;
+    }
+
+    const cartData = {
+      companyId: 1,
+      productId: parseInt(product.productId),
+      customerIds: [parseInt(customerId)],
+      quantity: 1
+    };
+
+    const response = await axios.post(
+      `${API_BASE_URL}api/Category/AddToCart`,
+      cartData,
+      {
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        }
+      }
+    );
+
+    if (response.data?.statusCode === 200 || response.status === 200) {
+      // Redirect to view cart without showing success message
+      navigate("/viewCart");
+    } else {
+      throw new Error(response.data?.message || "Failed to add to cart");
+    }
+  } catch (error) {
+    console.error("Add to cart error:", error);
+    // Redirect to login on auth error, otherwise just log the error
+    if (error.response?.status === 401) {
+      navigate("/account");
+    }
+    // No alert shown for other errors
+  }
+};
+
+  const handleBuyNow = (item) => {
+    handleAddToCart(item);
   };
 
   if (loading) {
@@ -121,7 +186,11 @@ const Wishlist = () => {
       <>
         <Header />
         <div style={styles.page}>
-          <div style={{ textAlign: 'center', padding: '40px', fontSize: '18px' }}>
+          <div style={{ 
+            textAlign: 'center', 
+            padding: isMobile ? '20px' : '40px', 
+            fontSize: isMobile ? '16px' : '18px' 
+          }}>
             Loading your wishlist...
           </div>
         </div>
@@ -134,14 +203,16 @@ const Wishlist = () => {
     <>
       <Header />
       <div style={styles.page}>
-        <div style={styles.headerSection}>
-          <h1 style={styles.title}>My Wishlist</h1>
-          <div style={styles.breadcrumb}>
-            <span onClick={() => navigate("/")} style={styles.breadcrumbLink}>Home</span>
-            <span style={styles.breadcrumbSeparator}>/</span>
-            <span style={styles.breadcrumbCurrent}>My Wishlist</span>
+        <div style={isMobile ? styles.mobileHeaderSection : styles.headerSection}>
+          <div>
+            <h1 style={isMobile ? styles.mobileTitle : styles.title}>My Wishlist</h1>
+            <div style={isMobile ? styles.mobileBreadcrumb : styles.breadcrumb}>
+              <span onClick={() => navigate("/")} style={styles.breadcrumbLink}>Home</span>
+              <span style={styles.breadcrumbSeparator}>/</span>
+              <span style={styles.breadcrumbCurrent}>My Wishlist</span>
+            </div>
           </div>
-          <button onClick={() => navigate(-1)} style={styles.goBackButton}>
+          <button onClick={() => navigate(-1)} style={isMobile ? styles.mobileGoBackButton : styles.goBackButton}>
             GO BACK
           </button>
         </div>
@@ -149,19 +220,19 @@ const Wishlist = () => {
         {/* Login Required Popup */}
         {showLoginPopup && (
           <div style={styles.popupOverlay}>
-            <div style={styles.popupContent}>
-              <h3 style={styles.popupTitle}>Login Required</h3>
-              <p style={styles.popupMessage}>Please login to access your wishlist</p>
-              <div style={styles.popupButtons}>
+            <div style={isMobile ? styles.mobilePopupContent : styles.popupContent}>
+              <h3 style={isMobile ? styles.mobilePopupTitle : styles.popupTitle}>Login Required</h3>
+              <p style={isMobile ? styles.mobilePopupMessage : styles.popupMessage}>Please login to access your wishlist</p>
+              <div style={isMobile ? styles.mobilePopupButtons : styles.popupButtons}>
                 <button 
                   onClick={handleLoginRedirect} 
-                  style={styles.loginButton}
+                  style={isMobile ? styles.mobileLoginButton : styles.loginButton}
                 >
                   Login to Your Account
                 </button>
                 <button 
                   onClick={handleClosePopup} 
-                  style={styles.cancelButton}
+                  style={isMobile ? styles.mobileCancelButton : styles.cancelButton}
                 >
                   Cancel
                 </button>
@@ -170,74 +241,119 @@ const Wishlist = () => {
           </div>
         )}
 
-        <div style={styles.tableContainer}>
-          <div style={styles.tableHeader}>
-            <div style={styles.headerColProduct}>PRODUCT</div>
-            <div style={styles.headerColPrice}>PRICE</div>
-            <div style={styles.headerColActions}>ACTION</div>
+        <div style={isMobile ? styles.mobileTableContainer : styles.tableContainer}>
+          {/* Table Header - Show for both desktop and mobile */}
+          <div style={isMobile ? styles.mobileTableHeader : styles.tableHeader}>
+            <div style={isMobile ? styles.mobileHeaderColProduct : styles.headerColProduct}>PRODUCT</div>
+            <div style={isMobile ? styles.mobileHeaderColPrice : styles.headerColPrice}>PRICE</div>
+            <div style={isMobile ? styles.mobileHeaderColActions : styles.headerColActions}>ACTION</div>
           </div>
 
           {error && !showLoginPopup && (
-            <div style={{ padding: '20px', color: 'red', textAlign: 'center' }}>
+            <div style={isMobile ? styles.mobileError : styles.desktopError}>
               {error}
             </div>
           )}
 
           {!showLoginPopup && wishlistItems.length === 0 ? (
-            <div style={styles.emptyState}>
-              <p>Your wishlist is empty.</p>
-              <button onClick={() => navigate('/')} style={styles.continueShoppingBtn}>
+            <div style={isMobile ? styles.mobileEmptyState : styles.emptyState}>
+              <p style={isMobile ? { fontSize: '16px', marginBottom: '15px' } : {}}>Your wishlist is empty.</p>
+              <button onClick={() => navigate('/')} style={isMobile ? styles.mobileContinueShoppingBtn : styles.continueShoppingBtn}>
                 Continue Shopping
               </button>
             </div>
           ) : !showLoginPopup ? (
             wishlistItems.map((item) => (
-              <div key={item.id} style={styles.tableRow}>
-                <div style={styles.productCell}>
-                  <img 
-                    src={item.image} 
-                    alt={item.name} 
-                    style={styles.productImage}
-                    onError={(e) => {
-                      e.target.src = "https://via.placeholder.com/80?text=No+Image";
-                    }}
-                  />
-                  <div>
-                    <span style={styles.productName}>{item.name}</span>
-                    {item.categoryName && (
-                      <div style={{ fontSize: '12px', color: '#888', marginTop: '4px' }}>
-                        {item.categoryName}
+              isMobile ? (
+                // Mobile Card View
+                <div key={item.id} style={styles.mobileCard}>
+                  <div style={styles.mobileProductSection}>
+                    <img 
+                      src={item.image} 
+                      alt={item.name} 
+                      style={styles.mobileProductImage}
+                      onError={(e) => {
+                        e.target.src = "https://via.placeholder.com/80?text=No+Image";
+                      }}
+                    />
+                    <div style={styles.mobileProductInfo}>
+                      <span style={styles.mobileProductName}>{item.name}</span>
+                      {item.categoryName && (
+                        <div style={styles.mobileCategoryName}>
+                          {item.categoryName}
+                        </div>
+                      )}
+                      <div style={styles.mobilePrice}>
+                        ₹{Number(item.price).toLocaleString('en-IN')}
+                        {item.originalPrice && item.originalPrice > item.price && (
+                          <span style={styles.mobileOriginalPrice}>
+                            ₹{Number(item.originalPrice).toLocaleString('en-IN')}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                  <div style={styles.mobileActionSection}>
+                    <button onClick={() => handleBuyNow(item)} style={styles.mobilePurchaseButton}>
+                      BUY NOW
+                    </button>
+                    <button 
+                      onClick={() => removeFromWishlist(item.id, item.productId)} 
+                      style={styles.mobileDeleteButton}
+                    >
+                      🗑️
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                // Desktop Table View
+                <div key={item.id} style={styles.tableRow}>
+                  <div style={styles.productCell}>
+                    <img 
+                      src={item.image} 
+                      alt={item.name} 
+                      style={styles.productImage}
+                      onError={(e) => {
+                        e.target.src = "https://via.placeholder.com/80?text=No+Image";
+                      }}
+                    />
+                    <div>
+                      <span style={styles.productName}>{item.name}</span>
+                      {item.categoryName && (
+                        <div style={{ fontSize: '12px', color: '#888', marginTop: '4px' }}>
+                          {item.categoryName}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                  <div style={styles.priceCell}>
+                    ₹{Number(item.price).toLocaleString('en-IN')}
+                    {item.originalPrice && item.originalPrice > item.price && (
+                      <div style={{ fontSize: '12px', color: '#888', textDecoration: 'line-through' }}>
+                        ₹{Number(item.originalPrice).toLocaleString('en-IN')}
                       </div>
                     )}
                   </div>
+                  <div style={styles.actionCell}>
+                    <button onClick={() => handleBuyNow(item)} style={styles.purchaseButton}>
+                     BUY NOW
+                    </button>
+                    <button 
+                      onClick={() => removeFromWishlist(item.id, item.productId)} 
+                      style={styles.deleteButton}
+                    >
+                      🗑️
+                    </button>
+                  </div>
                 </div>
-                <div style={styles.priceCell}>
-                  ₹{Number(item.price).toLocaleString('en-IN')}
-                  {item.originalPrice && item.originalPrice > item.price && (
-                    <div style={{ fontSize: '12px', color: '#888', textDecoration: 'line-through' }}>
-                      ₹{Number(item.originalPrice).toLocaleString('en-IN')}
-                    </div>
-                  )}
-                </div>
-                <div style={styles.actionCell}>
-                  <button onClick={() => handlePurchase(item)} style={styles.purchaseButton}>
-                    PURCHASE
-                  </button>
-                  <button 
-                    onClick={() => removeFromWishlist(item.id, item.productId)} 
-                    style={styles.deleteButton}
-                  >
-                    🗑️
-                  </button>
-                </div>
-              </div>
+              )
             ))
           ) : null}
         </div>
       </div>
 
       {/* WhatsApp Support */}
-      <div style={styles.whatsappIcon}>
+      <div style={isMobile ? styles.mobileWhatsappIcon : styles.whatsappIcon}>
         <a href="https://wa.me/1234567890" target="_blank" rel="noopener noreferrer">
           💬
         </a>
@@ -248,15 +364,17 @@ const Wishlist = () => {
   );
 };
 
-// Styles remain exactly the same as in your previous code
+// Updated Styles with Mobile Responsiveness including mobile table header
 const styles = {
   page: {
     fontFamily: "'Playfair Display', serif",
     backgroundColor: "#fffaf0",
-    padding: "30px 20px",
+    padding: "20px 15px",
     minHeight: "100vh",
     position: 'relative',
   },
+
+  // Desktop Header
   headerSection: {
     display: "flex",
     justifyContent: "space-between",
@@ -272,17 +390,34 @@ const styles = {
     color: "#333",
     margin: 0,
   },
-  subtitle: {
-    fontSize: "14px",
-    color: "#666",
-    marginTop: "5px",
-    marginBottom: "15px",
-  },
   breadcrumb: {
     fontSize: "12px",
     color: "#888",
     marginTop: "10px",
   },
+
+  // Mobile Header
+  mobileHeaderSection: {
+    display: "flex",
+    justifyContent: "space-between",
+    alignItems: "flex-start",
+    marginBottom: "15px",
+    paddingBottom: "15px",
+    borderBottom: "1px solid #eee",
+  },
+  mobileTitle: {
+    fontSize: "22px",
+    fontWeight: "700",
+    color: "#333",
+    margin: 0,
+  },
+  mobileBreadcrumb: {
+    fontSize: "11px",
+    color: "#888",
+    marginTop: "5px",
+  },
+
+  // Common Header Styles
   breadcrumbLink: {
     color: "#000",
     textDecoration: "none",
@@ -306,6 +441,19 @@ const styles = {
     fontWeight: "600",
     textDecoration: "underline",
   },
+  mobileGoBackButton: {
+    padding: "6px 12px",
+    backgroundColor: "transparent",
+    border: "none",
+    fontSize: "12px",
+    color: "#333",
+    cursor: "pointer",
+    fontWeight: "600",
+    textDecoration: "underline",
+    whiteSpace: "nowrap",
+  },
+
+  // Desktop Table
   tableContainer: {
     width: "100%",
     maxWidth: "900px",
@@ -322,10 +470,29 @@ const styles = {
     fontSize: "14px",
     color: "#333",
     borderBottom: "1px solid #eee",
+    borderTopLeftRadius: "8px",
+    borderTopRightRadius: "8px",
   },
   headerColProduct: { flex: "3", textAlign: "left" },
   headerColPrice: { flex: "1", textAlign: "center" },
   headerColActions: { flex: "1", textAlign: "center" },
+
+  // Mobile Table Header
+  mobileTableHeader: {
+    display: "flex",
+    backgroundColor: "#f9f2e0",
+    padding: "10px 15px",
+    fontWeight: "600",
+    fontSize: "12px",
+    color: "#333",
+    borderBottom: "1px solid #eee",
+    borderTopLeftRadius: "8px",
+    borderTopRightRadius: "8px",
+  },
+  mobileHeaderColProduct: { flex: "3", textAlign: "left" },
+  mobileHeaderColPrice: { flex: "1", textAlign: "center" },
+  mobileHeaderColActions: { flex: "1", textAlign: "center" },
+
   tableRow: {
     display: "flex",
     padding: "15px 20px",
@@ -361,6 +528,71 @@ const styles = {
     justifyContent: "center",
     gap: "10px",
   },
+
+  // Mobile Card View
+  mobileTableContainer: {
+    width: "100%",
+    margin: "0 auto",
+    backgroundColor: "#fff",
+    borderRadius: "8px",
+    boxShadow: "0 2px 8px rgba(0,0,0,0.05)",
+  },
+  mobileCard: {
+    display: "flex",
+    justifyContent: "space-between",
+    alignItems: "center",
+    padding: "15px",
+    borderBottom: "1px solid #eee",
+  },
+  mobileProductSection: {
+    display: "flex",
+    alignItems: "center",
+    gap: "12px",
+    flex: 1,
+  },
+  mobileProductImage: {
+    width: "50px",
+    height: "50px",
+    objectFit: "cover",
+    borderRadius: "4px",
+  },
+  mobileProductInfo: {
+    flex: 1,
+  },
+  mobileProductName: {
+    fontSize: "14px",
+    color: "#333",
+    fontWeight: "500",
+    lineHeight: "1.3",
+    display: "-webkit-box",
+    WebkitLineClamp: 2,
+    WebkitBoxOrient: "vertical",
+    overflow: "hidden",
+  },
+  mobileCategoryName: {
+    fontSize: "11px",
+    color: "#888",
+    marginTop: "2px",
+  },
+  mobilePrice: {
+    fontSize: "14px",
+    fontWeight: "600",
+    color: "#333",
+    marginTop: "4px",
+  },
+  mobileOriginalPrice: {
+    fontSize: "11px",
+    color: "#888",
+    textDecoration: "line-through",
+    marginLeft: "8px",
+  },
+  mobileActionSection: {
+    display: "flex",
+    gap: "8px",
+    marginLeft: "10px",
+  },
+
+  // Buttons
   purchaseButton: {
     padding: "6px 16px",
     backgroundColor: "#fff",
@@ -371,6 +603,17 @@ const styles = {
     borderRadius: "4px",
     cursor: "pointer",
   },
+  mobilePurchaseButton: {
+    padding: "6px 12px",
+    backgroundColor: "#fff",
+    border: "1px solid #d4af37",
+    color: "#d4af37",
+    fontSize: "11px",
+    fontWeight: "600",
+    borderRadius: "4px",
+    cursor: "pointer",
+    whiteSpace: "nowrap",
+  },
   deleteButton: {
     background: "none",
     border: "none",
@@ -378,9 +621,24 @@ const styles = {
     cursor: "pointer",
     color: "#666",
   },
+  mobileDeleteButton: {
+    background: "none",
+    border: "none",
+    fontSize: "14px",
+    cursor: "pointer",
+    color: "#666",
+    padding: "4px",
+  },
+
+  // Empty States
   emptyState: {
     textAlign: "center",
     padding: "40px 20px",
+    color: "#666",
+  },
+  mobileEmptyState: {
+    textAlign: "center",
+    padding: "30px 20px",
     color: "#666",
   },
   continueShoppingBtn: {
@@ -394,6 +652,32 @@ const styles = {
     fontWeight: "600",
     fontSize: "14px",
   },
+  mobileContinueShoppingBtn: {
+    marginTop: "10px",
+    padding: "10px 20px",
+    backgroundColor: "#d4af37",
+    color: "#fff",
+    border: "none",
+    borderRadius: "4px",
+    cursor: "pointer",
+    fontWeight: "600",
+    fontSize: "14px",
+  },
+
+  // Error Messages
+  desktopError: {
+    padding: '20px',
+    color: 'red',
+    textAlign: 'center'
+  },
+  mobileError: {
+    padding: '15px',
+    color: 'red',
+    textAlign: 'center',
+    fontSize: '14px'
+  },
+
+  // WhatsApp Icons
   whatsappIcon: {
     position: "fixed",
     bottom: "20px",
@@ -411,6 +695,25 @@ const styles = {
     cursor: "pointer",
     zIndex: 1000,
   },
+  mobileWhatsappIcon: {
+    position: "fixed",
+    bottom: "15px",
+    right: "15px",
+    width: "45px",
+    height: "45px",
+    backgroundColor: "#25D366",
+    borderRadius: "50%",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    color: "white",
+    fontSize: "20px",
+    boxShadow: "0 4px 12px rgba(0,0,0,0.15)",
+    cursor: "pointer",
+    zIndex: 1000,
+  },
+
+  // Popup Styles
   popupOverlay: {
     position: 'fixed',
     top: 0,
@@ -422,6 +725,7 @@ const styles = {
     justifyContent: 'center',
     alignItems: 'center',
     zIndex: 1000,
+    padding: '20px',
   },
   popupContent: {
     backgroundColor: 'white',
@@ -430,13 +734,30 @@ const styles = {
     boxShadow: '0 10px 30px rgba(0, 0, 0, 0.3)',
     textAlign: 'center',
     maxWidth: '380px',
-    width: '90%',
+    width: '100%',
+    border: '1px solid #e0e0e0',
+  },
+  mobilePopupContent: {
+    backgroundColor: 'white',
+    padding: '30px 20px',
+    borderRadius: '12px',
+    boxShadow: '0 10px 30px rgba(0, 0, 0, 0.3)',
+    textAlign: 'center',
+    width: '100%',
+    maxWidth: '320px',
     border: '1px solid #e0e0e0',
   },
   popupTitle: {
     fontSize: '22px',
     fontWeight: 'bold',
     marginBottom: '15px',
+    color: '#333',
+    fontFamily: 'Arial, sans-serif',
+  },
+  mobilePopupTitle: {
+    fontSize: '20px',
+    fontWeight: 'bold',
+    marginBottom: '12px',
     color: '#333',
     fontFamily: 'Arial, sans-serif',
   },
@@ -447,10 +768,23 @@ const styles = {
     lineHeight: '1.5',
     fontFamily: 'Arial, sans-serif',
   },
+  mobilePopupMessage: {
+    fontSize: '14px',
+    color: '#666',
+    marginBottom: '25px',
+    lineHeight: '1.4',
+    fontFamily: 'Arial, sans-serif',
+  },
   popupButtons: {
     display: 'flex',
     flexDirection: 'column',
     gap: '12px',
+    justifyContent: 'center',
+  },
+  mobilePopupButtons: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '10px',
     justifyContent: 'center',
   },
   loginButton: {
@@ -465,7 +799,18 @@ const styles = {
     width: '100%',
     fontFamily: 'Arial, sans-serif',
     letterSpacing: '0.5px',
-    transition: 'background-color 0.2s ease',
+  },
+  mobileLoginButton: {
+    padding: '12px 20px',
+    backgroundColor: 'rgb(212, 175, 55)',
+    color: 'white',
+    border: 'none',
+    borderRadius: '6px',
+    cursor: 'pointer',
+    fontWeight: '600',
+    fontSize: '14px',
+    width: '100%',
+    fontFamily: 'Arial, sans-serif',
   },
   cancelButton: {
     padding: '14px 24px',
@@ -479,7 +824,18 @@ const styles = {
     width: '100%',
     fontFamily: 'Arial, sans-serif',
     letterSpacing: '0.5px',
-    transition: 'background-color 0.2s ease',
+  },
+  mobileCancelButton: {
+    padding: '12px 20px',
+    backgroundColor: 'transparent',
+    color: '#666',
+    border: '1px solid #ddd',
+    borderRadius: '6px',
+    cursor: 'pointer',
+    fontWeight: '600',
+    fontSize: '14px',
+    width: '100%',
+    fontFamily: 'Arial, sans-serif',
   },
 };
 
