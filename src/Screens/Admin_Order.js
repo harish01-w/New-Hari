@@ -130,7 +130,7 @@ useEffect(() => {
     setViewMode(mode);
     
     // Set appropriate view mode based on order status
-    if (order.orderStatusID === 10) { // Ready for Payment
+    if (order.orderStatusID === 1) { // Ready for Payment
       setViewMode("payment");
       setPaymentMode(order.paymentMode || "");
       setRefNo(order.transactionId || "");
@@ -138,7 +138,7 @@ useEffect(() => {
       setPaymentAmount(order.totalAmount || "");
       setPaymentGateway("");
     } 
-    else if (order.orderStatusID === 11) { // Ready for Dispatch
+    else if (order.orderStatusID === 2) { // Ready for Dispatch
       setViewMode("dispatch");
       setDeliveryMethod(order.deliveryMethod || "");
       setDeliveryDate(order.deliveryDate ? order.deliveryDate.split("T")[0] : new Date().toISOString().split("T")[0]);
@@ -748,7 +748,7 @@ const handleDispatchOrder = async () => {
   try {
     const token = await localforage.getItem("jwtToken");
     const companyId = 1;
-    const orderStatusID = 12;
+    const orderStatusID = 3;
     const payload = {
       OrderID: selectedOrder.orderId,
       PaidAmount: selectedOrder.totalAmount || 0,
@@ -952,23 +952,29 @@ const generatePDF = async (order) => {
     }
 
     const apiData = response.data;
+    
+    // Extract data from the API response
     const orderDetails = {
-      ...apiData.orderHeader,
-      items: apiData.orderLines.map(line => ({
-        productName: line.productName,
-        quantity: line.qty,
-        price: line.originalProductPrice,
-        discountedPrice: line.discountedPrice,
-        totalPrice: line.totalPrice,
-        totalDiscountedPrice: line.finalTotalAmt
-      })),
-      subTotal: apiData.totals?.totalProductAmount || 0,
-      totalDiscount: apiData.totals?.totalDiscountAmount || 0,
-      deliveryCharge: apiData.orderHeader.dispatchAmnt || 0,
-      totalAmount:
-        apiData.orderHeader.totalFinalAmount ||
-        (apiData.totals?.totalFinalAmount + (apiData.orderHeader.dispatchAmnt || 0)) ||
-        0
+      orderId: apiData.orderHeader?.orderId || 'N/A',
+      customerName: apiData.orderHeader?.customerName || 'N/A',
+      orderDate: apiData.orderHeader?.orderDate || apiData.orderDate,
+      phoneNumber: apiData.orderHeader?.phoneNumber || 'N/A',
+      address: apiData.orderHeader?.address || 'N/A',
+      city: apiData.orderHeader?.city || 'N/A',
+      state: apiData.orderHeader?.state || 'N/A',
+      pinCode: apiData.orderHeader?.pinCode || 'N/A',
+      deliveryType: apiData.orderHeader?.deliveryType || 'N/A',
+      
+      // Order lines with proper field mapping
+      items: apiData.orderLines?.map(line => ({
+        productName: line.productName || 'Unknown Product',
+        quantity: line.qty || 0,
+        rate: line.productPrice || 0, // This is the rate
+        finalAmount: line.finalAmount || 0, // This is the total for this item
+      })) || [],
+      
+      // Total amounts
+      totalAmount: apiData.totalAmount || 0
     };
 
     // Create PDF and open in new tab
@@ -997,11 +1003,14 @@ const createPDFBlobUrl = (order) => {
     pdfContent.style.background = "white";
     pdfContent.style.fontFamily = "Arial, sans-serif";
 
-    const customerName = `${order.firstName || ''} ${order.lastName || ''}`.trim() || 'N/A';
+    // Calculate subtotal from items
+    const subtotal = order.items.reduce((sum, item) => sum + (item.finalAmount || 0), 0);
 
     pdfContent.innerHTML = `
       <div style="font-family: Arial, sans-serif; border: 2px solid #000; padding: 20px;">
         <h2 style="text-align: center; margin-bottom: 20px;">ORDER DETAILS</h2>
+        
+        <!-- Customer Information -->
         <div style="display: flex; justify-content: space-between; margin-bottom: 20px;">
           <div style="width: 48%;">
             <table style="width: 100%; border-collapse: collapse;">
@@ -1014,22 +1023,8 @@ const createPDFBlobUrl = (order) => {
                 <td>${formatDate(order.orderDate)}</td>
               </tr>
               <tr>
-                <td style="font-weight: bold;">Status:</td>
-                <td>
-                  <span style="
-                    background-color: ${order.orderStatus === 12 ? '#d4edda' : '#f8d7da'};
-                    color: ${order.orderStatus === 12 ? '#155724' : '#721c24'};
-                    padding: 2px 8px;
-                    border-radius: 4px;
-                    font-size: 12px;
-                  ">
-                    ${order.orderStatus === 12 ? 'Completed' : 'Processing'}
-                  </span>
-                </td>
-              </tr>
-              <tr>
-                <td style="font-weight: bold;">Payment:</td>
-                <td>${order.paymentMethod || 'Pending'}</td>
+                <td style="font-weight: bold;">Delivery Type:</td>
+                <td>${order.deliveryType}</td>
               </tr>
             </table>
           </div>
@@ -1037,33 +1032,34 @@ const createPDFBlobUrl = (order) => {
             <table style="width: 100%; border-collapse: collapse;">
               <tr>
                 <td style="font-weight: bold; width: 100px;">Customer:</td>
-                <td>${customerName}</td>
+                <td>${order.customerName}</td>
               </tr>
               <tr>
                 <td style="font-weight: bold;">Phone:</td>
-                <td>${order.phoneNumber || 'N/A'}</td>
+                <td>${order.phoneNumber}</td>
               </tr>
               <tr>
                 <td style="font-weight: bold;">Address:</td>
                 <td>
-                  ${order.address || 'N/A'}<br>
-                  ${order.city || ''} ${order.pinCode || ''}<br>
-                  ${order.state || ''}, ${order.country || ''}
+                  ${order.address}<br>
+                  ${order.city}, ${order.state}<br>
+                  ${order.pinCode}
                 </td>
               </tr>
             </table>
           </div>
         </div>
+
+        <!-- Order Items Table -->
         <h3 style="margin-bottom: 10px; padding-bottom: 5px; border-bottom: 1px solid #ddd;">Order Items</h3>
         <table style="width: 100%; border-collapse: collapse; margin-bottom: 20px;">
           <thead>
             <tr style="background-color: #f0f0f0;">
-              <th style="border: 1px solid #000; padding: 8px; text-align: center;">S.No</th>
-              <th style="border: 1px solid #000; padding: 8px; text-align: left;">Product Name</th>
-              <th style="border: 1px solid #000; padding: 8px; text-align: center;">Qty</th>
-              <th style="border: 1px solid #000; padding: 8px; text-align: center;">Rate</th>
-              <th style="border: 1px solid #000; padding: 8px; text-align: center;">Discounted Rate</th>
-              <th style="border: 1px solid #000; padding: 8px; text-align: center;">Total</th>
+              <th style="border: 1px solid #000; padding: 8px; text-align: center; width: 8%;">S.No</th>
+              <th style="border: 1px solid #000; padding: 8px; text-align: left; width: 45%;">Product Name</th>
+              <th style="border: 1px solid #000; padding: 8px; text-align: center; width: 12%;">Qty</th>
+              <th style="border: 1px solid #000; padding: 8px; text-align: center; width: 15%;">Rate (₹)</th>
+              <th style="border: 1px solid #000; padding: 8px; text-align: center; width: 20%;">Total (₹)</th>
             </tr>
           </thead>
           <tbody>
@@ -1071,36 +1067,29 @@ const createPDFBlobUrl = (order) => {
               order.items.map((item, index) => `
                 <tr>
                   <td style="border: 1px solid #000; padding: 8px; text-align: center;">${index + 1}</td>
-                  <td style="border: 1px solid #000; padding: 8px;">${item.productName || 'N/A'}</td>
-                  <td style="border: 1px solid #000; padding: 8px; text-align: center;">${item.quantity || 0}</td>
-                  <td style="border: 1px solid #000; padding: 8px; text-align: center;">₹${(item.price || 0).toFixed(2)}</td>
-                  <td style="border: 1px solid #000; padding: 8px; text-align: center;">₹${(item.discountedPrice || 0).toFixed(2)}</td>
-                  <td style="border: 1px solid #000; padding: 8px; text-align: center;">₹${(item.totalDiscountedPrice || 0).toFixed(2)}</td>
+                  <td style="border: 1px solid #000; padding: 8px;">${item.productName}</td>
+                  <td style="border: 1px solid #000; padding: 8px; text-align: center;">${item.quantity}</td>
+                  <td style="border: 1px solid #000; padding: 8px; text-align: center;">${formatNumber(item.rate)}</td>
+                  <td style="border: 1px solid #000; padding: 8px; text-align: center;">${formatNumber(item.finalAmount)}</td>
                 </tr>
               `).join('') : `
                 <tr>
-                  <td colspan="6" style="border: 1px solid #000; padding: 8px; text-align: center;">No items found</td>
+                  <td colspan="5" style="border: 1px solid #000; padding: 8px; text-align: center;">No items found</td>
                 </tr>
               `}
           </tbody>
         </table>
+
+        <!-- Total Amount Section -->
         <div style="display: flex; justify-content: flex-end;">
           <div style="width: 300px; border-top: 1px solid #000; padding-top: 10px;">
             <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
               <span style="font-weight: bold;">Subtotal:</span>
-              <span>₹${(order.subTotal || 0).toFixed(2)}</span>
-            </div>
-            <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
-              <span style="font-weight: bold;">Discount:</span>
-              <span>₹${(order.totalDiscount || 0).toFixed(2)}</span>
-            </div>
-            <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
-              <span style="font-weight: bold;">Delivery Charge:</span>
-              <span>₹${(order.deliveryCharge || 0).toFixed(2)}</span>
+              <span>₹${formatNumber(subtotal)}</span>
             </div>
             <div style="display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 14px;">
               <span style="font-weight: bold;">Total Amount:</span>
-              <span style="font-weight: bold;">₹${(order.totalAmount || 0).toFixed(2)}</span>
+              <span style="font-weight: bold;">₹${formatNumber(order.totalAmount)}</span>
             </div>
           </div>
         </div>
@@ -1132,10 +1121,12 @@ const createPDFBlobUrl = (order) => {
       // Clean up
       document.body.removeChild(pdfContent);
 
-      resolve(blobUrl); // Return blob URL
+      resolve(blobUrl);
     });
   });
 };
+
+
 const formatNumber = (value) => {
   if (!value && value !== 0) return "0.00";
   return parseFloat(value).toLocaleString('en-IN', {
@@ -1221,157 +1212,157 @@ const parseWithoutCommas = (value) => {
           </div>
         </div>
         {/* Orders Table */}
-<div style={styles.tableContainer}>
-          <table style={styles.table}>
-            <thead>
-          <tr>
-           <th style={{ ...styles.th, ...styles.snoColumn }}>S.No</th>
-            <th style={styles.th}>Order No</th>
-            <th style={styles.th}>Order Date</th>
-            <th style={styles.th}>Customer Name</th>
-            <th style={styles.th}>Phone Number</th>
-           <th style={{ ...styles.th, width: "25%" }}>Address</th>
-            {selectedStatusId === -1 && <th style={styles.th}>Status</th>} {/* Only show for All Orders */}
-             <th style={styles.th}>Payment Amount</th>
-            <th style={styles.th}>Action</th>
-          </tr>
-        </thead>
-            <tbody>
-              {loading ? (
-                <tr>
-                  <td colSpan="7" style={styles.noDataRow}>
-                    Loading orders...
-                  </td>
-                </tr>
-              ) : filteredOrders.length === 0 ? (
-                <tr>
-                  <td colSpan="7" style={styles.noDataRow}>
-                    No orders found matching your criteria.
-                  </td>
-                </tr>
-              ) : (
-                filteredOrders.map((order, index) => (
-                  <tr key={order.id} style={{ backgroundColor: "#f9f9f9" }}>
-                    <td style={styles.tdCenter}>{index + 1}</td>
-                    <td style={styles.tdCenter}>
-                      <span style={{ 
-                        backgroundColor: "#D4AF37",
-                        padding: "4px 8px",
-                        borderRadius: "4px",
-                        fontWeight: "bold",
-                        color: "rgba(0, 0, 0, 1)"
-                      }}>
-                        {order.orderId || `ORD${String(order.id).padStart(3, '0')}`}
-                      </span>
-                    </td>
-                    <td style={styles.td}>
-                      {formatDate(order.orderDate)} <br />
-                     
-                    </td>
-                    <td style={styles.td}>{order.customerName}</td>
-                    <td style={styles.td}>{order.phoneNumber}</td>
-                    <td style={{ ...styles.td, ...styles.addressCell }}>
-                      {order.address}
-                    </td>
-                  {selectedStatusId === -1 && (
-          <td style={styles.tdCenter}>
-            <span style={{
-              backgroundColor: order.orderStatusID === 1 ? "#fff3cd" : 
-                           order.orderStatusID === 2 ? "#cce5ff" : 
-                           order.orderStatusID === 3 ? "#d4edda" : "#f8d7da",
-              color: order.orderStatusID === 1 ? "#856404" : 
-                     order.orderStatusID === 2 ? "#004085" : 
-                     order.orderStatusID === 3 ? "#155724" : "#721c24",
-              padding: "4px 8px",
-              borderRadius: "10px",
-              fontSize: "12px",
-              fontWeight: "bold"
-            }}>
-              {order.orderStatusName || "New Order"}
-            </span>
-          </td>
-        )}
-      <td style={styles.tdRight}>
-  ₹{formatNumber(order.payableAmount)}
-</td>
-                  <td style={styles.tdCenter}>
-  <div style={styles.actionContainer}>
-    {/* Payment Button */}
-    {order.orderStatusID === 10 && (
-      <button
-        onClick={() => openModal(order, "payment")}
-        style={{
-          ...styles.actionButton,
-          backgroundColor: "rgb(128, 0, 0)",
-          color: "white",
-        }}
-        title="Payment Details"
-      >
-        <FaCreditCard size={14} />
-      </button>
-    )}
 
-    {/* Dispatch Button */}
-    {order.orderStatusID === 11 && (
-      <button
-        onClick={() => openModal(order, "dispatch")}
-        style={{
-          ...styles.actionButton,
-          backgroundColor: "rgb(128, 0, 0)",
-          color: "white",
-        }}
-        title="Dispatch Details"
-      >
-        <FiTruck size={14} />
-      </button>
-    )}
- <button
-      onClick={() => navigate(`/admin/order/${order.orderId}`)}
-      style={{
-        ...styles.actionButton,
-        backgroundColor: "#b1b5b9ff",
-        color: "white",
-      }}
-      title="Edit Order"
-    >
-      <FiEdit size={14} />
-    </button>
-    {/* View PDF Document (Full Order Details) */}
-     {order.orderStatusID !== 12 && (
-    <button
-      onClick={() => generatePDF(order)}
-      style={{
-        ...styles.actionButton,
-        backgroundColor: "#28a745",
-        color: "white",
-      }}
-      title="View Order Details"
-    >
-      <FiFileText size={14} />
-    </button>
-     )}
-    {/* NEW: View Invoice (Cash Bill Style) */}
-   {(order.orderStatusID === 10 || order.orderStatusID === 12) && (
-      <button
-        onClick={() => generateNewPDF(order)}
-        style={{
-          ...styles.actionButton,
-          backgroundColor: "#dc3545",
-          color: "white",
-        }}
-        title="View Invoice"
-      >
-        <FaWallet size={14} />
-      </button>
-    )}
-  </div>
-</td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+<div style={styles.tableContainer}>
+  <table style={styles.table}>
+    <thead>
+      <tr>
+        <th style={{ ...styles.th, ...styles.snoColumn }}>S.No</th>
+        <th style={styles.th}>Order No</th>
+        <th style={styles.th}>Order Date</th>
+        <th style={styles.th}>Customer Name</th>
+        <th style={styles.th}>Phone Number</th>
+        <th style={{ ...styles.th, width: "25%" }}>Address</th>
+        {selectedStatusId === -1 && <th style={styles.th}>Status</th>}
+        <th style={styles.th}>Payment Amount</th>
+        <th style={{ ...styles.th, width: "15%" }}>Action</th> {/* Increased width */}
+      </tr>
+    </thead>
+    <tbody>
+      {loading ? (
+        <tr>
+          <td colSpan="8" style={styles.noDataRow}>
+            Loading orders...
+          </td>
+        </tr>
+      ) : filteredOrders.length === 0 ? (
+        <tr>
+          <td colSpan="8" style={styles.noDataRow}>
+            No orders found matching your criteria.
+          </td>
+        </tr>
+      ) : (
+        filteredOrders.map((order, index) => (
+          <tr key={order.id} style={{ backgroundColor: "#f9f9f9" }}>
+            <td style={styles.tdCenter}>{index + 1}</td>
+            <td style={styles.tdCenter}>
+              <span style={{ 
+                backgroundColor: "#D4AF37",
+                padding: "4px 8px",
+                borderRadius: "4px",
+                fontWeight: "bold",
+                color: "rgba(0, 0, 0, 1)"
+              }}>
+                {order.orderId || `ORD${String(order.id).padStart(3, '0')}`}
+              </span>
+            </td>
+            <td style={styles.td}>
+              {formatDate(order.orderDate)} <br />
+            </td>
+            <td style={styles.td}>{order.customerName}</td>
+            <td style={styles.td}>{order.phoneNumber}</td>
+            <td style={{ ...styles.td, ...styles.addressCell }}>
+              {order.address}
+            </td>
+            {selectedStatusId === -1 && (
+              <td style={styles.tdCenter}>
+                <span style={{
+                  backgroundColor: order.orderStatusID === 1 ? "#fff3cd" : 
+                               order.orderStatusID === 2 ? "#cce5ff" : 
+                               order.orderStatusID === 3 ? "#d4edda" : "#f8d7da",
+                  color: order.orderStatusID === 1 ? "#856404" : 
+                         order.orderStatusID === 2 ? "#004085" : 
+                         order.orderStatusID === 3 ? "#155724" : "#721c24",
+                  padding: "4px 8px",
+                  borderRadius: "10px",
+                  fontSize: "12px",
+                  fontWeight: "bold"
+                }}>
+                  {order.orderStatusName || "New Order"}
+                </span>
+              </td>
+            )}
+            <td style={styles.tdRight}>
+              ₹{formatNumber(order.payableAmount)}
+            </td>
+            <td style={{ ...styles.tdCenter, ...styles.actionCell }}> {/* Added actionCell style */}
+              <div style={styles.actionContainer}>
+                {/* Payment Button */}
+                {order.orderStatusID === 1 && (
+                  <button
+                    onClick={() => openModal(order, "payment")}
+                    style={{
+                      ...styles.actionButton,
+                      backgroundColor: "rgb(128, 0, 0)",
+                      color: "white",
+                    }}
+                    title="Payment Details"
+                  >
+                    <FaCreditCard size={14} />
+                  </button>
+                )}
+
+                {/* Dispatch Button */}
+                {order.orderStatusID === 2 && (
+                  <button
+                    onClick={() => openModal(order, "dispatch")}
+                    style={{
+                      ...styles.actionButton,
+                      backgroundColor: "rgb(128, 0, 0)",
+                      color: "white",
+                    }}
+                    title="Dispatch Details"
+                  >
+                    <FiTruck size={14} />
+                  </button>
+                )}
+                <button
+                  onClick={() => navigate(`/admin/order/${order.orderId}`)}
+                  style={{
+                    ...styles.actionButton,
+                    backgroundColor: "#b1b5b9ff",
+                    color: "white",
+                  }}
+                  title="Edit Order"
+                >
+                  <FiEdit size={14} />
+                </button>
+                {/* View PDF Document (Full Order Details) */}
+                {order.orderStatusID !== 3 && (
+                  <button
+                    onClick={() => generatePDF(order)}
+                    style={{
+                      ...styles.actionButton,
+                      backgroundColor: "#28a745",
+                      color: "white",
+                    }}
+                    title="View Order Details"
+                  >
+                    <FiFileText size={14} />
+                  </button>
+                )}
+                {/* NEW: View Invoice (Cash Bill Style) */}
+                {(order.orderStatusID === 0 || order.orderStatusID === 3) && (
+                  <button
+                    onClick={() => generateNewPDF(order)}
+                    style={{
+                      ...styles.actionButton,
+                      backgroundColor: "#dc3545",
+                      color: "white",
+                    }}
+                    title="View Invoice"
+                  >
+                    <FaWallet size={14} />
+                  </button>
+                )}
+              </div>
+            </td>
+          </tr>
+        ))
+      )}
+    </tbody>
+  </table>
+</div>
       </div>
 
       {/* Modal */}
@@ -1433,7 +1424,7 @@ const parseWithoutCommas = (value) => {
                         <span style={styles.detailValue}>{selectedOrder.transactionId || "N/A"}</span>
                       </div>
                     )}
-                    {selectedOrder.orderStatusID === 12 && (
+                    {selectedOrder.orderStatusID === 3 && (
                       <>
                         <div style={styles.detailRow}>
                           <span style={styles.detailLabel}>Delivery Method:</span>
@@ -1866,24 +1857,31 @@ addressCell: {
   border: "1px solid #d4bb60ff",
   backgroundColor: "#fff",
 },
-    actionContainer: {
-      display: "flex",
-      justifyContent: "center",
-      alignItems: "center",
-      gap: "10px",
-    },
-    actionButton: {
-      width: "36px",
-      height: "36px",
-      borderRadius: "50%",
-      border: "none",
-      display: "flex",
-      alignItems: "center",
-      justifyContent: "center",
-      cursor: "pointer",
-      fontSize: "16px",
-      transition: "all 0.2s ease",
-    },
+    actionCell: {
+    width: "15%", // Increased width for action column
+    minWidth: "150px", // Minimum width to ensure buttons fit properly
+  },
+  
+  actionContainer: {
+    display: "flex",
+    justifyContent: "center",
+    alignItems: "center",
+    gap: "8px", // Slightly reduced gap to fit better
+    flexWrap: "wrap", // Allow buttons to wrap if needed
+  },
+  
+  actionButton: {
+    width: "32px", // Slightly smaller buttons
+    height: "32px",
+    borderRadius: "50%",
+    border: "none",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    cursor: "pointer",
+    fontSize: "14px",
+    transition: "all 0.2s ease",
+  },
     noDataRow: {
       textAlign: "center",
       padding: "24px",
