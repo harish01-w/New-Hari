@@ -230,28 +230,32 @@ useEffect(() => {
     return true;
   };
 
-  const prepareOrderData = () => {
-    const products = cartItems.map(item => ({
-      ProductId: parseInt(item.productId),
-      Qty: item.qty
-    }));
-    const orderData = {
-      CompanyId: 1,
-      FirstName: customerInfo.firstName,
-      LastName: customerInfo.lastName,
-      PhoneNumber: customerInfo.contactNumber,
-      AltPhoneNumber: customerInfo.whatsappNumber,
-      EmailId: customerInfo.email || "no-email@example.com",
-      Address: customerInfo.address,
-      City: customerInfo.city,
-      District: customerInfo.district,
-      State: customerInfo.state,
-      PINCode: customerInfo.pinCode,
-      DeliveryType: customerInfo.deliveryOption === 'delivery' ? 'Home Delivery' : 'Store Pickup',
-      Products: products
-    };
-    return orderData;
+ const prepareOrderData = async () => {
+  const customerId = await getCustomerIdFromToken(); // Get customerId from token
+  
+  const products = cartItems.map(item => ({
+    ProductId: parseInt(item.productId),
+    Qty: item.qty
+  }));
+  
+  const orderData = {
+    CompanyId: 1,
+    CustomerId: parseInt(customerId), // Add CustomerId here
+    FirstName: customerInfo.firstName,
+    LastName: customerInfo.lastName,
+    PhoneNumber: customerInfo.contactNumber,
+    AltPhoneNumber: customerInfo.whatsappNumber,
+    EmailId: customerInfo.email || "no-email@example.com",
+    Address: customerInfo.address,
+    City: customerInfo.city,
+    District: customerInfo.district,
+    State: customerInfo.state,
+    PINCode: customerInfo.pinCode,
+    DeliveryType: customerInfo.deliveryOption === 'delivery' ? 'Home Delivery' : 'Store Pickup',
+    Products: products
   };
+  return orderData;
+};
 
   const [popup, setPopup] = useState({ show: false, message: "", type: "success" });
   const showPopup = (message, type = "success") => {
@@ -259,66 +263,77 @@ useEffect(() => {
     setTimeout(() => setPopup({ show: false, message: "", type: "success" }), 3000);
   };
 
-  const handlePlaceOrder = async (e) => {
-    e.preventDefault();
-    // ❌ Remove setError(null) that clears inline error
-    // Instead, only use popup for feedback
-    if (!validateForm()) {
-      // Show validation error as popup instead of inline
-      showPopup(error, "error"); // `error` is set inside validateForm()
-      return;
+const handlePlaceOrder = async (e) => {
+  e.preventDefault();
+  
+  if (!validateForm()) {
+    showPopup(error, "error");
+    return;
+  }
+  
+  setSubmitting(true);
+  try {
+    // Get customerId first to validate
+    const customerId = await getCustomerIdFromToken();
+    if (!customerId) {
+      throw new Error("Please login to place an order");
     }
-    setSubmitting(true);
-    try {
-      const orderData = prepareOrderData();
-      const token = await localforage.getItem("jwtToken");
-      const response = await axios.post(
-        `${API_BASE_URL}api/Category/PlaceOrder`,
-        orderData,
+    
+    const orderData = await prepareOrderData();
+    
+    const token = await localforage.getItem("jwtToken");
+    if (!token) {
+      throw new Error("Authentication token not found");
+    }
+    
+    const response = await axios.post(
+      `${API_BASE_URL}api/Category/PlaceOrder`,
+      orderData,
+      {
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        }
+      }
+    );
+    
+    if (response.data.statusCode === 200) {
+      await clearCart();
+      setOrderDetails(response.data);
+      setStep(3);
+      showPopup("Order placed successfully!", "success");
+    } else {
+      throw new Error(response.data.message || "Order failed");
+    }
+  } catch (err) {
+    console.error("Failed to place order:", err);
+    const msg = err.response?.data?.message || err.message || "Failed to place order. Please try again.";
+    showPopup(msg, "error");
+  } finally {
+    setSubmitting(false);
+  }
+};
+
+const clearCart = async () => {
+  try {
+    const token = await localforage.getItem("jwtToken");
+    const customerId = await getCustomerIdFromToken();
+    if (customerId) {
+      await axios.post(
+        `${API_BASE_URL}api/Category/ClearCart`,
+        { customerId: parseInt(customerId) },
         {
           headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`
+            'Authorization': `Bearer ${token}`,
+            'Content-Type': 'application/json'
           }
         }
       );
-      if (response.data.statusCode === 200) {
-        await clearCart();
-        setOrderDetails(response.data); // store full response
-        setStep(3);
-        showPopup("Order placed successfully!", "success");
-      } else {
-        throw new Error(response.data.message || "Order failed");
-      }
-    } catch (err) {
-      console.error("Failed to place order:", err);
-      const msg = err.response?.data?.message || "Failed to place order. Please try again.";
-      showPopup(msg, "error");
-    } finally {
-      setSubmitting(false);
     }
-  };
-
-  const clearCart = async () => {
-    try {
-      const token = await localforage.getItem("jwtToken");
-      const customerId = await getCustomerIdFromToken();
-      if (customerId) {
-        await axios.post(
-          `${API_BASE_URL}api/Category/ClearCart`,
-          { customerId: parseInt(customerId) },
-          {
-            headers: {
-              'Authorization': `Bearer ${token}`,
-              'Content-Type': 'application/json'
-            }
-          }
-        );
-      }
-    } catch (error) {
-      console.error("Failed to clear cart:", error);
-    }
-  };
+  } catch (error) {
+    console.error("Failed to clear cart:", error);
+  }
+};
 
   // === Calculations ===
   const calculateItemTotal = (item) => item.price * item.qty;
@@ -396,93 +411,96 @@ const renderCartStep = () => (
       ))}
     </div>
     
-    {/* Order Summary - RIGHT SIDE on Desktop, FIRST on Mobile */}
-    <div style={styles.orderSummary}>
-      <div style={styles.summaryHeader}>
-        <h2 style={styles.summaryTitle}>Your Order</h2>
-        <span style={styles.itemCount}>({cartItems.length} Item{cartItems.length !== 1 ? 's' : ''})</span>
-      </div>
-      
-      <div style={styles.summaryContent}>
-        {getTotal() > 0 && getTotalDiscount() > 0 && (
-          <>
-            <div style={styles.summaryRow}>
-              <span>Original Price</span>
-              <span style={styles.originalTotal}>₹{getOriginalTotal().toLocaleString('en-IN')}</span>
-            </div>
-            <div style={styles.summaryRowDiscount}>
-              <span>Discount</span>
-              <span style={styles.discountAmount}>-₹{getTotalDiscount().toLocaleString('en-IN')}</span>
-            </div>
-          </>
-        )}
+   
+<div style={styles.orderSummary}>
+  <div style={styles.summaryHeader}>
+    <h2 style={styles.summaryTitle}>Your Order</h2>
+    <span style={styles.itemCount}>({cartItems.length} Item{cartItems.length !== 1 ? 's' : ''})</span>
+  </div>
+  
+  <div style={styles.summaryContent}>
+    {getTotal() > 0 && getTotalDiscount() > 0 && (
+      <>
         <div style={styles.summaryRow}>
-          <span>Subtotal</span>
-          <span>₹{getTotal().toLocaleString('en-IN')}</span>
+          <span>Original Price</span>
+          <span style={styles.originalTotal}>₹{getOriginalTotal().toLocaleString('en-IN')}</span>
         </div>
-        <div style={styles.summaryRow}>
-          <span>Shipping</span>
-          <span>FREE</span>
+        <div style={styles.summaryRowDiscount}>
+          <span>Discount</span>
+          <span style={styles.discountAmount}>-₹{getTotalDiscount().toLocaleString('en-IN')}</span>
         </div>
-        <div style={styles.summaryRowTotal}>
-          <strong>Total Amount</strong>
-          <strong style={{ color: '#D4AF37' }}>₹{getTotal().toLocaleString('en-IN')}</strong>
-        </div>
-      </div>
-
-      {/* Delivery Options */}
-      <div style={styles.deliverySection}>
-        <h3 style={styles.deliveryTitle}>Select Delivery Option</h3>
-        <div style={styles.deliveryOptions}>
-          <div 
-            style={{
-              ...styles.deliveryOption,
-              ...(customerInfo.deliveryOption === 'delivery' ? styles.deliveryOptionSelected : {})
-            }}
-            onClick={() => handleDeliveryOptionChange('delivery')}
-          >
-            <div style={styles.deliveryIcon}>🚚</div>
-            <div style={styles.deliveryText}>
-              <div style={styles.deliveryLabel}>Home Delivery</div>
-              <div style={styles.deliveryDesc}>Get it delivered to your doorstep</div>
-            </div>
-            <div style={styles.radioCircle}>
-              {customerInfo.deliveryOption === 'delivery' && <div style={styles.radioInner} />}
-            </div>
-          </div>
-          <div 
-            style={{
-              ...styles.deliveryOption,
-              ...(customerInfo.deliveryOption === 'pickup' ? styles.deliveryOptionSelected : {})
-            }}
-            onClick={() => handleDeliveryOptionChange('pickup')}
-          >
-            <div style={styles.deliveryIcon}>🏪</div>
-            <div style={styles.deliveryText}>
-              <div style={styles.deliveryLabel}>Store Pickup</div>
-              <div style={styles.deliveryDesc}>Pick up from our store</div>
-            </div>
-            <div style={styles.radioCircle}>
-              {customerInfo.deliveryOption === 'pickup' && <div style={styles.radioInner} />}
-            </div>
-          </div>
-        </div>
-      </div>
-      
-      <button
-        onClick={() => setStep(2)}
-        style={styles.checkoutBtn}
-        disabled={cartItems.length === 0}
-      >
-        CHECKOUT
-      </button>
-      <button
-        onClick={() => navigate('/')}
-        style={styles.continueShoppingBtn}
-      >
-        ← Continue Shopping
-      </button>
+      </>
+    )}
+    <div style={styles.summaryRow}>
+      <span>Subtotal</span>
+      <span>₹{getTotal().toLocaleString('en-IN')}</span>
     </div>
+    <div style={styles.summaryRow}>
+      <span>Shipping</span>
+      <span>FREE</span>
+    </div>
+    <div style={styles.summaryRowTotal}>
+      <strong>Total Amount</strong>
+      <strong style={{ color: '#D4AF37' }}>₹{getTotal().toLocaleString('en-IN')}</strong>
+    </div>
+  </div>
+
+  {/* Delivery Options */}
+  <div style={styles.deliverySection}>
+    <h3 style={styles.deliveryTitle}>Select Delivery Option</h3>
+    <div style={styles.deliveryOptions}>
+      <div 
+        style={{
+          ...styles.deliveryOption,
+          ...(customerInfo.deliveryOption === 'delivery' ? styles.deliveryOptionSelected : {})
+        }}
+        onClick={() => handleDeliveryOptionChange('delivery')}
+      >
+        <div style={styles.deliveryIcon}>🚚</div>
+        <div style={styles.deliveryText}>
+          <div style={styles.deliveryLabel}>Home Delivery</div>
+          <div style={styles.deliveryDesc}>Get it delivered to your doorstep</div>
+        </div>
+        <div style={styles.radioCircle}>
+          {customerInfo.deliveryOption === 'delivery' && <div style={styles.radioInner} />}
+        </div>
+      </div>
+      <div 
+        style={{
+          ...styles.deliveryOption,
+          ...(customerInfo.deliveryOption === 'pickup' ? styles.deliveryOptionSelected : {})
+        }}
+        onClick={() => handleDeliveryOptionChange('pickup')}
+      >
+        <div style={styles.deliveryIcon}>🏪</div>
+        <div style={styles.deliveryText}>
+          <div style={styles.deliveryLabel}>Store Pickup</div>
+          <div style={styles.deliveryDesc}>Pick up from our store</div>
+        </div>
+        <div style={styles.radioCircle}>
+          {customerInfo.deliveryOption === 'pickup' && <div style={styles.radioInner} />}
+        </div>
+      </div>
+    </div>
+  </div>
+  
+  {/* Buttons with same width */}
+  <div style={styles.summaryButtons}>
+    <button
+      onClick={() => setStep(2)}
+      style={styles.checkoutBtn}
+      disabled={cartItems.length === 0}
+    >
+      CHECKOUT
+    </button>
+    <button
+      onClick={() => navigate('/')}
+      style={styles.continueShoppingBtn}
+    >
+      ← Continue Shopping
+    </button>
+  </div>
+</div>
   </div>
 );
 
@@ -721,28 +739,16 @@ const renderOrderConfirmation = () => {
           </h2>
           <p style={{ fontSize: '16px', color: '#666', marginTop: '12px', lineHeight: '1.5' }}>
             Thank you for your order! 🙏<br />
-            We’ll get in touch with you shortly to confirm the details.
+            We'll get in touch with you shortly to confirm the details.
           </p>
         </div>
-        <div style={{
-          display: 'flex',
-          gap: '12px',
-          justifyContent: 'center',
-          flexWrap: 'wrap',
-          marginTop: '20px'
-        }}>
+        <div style={styles.confirmationButtons}>
           <button
             onClick={() => navigate('/')}
-            style={styles.continueShoppingBtn}
+            style={styles.confirmationContinueBtn}
           >
             Continue Shopping
           </button>
-          {/* <button
-            onClick={() => navigate('/orders')}
-            style={styles.viewOrdersBtn}
-          >
-            View My Orders
-          </button> */}
         </div>
       </div>
     </div>
@@ -1034,7 +1040,14 @@ const styles = {
     // ALWAYS horizontal layout - same row for both desktop and mobile
     flexDirection: 'row',
   },
-
+// Add this to your styles object
+summaryButtons: {
+  display: 'flex',
+  flexDirection: 'column',
+  gap: '10px',
+  width: '100%',
+  marginTop: '15px',
+},
   // Progress Steps Styles
   progressSteps: {
     display: 'flex',
@@ -1370,7 +1383,35 @@ progressLine: {
       padding: '20px 15px',
     }
   },
+confirmationButtons: {
+  display: 'flex',
+  justifyContent: 'center',
+  alignItems: 'center',
+  width: '100%',
+  marginTop: '20px',
+},
 
+confirmationContinueBtn: {
+  padding: '12px 30px',
+  backgroundColor: '#4CAF50', // Green color
+  color: '#fff',
+  border: 'none',
+  borderRadius: '6px',
+  fontSize: '16px',
+  fontWeight: '600',
+  cursor: 'pointer',
+  transition: 'all 0.3s',
+  textAlign: 'center',
+  minWidth: '200px',
+  '&:hover': {
+    backgroundColor: '#45a049', // Darker green on hover
+  },
+  '@media (max-width: 768px)': {
+    padding: '10px 25px',
+    fontSize: '15px',
+    minWidth: '180px',
+  }
+},
    cartItems: {
     flex: "2",
     minWidth: "280px",
@@ -1654,21 +1695,22 @@ tableHeader: {
     }
   },
 continueShoppingBtn: {
-    padding: '12px 24px',
-    backgroundColor: '#259432ff',
-    color: '#ffffffff',
-    border: '1px solid #D4AF37',
-    borderRadius: '6px',
-    fontSize: '15px',
-    fontWeight: '600',
-    cursor: 'pointer',
-    flex: 1,
-    maxWidth: '220px',
-    '@media (max-width: 768px)': {
-      fontSize: '13px', // Decrease font size for mobile
-      padding: '10px 16px', // Slightly reduce padding for mobile
-    }
-  },
+  width: "100%",
+  padding: "12px",
+  backgroundColor: "transparent",
+  color: "#D4AF37",
+  border: "1px solid #D4AF37",
+  borderRadius: "6px",
+  fontSize: "14px",
+  fontWeight: "700",
+  cursor: "pointer",
+  transition: "all 0.3s",
+  textAlign: "center",
+  '@media (max-width: 768px)': {
+    padding: "10px",
+    fontSize: "13px",
+  }
+},
   viewOrdersBtn: {
     padding: '12px 24px',
     backgroundColor: '#000',
