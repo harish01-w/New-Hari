@@ -10,16 +10,9 @@ import Slider from 'rc-slider';
 import 'rc-slider/assets/index.css';
 
 const KanchipuramPattuSarees = () => {
-  const location = useLocation();
-  const navigate = useNavigate();
+  
 
-  // Parse categoryId from URL query
-  const getCategoryIdFromUrl = () => {
-    const params = new URLSearchParams(location.search);
-    return params.get('categoryId') || '20'; // fallback to 20 if not provided
-  };
-
-  const [categoryId] = useState(getCategoryIdFromUrl());
+ 
   const [selectedColor, setSelectedColor] = useState(null);
   const [priceRange, setPriceRange] = useState({ min: 0, max: 50000 });
   const [globalPriceRange, setGlobalPriceRange] = useState({ min: 0, max: 50000 });
@@ -47,7 +40,17 @@ const KanchipuramPattuSarees = () => {
     message: "",
     autoClose: true
   });
-
+const location = useLocation();
+  const navigate = useNavigate();
+const categoryId = useMemo(() => {
+  const params = new URLSearchParams(location.search);
+  return params.get('categoryId') || '20';
+}, [location.search]);
+  // Parse categoryId from URL query
+  const getCategoryIdFromUrl = () => {
+    const params = new URLSearchParams(location.search);
+    return params.get('categoryId') || '20'; // fallback to 20 if not provided
+  };
   // Handle window resize
   useEffect(() => {
     const handleResize = () => {

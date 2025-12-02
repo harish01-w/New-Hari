@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import Header from "./HeaderLayouts";
 import Footer from "./FooterLayouts";
-import aboutimage from "../assets/saree5.webp";
+import aboutimage from "../assets/saree5.jpg";
 import productimage from "../assets/saree2.jpg";
 import happyclient from "../assets/saree3.jfif";
 import customer from "../assets/saree4.webp";

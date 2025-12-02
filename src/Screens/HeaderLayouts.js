@@ -473,7 +473,7 @@ const navLinkStyle = {
     style={navItemButtonStyle}
     onClick={() => {
       closeMobileMenu();
-      navigate('/ViewAllProducts?categoryId=20');
+      navigate('/ViewAllProducts?categoryId=21');
     }}
   >
     NEW ARRIVALS
@@ -524,7 +524,7 @@ const navLinkStyle = {
         <ul style={compactList}>
           <li>
             <Link 
-              to="/ViewAllProducts?categoryId=20" 
+              to="/ViewAllProducts?categoryId=22" 
               onClick={closeMobileMenu} 
               style={menuItemWithArrow}
             >
