@@ -284,13 +284,12 @@ console.log(customDate); // 👉 22- Sep- 2025
   </script>
         <div class="invoice-container">
           <div class="header">
-            <div class="company-name">ADHITYA CRACKERS </div>
+            <div class="company-name">HARI SILKS </div>
             <div class="company-address">
-              1/410, Four Lane Road, Near Rettiarpatti Hill,<br>
-              Tirunelveli - 627007<br>
-              Cell: 84380 24255, 98421 55255
+              New.94, Old.49-B,(Pallikkoodathan Street)Mettu Street,Kanchipuram - 631 501.<br>
+             STD:044 Shop:27223582 / 27221163
             </div>
-            <div>GSTIN: 33AQUPM3467F1ZI</div>
+           
           </div>
 
           <div class="order-info">
@@ -499,12 +498,14 @@ const handleUpdatePayment = async () => {
       OrderID: selectedOrder.orderId,
       PaidAmount: parseFloat(paymentAmount) || 0,
       PaymentMethod: paymentMode,
-      ReferenceNumber: refNo || null,
+      ReferenceNumber: refNo || "",
       PaymentDate: paymentDate
-        ? new Date(paymentDate).toISOString().split("T")[0] + "T00:00:00"
-        : null,
+        ? new Date(paymentDate).toISOString().split("T")[0]
+        : new Date().toISOString().split("T")[0],
       CompanyId: 1,
     };
+
+    console.log("Sending payload:", payload); // Debug log
 
     const response = await axios.post(
       `${API_BASE_URL}api/Category/AddOrderPayment`,
@@ -517,8 +518,10 @@ const handleUpdatePayment = async () => {
       }
     );
 
+    console.log("Response:", response.data); // Debug log
+
     if (response.data.statusCode !== 200) {
-      alert(`Payment update failed: ${response.data.statusDesc || "Unknown error"}`);
+      alert(`Payment update failed: ${response.data.message || response.data.statusDesc || "Unknown error"}`);
       return;
     }
 
@@ -528,100 +531,31 @@ const handleUpdatePayment = async () => {
       return;
     }
 
-    // 🔁 Step 2: Fetch full order details for PDF
-    const detailsResponse = await axios.get(
-      `${API_BASE_URL}api/Category/GetOrderDetailsByOrderId?OrderId=${selectedOrder.orderId}&CompanyId=1`,
-      { headers: { Authorization: `Bearer ${token}` } }
-    );
+    // ✅ Show success message
+    alert(`✅ Payment successful! Invoice No: ${invoiceNo}`);
 
-    if (detailsResponse.data.statusCode !== 200) {
-      throw new Error("Failed to fetch order details");
-    }
-
-    const apiData = detailsResponse.data;
-    const orderDetails = {
-      ...apiData.orderHeader,
-      items: Array.isArray(apiData.orderLines)
-        ? apiData.orderLines.map((line) => ({
-            productName: line.productName || "Unknown Product",
-            qty: line.qty || 0,
-            discountedPrice: line.discountedPrice || 0,
-          }))
-        : [],
-      subTotal: apiData.totals?.totalProductAmount || 0,
-      totalDiscount: apiData.totals?.totalDiscountAmount || 0,
-      deliveryCharge: apiData.orderHeader?.dispatchAmnt || 0,
-      totalAmount: apiData.orderHeader?.totalFinalAmount || 0,
-    };
-
-    // ✅ Only proceed with sending invoice if payment mode is "Online"
-    if (paymentMode === "Online") {
-      try {
-        // ✅ 1. Generate PDF Blob
-        const pdfBlob = await generateInvoiceBlobOnly(orderDetails, invoiceNo);
-
-        // ✅ 2. Upload PDF to SendInvoiceDoc
-        const formData = new FormData();
-        formData.append("InvoiceNo", invoiceNo);
-        formData.append("CompanyId", 1);
-        formData.append("Document", pdfBlob, `Invoice_${invoiceNo}.pdf`);
-
-        const uploadResponse = await axios.post(
-          `${API_BASE_URL}api/Category/SendInvoiceDoc`,
-          formData,
-          {
-            headers: {
-              Authorization: `Bearer ${token}`,
-              "Content-Type": "multipart/form-data",
-            },
-          }
-        );
-
-        // ✅ 3. Get invoice URL
-        const invoiceUrl =
-          uploadResponse.data?.Data?.InvoiceUrl ||
-          `https://vivifysoft.in/FireCrack/pdf/Adhitya/Invoice/${invoiceNo}.pdf`; // Fixed URL (removed extra space)
-
-        // ✅ 4. Send WhatsApp message (without attaching PDF)
-        const customerName = `${selectedOrder.customerName || ""} ${selectedOrder.lastName || ""}`.trim() || "Customer";
-
-        const whatsappPayload = {
-          to: selectedOrder.phoneNumber?.startsWith("91")
-            ? selectedOrder.phoneNumber
-            : `91${selectedOrder.phoneNumber}`,
-          CusName: customerName,
-          orderNumber: selectedOrder.orderId,
-          companyName: "ADHITYA CRACKERS",
-          invoiceUrl: invoiceUrl,
-        };
-
-        await axios.post(`${API_BASE_URL}api/Whatsapp/SendPayment`, whatsappPayload, {
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-          },
-        });
-
-        // ✅ Success alert after everything
-        alert("✅ Payment successful!");
-
-      } catch (error) {
-        console.error("Error in invoice generation or sending:", error);
-        // Still show success for payment, but notify of failure
-        alert("✅ Payment successful! However, we failed to send the invoice. Please send it manually.");
-      }
-    } else {
-      // ✅ For non-Online payments: Just update, no invoice sent
-      alert("✅ Payment updated successfully.");
-    }
-
-    // ✅ Close modal only after alert is dismissed
+    // ✅ Close modal and refresh orders
     setIsModalOpen(false);
     await fetchOrders(); // Refresh order list
 
   } catch (error) {
     console.error("🚨 Payment update failed:", error);
-    alert("Error: " + (error.message || "Failed to process payment"));
+    
+    // Better error message
+    if (error.response) {
+      // The request was made and the server responded with a status code
+      // that falls out of the range of 2xx
+      console.error("Response data:", error.response.data);
+      console.error("Response status:", error.response.status);
+      alert(`Error ${error.response.status}: ${JSON.stringify(error.response.data)}`);
+    } else if (error.request) {
+      // The request was made but no response was received
+      console.error("No response received:", error.request);
+      alert("No response from server. Please check your network connection.");
+    } else {
+      // Something happened in setting up the request that triggered an Error
+      alert("Error: " + error.message);
+    }
   } finally {
     setIsUpdatingPayment(false);
   }
@@ -790,7 +724,7 @@ const handleDispatchOrder = async () => {
           lrNumber: lrNumber,
           lrDate: lrDate,
           dispatchAmount: parseFloat(dispatchAmount) || 0,
-          companyName: "ADHITYA CRACKERS",
+          companyName: "HARI SILKS",
         };
         await axios.post(`${API_BASE_URL}api/Whatsapp/SendDispatch`, whatsappPayload, {
           headers: { Authorization: `Bearer ${token}` },

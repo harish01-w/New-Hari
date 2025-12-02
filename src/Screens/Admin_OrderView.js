@@ -288,7 +288,7 @@ const handleSave = async () => {
             {/* Item Count Badge */}
             <div
               style={{
-                backgroundColor: "rgb(128, 0, 0)",
+                backgroundColor: "#D4AF37",
                 color: "white",
                 padding: "6px 12px",
                 borderRadius: "6px",
@@ -529,7 +529,7 @@ const styles = {
     borderCollapse: "collapse",
   },
   th: {
-    backgroundColor: "rgb(128, 0, 0)",
+    backgroundColor: "#D4AF37",
     color: "#fff",
     padding: "5px 10px",
     textAlign: "left",
@@ -560,7 +560,7 @@ const styles = {
     height: "24px",
   },
   saveButton: {
-    backgroundColor: "rgb(128, 0, 0)",
+    backgroundColor: "#D4AF37",
     color: "#fff",
     border: "none",
     padding: "6px 15px",

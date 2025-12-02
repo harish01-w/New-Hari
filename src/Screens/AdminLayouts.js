@@ -3,7 +3,7 @@ import React from "react";
 import { NavLink, useLocation } from "react-router-dom";
 
 // Import logo and CSS
-import logo from "../assets/saree6.jpg";
+import logo from "../assets/Harisilklogo.png";
 import "../App.css"; // 👈 Import the CSS here
 
 function Layout() {
