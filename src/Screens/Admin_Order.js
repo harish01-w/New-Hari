@@ -1,6 +1,6 @@
 import React, { useState,useRef,useEffect } from "react";
 import Layout from "./AdminLayouts";
-import { FiEye, FiFileText, FiTruck,FiPrinter, FiEdit } from "react-icons/fi";
+import { FiEye, FiFileText,FiXCircle , FiTruck,FiPrinter, FiEdit } from "react-icons/fi";
 import { 
   FaCreditCard, 
   FaMoneyBillAlt,
@@ -75,8 +75,48 @@ const [isDispatching, setIsDispatching] = useState(false);
     fetchOrderStatuses();
   }, []);
 
-  // Fetch orders based on selected status
+const cancelOrder = async (order) => {
+  if (!window.confirm("Are you sure you want to cancel this order?")) {
+    return;
+  }
 
+  try {
+    const token = await localforage.getItem("jwtToken");
+    const payload = {
+      CompanyId: 1,
+      OrderId: order.orderId,
+    };
+
+    // ✅ Use POST (matches [HttpPost] in C#)
+    const response = await axios.post(
+      `${API_BASE_URL}api/Category/CancelOrder`,
+      payload,
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+      }
+    );
+
+    // ✅ Handle SUCCESS response (matches your C# structure)
+    if (response.data.StatusCode === 200) {
+      alert("Order cancelled successfully!");
+      await fetchOrders(); // Refresh list
+    } else {
+      // ✅ Handle VALIDATION errors (400/404)
+      alert("Cancellation failed: " + (response.data.StatusDesc || "Unknown error"));
+    }
+  } catch (error) {
+    console.error("Cancellation error:", error);
+    // ✅ Handle NETWORK/API errors (500)
+    if (error.response?.data?.StatusDesc) {
+      alert("Error: " + error.response.data.StatusDesc);
+    } else {
+      alert("Failed to cancel order. Please try again.");
+    }
+  }
+};
 const fetchOrders = async () => {
   try {
     setLoading(true);
@@ -527,12 +567,12 @@ const handleUpdatePayment = async () => {
 
     const invoiceNo = response.data.invoiceNo || response.data.result?.invoiceNo;
     if (!invoiceNo) {
-      alert("Payment successful, but no invoice number returned.");
+      alert("Payment successful");
       return;
     }
 
     // ✅ Show success message
-    alert(`✅ Payment successful! Invoice No: ${invoiceNo}`);
+    alert(`✅ Payment successful!`);
 
     // ✅ Close modal and refresh orders
     setIsModalOpen(false);
@@ -1289,6 +1329,19 @@ const parseWithoutCommas = (value) => {
                     <FaWallet size={14} />
                   </button>
                 )}
+              {order.orderStatusID === 1 && (
+  <button
+    onClick={() => cancelOrder(order)}
+    style={{
+      ...styles.actionButton,
+      backgroundColor: "#ff0000",
+      color: "white",
+    }}
+    title="Cancel Order"
+  >
+    <FiXCircle size={14} />
+  </button>
+)}
               </div>
             </td>
           </tr>
