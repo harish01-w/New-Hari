@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { FiMapPin, FiPhone, FiMail, FiClock, FiMessageSquare, FiUser, FiPhoneCall, FiNavigation } from "react-icons/fi";
+import { FiMapPin, FiPhone, FiMail, FiClock, FiMessageSquare, FiUser, FiPhoneCall, FiNavigation,FiCheck } from "react-icons/fi";
 import Header from '../Screens/HeaderLayouts';
 import Footer from '../Screens/FooterLayouts';
 import axios from "axios";
@@ -17,7 +17,7 @@ const ContactUs = () => {
   });
   const [sameNumber, setSameNumber] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [notification, setNotification] = useState({ show: false, message: '', type: '' });
+  const [modal, setModal] = useState({ show: false, message: '', type: '' }); // 👈 Modal state
   
   // Detect mobile view (< 768px)
   const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
@@ -53,59 +53,92 @@ const ContactUs = () => {
   };
 
   const handleSubmit = async (e) => {
-  e.preventDefault();
-  if (!formData.name?.trim() || !formData.email?.trim() || !formData.contactNumber?.trim() || !formData.message?.trim()) {
-    showNotification('Please fill in all required fields', 'error');
-    return;
-  }
-  if (!formData.whatsappNumber?.trim()) {
-    showNotification('Please provide WhatsApp number', 'error');
-    return;
-  }
-
-  try {
-    setLoading(true);
-    const contactData = {
-      FullName: formData.name.trim(),
-      Email: formData.email.trim(),
-      ContactNumber: formData.contactNumber.trim(),
-      WhatsAppNumber: formData.whatsappNumber.trim(),
-      Message: formData.message.trim(),
-      CompanyId: "1"
-    };
-
-    const response = await axios.post(
-      `${API_BASE_URL}api/Category/SendContactEmail`,
-      new URLSearchParams(contactData),
-      {
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' }
-      }
-    );
-
-    // ✅ Use response.data.statusDesc (lowercase 's')
-    if (response.data.statusCode === 200) {
-      showNotification(response.data.statusDesc, 'success'); // 👈 This will show "Emails sent successfully"
-      setFormData({ name: "", email: "", contactNumber: "", whatsappNumber: "", message: "" });
-      setSameNumber(false);
-    } else {
-      showNotification(response.data.statusDesc || 'Failed to send message.', 'error');
+    e.preventDefault();
+    if (!formData.name?.trim() || !formData.email?.trim() || !formData.contactNumber?.trim() || !formData.message?.trim()) {
+      showNotification('Please fill in all required fields', 'error');
+      return;
+    }
+    if (!formData.whatsappNumber?.trim()) {
+      showNotification('Please provide WhatsApp number', 'error');
+      return;
     }
 
-  } catch (error) {
-    console.error('Error:', error);
-    const msg = error.response?.data?.statusDesc || 
-                error.response?.data?.StatusDesc || // fallback in case backend uses uppercase
-                error.message || 
-                'Failed to send message. Please try again.';
-    showNotification(msg, 'error');
-  } finally {
-    setLoading(false);
-  }
-};
+    try {
+      setLoading(true);
+      const contactData = {
+        FullName: formData.name.trim(),
+        Email: formData.email.trim(),
+        ContactNumber: formData.contactNumber.trim(),
+        WhatsAppNumber: formData.whatsappNumber.trim(),
+        Message: formData.message.trim(),
+        CompanyId: "1"
+      };
 
+      const response = await axios.post(
+        `${API_BASE_URL}api/Category/SendContactEmail`,
+        new URLSearchParams(contactData),
+        {
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' }
+        }
+      );
+
+      if (response.data.statusCode === 200) {
+        showNotification("Your message sent successfully!", 'success'); // 👈 This will trigger modal
+        setFormData({ name: "", email: "", contactNumber: "", whatsappNumber: "", message: "" });
+        setSameNumber(false);
+      } else {
+        showNotification(response.data.statusDesc || 'Failed to send message.', 'error');
+      }
+
+    } catch (error) {
+      console.error('Error:', error);
+      const msg = error.response?.data?.statusDesc || 
+                  error.response?.data?.StatusDesc || 
+                  error.message || 
+                  'Failed to send message. Please try again.';
+      showNotification(msg, 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Show modal popup instead of notification bar
   const showNotification = (message, type) => {
-    setNotification({ show: true, message, type });
-    setTimeout(() => setNotification({ show: false, message: '', type: '' }), 5000);
+    setModal({ show: true, message, type });
+    setTimeout(() => setModal({ show: false, message: '', type: '' }), 3000); // Auto-close after 3 seconds
+  };
+
+  // Modal Popup Component (Inline for simplicity)
+  const ModalPopup = () => {
+    if (!modal.show) return null;
+
+    return (
+     
+            <div style={styles.modalOverlay}>
+              <div style={styles.modal}>
+                <div style={styles.modalContent}>
+                  {/* Success Icon for success modals */}
+                  {modal.type === "success" && (
+                    <div style={styles.successIcon}>
+                      <FiCheck size={25} />
+                    </div>
+                  )}
+                  
+                  {/* Warning/Error Icon for other modals */}
+                  {modal.type !== "success" && (
+                    <div style={modal.type === "warning" ? styles.warningIcon : styles.errorIcon}>
+                      {modal.type === "warning" ? "⚠️" : "❌"}
+                    </div>
+                  )}
+                  
+                  <h3 style={styles.modalTitle}>{modal.title}</h3>
+                  <p style={styles.modalMessage}>{modal.message}</p>
+                  {/* Remove the OK button since modal auto-closes */}
+                </div>
+              </div>
+            </div>
+          
+    );
   };
 
   const QRCodeSection = () => (
@@ -118,7 +151,7 @@ const ContactUs = () => {
         <img src={QR} alt="Store QR" style={styles.qrImage} />
       </div>
       <a 
-        href="https://www.google.com/maps/dir//94,+Pallikudathan+St,+beside+Gandhi+Road,+Ennaikaran,+Kanchipuram,+Tamil+Nadu+631501/@12.8273198,79.6238043,12z/data=!4m8!4m7!1m0!1m5!1m1!1s0x3a52c2f9ffbc5e59:0x9de020014ac65c24!2m2!1d79.7062062!2d12.8273326?entry=ttu"
+        href="https://www.google.com/maps/dir//94  ,+Pallikudathan+St,+beside+Gandhi+Road,+Ennaikaran,+Kanchipuram,+Tamil+Nadu+631501/@12.8273198,79.6238043,12z/data=!4m8!4m7!1m0!1m5!1m1!1s0x3a52c2f9ffbc5e59:0x9de020014ac65c24!2m2!1d79.7062062!2d12.8273326?entry=ttu"
         target="_blank" 
         rel="noopener noreferrer"
         style={styles.getDirectionsBtn}
@@ -136,14 +169,8 @@ const ContactUs = () => {
     <>
       <Header />
       
-      {notification.show && (
-        <div style={{
-          ...styles.notification,
-          backgroundColor: notification.type === 'success' ? '#4CAF50' : '#f44336'
-        }}>
-          {notification.message}
-        </div>
-      )}
+      {/* Modal Popup */}
+      <ModalPopup />
 
       <div style={styles.heroSection}>
         <div style={styles.heroOverlay}>
@@ -318,7 +345,7 @@ const ContactUs = () => {
             <p style={styles.visitStoreSubtitle}>Walk into a world of heritage, silk, and style</p>
             <div style={styles.compactMapContainer}>
               <a 
-                href="https://www.google.com/maps/dir//94,+Pallikudathan+St,+beside+Gandhi+Road,+Ennaikaran,+Kanchipuram,+Tamil+Nadu+631501/@12.8273198,79.6238043,12z/data=!4m8!4m7!1m0!1m5!1m1!1s0x3a52c2f9ffbc5e59:0x9de020014ac65c24!2m2!1d79.7062062!2d12.8273326?entry=ttu"
+                href="https://www.google.com/maps/dir//94  ,+Pallikudathan+St,+beside+Gandhi+Road,+Ennaikaran,+Kanchipuram,+Tamil+Nadu+631501/@12.8273198,79.6238043,12z/data=!4m8!4m7!1m0!1m5!1m1!1s0x3a52c2f9ffbc5e59:0x9de020014ac65c24!2m2!1d79.7062062!2d12.8273326?entry=ttu"
                 target="_blank" 
                 rel="noopener noreferrer"
                 style={styles.compactMapLink}
@@ -326,7 +353,7 @@ const ContactUs = () => {
                 <div style={styles.compactMapWrapper}>
                   <iframe
                     title="Hari Silk Location"
-                    src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3899.730501285772!2d79.7062062!3d12.8273326!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x3a52c2f9ffbc5e59%3A0x9de020014ac65c24!2s94%2C%20Pallikudathan%20St%2C%20beside%20Gandhi%20Road%2C%20Ennaikaran%2C%20Kanchipuram%2C%20Tamil%20Nadu%20631501!5e0!3m2!1sen!2sin!4v1731343063431!5m2!1sen!2sin"
+                    src="https://www.google.com/maps/embed?pb=  !1m18!1m12!1m3!1d3899.730501285772!2d79.7062062!3d12.8273326!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x3a52c2f9ffbc5e59%3A0x9de020014ac65c24!2s94%2C%20Pallikudathan%20St%2C%20beside%20Gandhi%20Road%2C%20Ennaikaran%2C%20Kanchipuram%2C%20Tamil%20Nadu%20631501!5e0!3m2!1sen!2sin!4v1731343063431!5m2!1sen!2sin"
                     style={styles.compactMapIframe}
                     allowFullScreen=""
                     loading="lazy"
@@ -337,7 +364,7 @@ const ContactUs = () => {
             </div>
             <div style={styles.mapActions}>
               <a 
-                href="https://www.google.com/maps/dir//94,+Pallikudathan+St,+beside+Gandhi+Road,+Ennaikaran,+Kanchipuram,+Tamil+Nadu+631501/@12.8273198,79.6238043,12z/data=!4m8!4m7!1m0!1m5!1m1!1s0x3a52c2f9ffbc5e59:0x9de020014ac65c24!2m2!1d79.7062062!2d12.8273326?entry=ttu"
+                href="https://www.google.com/maps/dir//94  ,+Pallikudathan+St,+beside+Gandhi+Road,+Ennaikaran,+Kanchipuram,+Tamil+Nadu+631501/@12.8273198,79.6238043,12z/data=!4m8!4m7!1m0!1m5!1m1!1s0x3a52c2f9ffbc5e59:0x9de020014ac65c24!2m2!1d79.7062062!2d12.8273326?entry=ttu"
                 target="_blank" 
                 rel="noopener noreferrer"
                 style={styles.directionsButton}
@@ -403,19 +430,6 @@ const styles = {
     maxWidth: "1200px",
     margin: "0 auto",
     padding: "40px 20px",
-  },
-  notification: {
-    position: 'fixed',
-    top: '80px',
-    right: '20px',
-    color: 'white',
-    padding: '12px 20px',
-    borderRadius: '6px',
-    zIndex: 10000,
-    boxShadow: '0 4px 12px rgba(0,0,0,0.2)',
-    fontFamily: 'Arial, sans-serif',
-    fontWeight: '500',
-    fontSize: '14px',
   },
   mainGrid: {
     display: 'grid',
@@ -673,6 +687,80 @@ const styles = {
   buttonIcon: {
     fontSize: '14px',
   },
+
+  // Modal Styles
+  modalOverlay: {
+    position: "fixed",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: "rgba(0,0,0,0.5)",
+    zIndex: 9999,
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    backdropFilter: "blur(2px)"
+  },
+  modal: {
+    backgroundColor: "#fff",
+    borderRadius: "12px",
+    textAlign: "center",
+    boxShadow: "0 10px 30px rgba(0,0,0,0.15)",
+    maxWidth: "320px",
+    width: "85%",
+    animation: "fadeIn 0.3s ease-out",
+    overflow: "hidden"
+  },
+  modalContent: {
+    padding: "25px 20px",
+  },
+  successIcon: {
+    width: "40px",
+    height: "40px",
+    borderRadius: "50%",
+    backgroundColor: "#4CAF50",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    margin: "0 auto 15px",
+    color: "white",
+  },
+  warningIcon: {
+    width: "60px",
+    height: "60px",
+    borderRadius: "50%",
+    backgroundColor: "#FF9800",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    margin: "0 auto 15px",
+    fontSize: "24px",
+  },
+  errorIcon: {
+    width: "60px",
+    height: "60px",
+    borderRadius: "50%",
+    backgroundColor: "#F44336",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    margin: "0 auto 15px",
+    fontSize: "24px",
+  },
+  modalTitle: {
+    fontSize: "18px",
+    fontWeight: "700",
+    color: "#2c2c2c",
+    margin: "0 0 12px",
+    lineHeight: "1.3"
+  },
+  modalMessage: {
+    fontSize: "14px",
+    color: "#555",
+    marginBottom: "20px",
+    lineHeight: "1.4"
+  }
 };
 
 export default ContactUs;
