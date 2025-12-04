@@ -100,13 +100,12 @@ const cancelOrder = async (order) => {
     );
 
     // ✅ Handle SUCCESS response (matches your C# structure)
-    if (response.data.StatusCode === 200) {
-      alert("Order cancelled successfully!");
-      await fetchOrders(); // Refresh list
-    } else {
-      // ✅ Handle VALIDATION errors (400/404)
-      alert("Cancellation failed: " + (response.data.StatusDesc || "Unknown error"));
-    }
+   if (response.data.statusCode === 200) {
+  alert(response.data.statusDesc || "Order cancelled successfully!");
+  await fetchOrders();
+} else {
+  alert("Cancellation failed: " + (response.data.statusDesc || "Unknown error"));
+}
   } catch (error) {
     console.error("Cancellation error:", error);
     // ✅ Handle NETWORK/API errors (500)
@@ -1290,6 +1289,7 @@ const parseWithoutCommas = (value) => {
                     <FiTruck size={14} />
                   </button>
                 )}
+                  {order.orderStatusID == 1 && (
                 <button
                   onClick={() => navigate(`/admin/order/${order.orderId}`)}
                   style={{
@@ -1301,6 +1301,7 @@ const parseWithoutCommas = (value) => {
                 >
                   <FiEdit size={14} />
                 </button>
+                  )}
                 {/* View PDF Document (Full Order Details) */}
                 {order.orderStatusID !== 3 && (
                   <button
