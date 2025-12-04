@@ -352,7 +352,7 @@ const AdminCategory = () => {
                 <th style={styles.th}>S.No</th>
                 <th style={styles.th}>Category No</th>
                 <th style={styles.th}>Category Name</th>
-                <th style={styles.th}>Created By</th>
+                {/* <th style={styles.th}>Created By</th> */}
                 <th style={styles.th}>Action</th>
               </tr>
             </thead>
@@ -376,7 +376,7 @@ const AdminCategory = () => {
                       <td style={styles.td}>{index + 1}</td>
                       <td style={styles.td}>{category.categoryID}</td>
                       <td style={{ ...styles.td, ...styles.tdLeft }}>{category.categoryName}</td>
-                      <td style={styles.td}>{category.crT_BY || "-"}</td>
+                      {/* <td style={styles.td}>{category.crT_BY || "-"}</td> */}
                       <td style={styles.td}>
                         <div style={{ display: "flex", justifyContent: "center", gap: "10px" }}>
                           <button

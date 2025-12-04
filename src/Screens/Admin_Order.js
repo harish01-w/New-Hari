@@ -1303,7 +1303,7 @@ const parseWithoutCommas = (value) => {
                 </button>
                   )}
                 {/* View PDF Document (Full Order Details) */}
-                {order.orderStatusID !== 3 && (
+              
                   <button
                     onClick={() => generatePDF(order)}
                     style={{
@@ -1315,9 +1315,9 @@ const parseWithoutCommas = (value) => {
                   >
                     <FiFileText size={14} />
                   </button>
-                )}
+              
                 {/* NEW: View Invoice (Cash Bill Style) */}
-                {(order.orderStatusID === 0 || order.orderStatusID === 3) && (
+                {/* {(order.orderStatusID === 0 || order.orderStatusID === 3) && (
                   <button
                     onClick={() => generateNewPDF(order)}
                     style={{
@@ -1329,7 +1329,7 @@ const parseWithoutCommas = (value) => {
                   >
                     <FaWallet size={14} />
                   </button>
-                )}
+                )} */}
               {order.orderStatusID === 1 && (
   <button
     onClick={() => cancelOrder(order)}
