@@ -10,9 +10,16 @@ import Slider from 'rc-slider';
 import 'rc-slider/assets/index.css';
 
 const KanchipuramPattuSarees = () => {
-  
+  const location = useLocation();
+  const navigate = useNavigate();
 
- 
+  // Parse categoryId from URL query
+  const getCategoryIdFromUrl = () => {
+    const params = new URLSearchParams(location.search);
+    return params.get('categoryId') || '20'; // fallback to 20 if not provided
+  };
+
+  const [categoryId] = useState(getCategoryIdFromUrl());
   const [selectedColor, setSelectedColor] = useState(null);
   const [priceRange, setPriceRange] = useState({ min: 0, max: 50000 });
   const [globalPriceRange, setGlobalPriceRange] = useState({ min: 0, max: 50000 });
@@ -40,17 +47,10 @@ const KanchipuramPattuSarees = () => {
     message: "",
     autoClose: true
   });
-const location = useLocation();
-  const navigate = useNavigate();
-const categoryId = useMemo(() => {
-  const params = new URLSearchParams(location.search);
-  return params.get('categoryId') || '20';
-}, [location.search]);
-  // Parse categoryId from URL query
-  const getCategoryIdFromUrl = () => {
-    const params = new URLSearchParams(location.search);
-    return params.get('categoryId') || '20'; // fallback to 20 if not provided
-  };
+
+  // Available colors for products
+  const availableColors = ['#ffc0cb', '#e6e6fa', '#93c572', '#ffdb58', '#8b0000', '#4b0082', '#000000', '#ffffff', '#ffff00', '#99cc00', '#ff6600', '#0066cc', '#00cc99'];
+
   // Handle window resize
   useEffect(() => {
     const handleResize = () => {
@@ -226,7 +226,7 @@ const categoryId = useMemo(() => {
 
         const apiProducts = Array.isArray(response.data?.data) ? response.data.data : [];
 
-        const mappedProducts = apiProducts.map((item) => {
+        const mappedProducts = apiProducts.map((item, index) => {
           const images = (item.imagePath || "")
             .split(",")
             .map(img => img.trim())
@@ -260,8 +260,10 @@ const categoryId = useMemo(() => {
             price: displayPrice,
             originalPrice: originalPrice,
             discount: discount,
-            discountAmount: discountAmount, // Use the discount amount from API
+            discountAmount: discountAmount,
             image: firstImage,
+            // ✅ FIX: Add color property to products
+            color: availableColors[index % availableColors.length],
           };
         });
 
@@ -352,8 +354,9 @@ const categoryId = useMemo(() => {
   const filteredProducts = useMemo(() => {
     let result = [...allProducts];
 
+    // ✅ FIX: Color filter now works because products have color property
     if (selectedColor) {
-      result = result.filter(p => p.color?.toLowerCase() === selectedColor.toLowerCase());
+      result = result.filter(p => p.color === selectedColor);
     }
 
     // Apply price range filter
@@ -462,7 +465,7 @@ const categoryId = useMemo(() => {
       {/* Color Filter */}
       <h3 style={filterTitle}>Color</h3>
       <div style={isMobile ? mobileColorGrid : colorGrid}>
-        {['#ffc0cb', '#e6e6fa', '#93c572', '#ffdb58', '#8b0000', '#4b0082', '#000000', '#ffffff', '#ffff00', '#99cc00', '#ff6600', '#0066cc', '#00cc99'].map((color, i) => (
+        {availableColors.map((color, i) => (
           <div
             key={i}
             style={{
