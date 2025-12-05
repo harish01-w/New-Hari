@@ -22,13 +22,14 @@ const ProductDetail = () => {
     show: false, 
     title: '', 
     message: '', 
-    type: 'success', // 'success', 'error', 'info'
+    type: 'success',
     autoClose: true,
     duration: 1000 
   });
   const [wishlistItems, setWishlistItems] = useState([]);
   const [wishlistLoadingState, setWishlistLoadingState] = useState(false);
-  const [cartLoading, setCartLoading] = useState(false);
+  const [addToCartLoading, setAddToCartLoading] = useState(false);
+  const [buyNowLoading, setBuyNowLoading] = useState(false);
 
   const getFallbackImage = () => {
     return "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300' viewBox='0 0 300 300'%3E%3Crect width='300' height='300' fill='%23f5f5f5'/%3E%3Cpath d='M150 100L120 150L150 200L180 150L150 100Z' fill='%23ddd'/%3E%3Ctext x='150' y='250' text-anchor='middle' font-family='Arial' font-size='12' fill='%23999'%3ENo Image%3C/text%3E%3C/svg%3E";
@@ -129,7 +130,7 @@ const ProductDetail = () => {
     });
   };
 
-  // Fetch product data - FIXED TO EXTRACT DISCOUNT FIELDS
+  // Fetch product data
   useEffect(() => {
     const fetchProduct = async () => {
       if (!id) {
@@ -147,7 +148,7 @@ const ProductDetail = () => {
         });
 
         const data = response.data?.data || response.data;
-        console.log("Full API Response:", data); // Debug log
+        console.log("Full API Response:", data);
 
         // Extract product data with proper discount handling
         const productData = data.product || data;
@@ -247,6 +248,7 @@ const ProductDetail = () => {
     setOpenSection(openSection === section ? null : section);
   };
 
+  // ADD TO CART function - Shows popup message
   const addToCart = async () => {
     if (!product || !id) {
       showModal('Error', 'Product information is missing!', 'error');
@@ -254,7 +256,7 @@ const ProductDetail = () => {
     }
 
     try {
-      setCartLoading(true);
+      setAddToCartLoading(true);
       
       const token = await localforage.getItem("jwtToken");
       if (!token) {
@@ -293,7 +295,7 @@ const ProductDetail = () => {
       );
 
       if (response.data.statusCode === 200 || response.data.success) {
-        showModal( `Added ${product.name} to cart!`);
+        showModal(`Added ${product.name} to cart!`);
       } else {
         showModal('Error', 'Failed to add to cart', 'error');
       }
@@ -309,11 +311,11 @@ const ProductDetail = () => {
         showModal('Error', 'Failed to add to cart', 'error');
       }
     } finally {
-      setCartLoading(false);
+      setAddToCartLoading(false);
     }
   };
 
-  // BUY NOW function
+  // UPDATED: BUY NOW function - NO POPUP, redirects immediately
   const handleBuyNow = async () => {
     if (!product || !id) {
       showModal('Error', 'Product information is missing!', 'error');
@@ -321,7 +323,7 @@ const ProductDetail = () => {
     }
 
     try {
-      setCartLoading(true);
+      setBuyNowLoading(true);
       
       const token = await localforage.getItem("jwtToken");
       if (!token) {
@@ -360,11 +362,10 @@ const ProductDetail = () => {
       );
 
       if (response.data.statusCode === 200 || response.data.success) {
-        showModal(`Added ${product.name} to cart! Redirecting to cart...`);
-        setTimeout(() => {
-          navigate("/viewcart");
-        }, 1500);
+        // NO POPUP - Directly redirect to cart page
+        navigate("/viewcart");
       } else {
+        // Only show error popup if there's an error
         showModal('Error', 'Failed to add to cart', 'error');
       }
 
@@ -379,14 +380,14 @@ const ProductDetail = () => {
         showModal('Error', 'Failed to proceed with purchase', 'error');
       }
     } finally {
-      setCartLoading(false);
+      setBuyNowLoading(false);
     }
   };
 
-  // Quick actions functions
+  // UPDATED: Quick Add to Cart for related products
   const handleQuickAddToCart = async (productId, productName) => {
     try {
-      setCartLoading(true);
+      setAddToCartLoading(true);
       
       const token = await localforage.getItem("jwtToken");
       if (!token) {
@@ -425,7 +426,7 @@ const ProductDetail = () => {
       );
 
       if (response.data.statusCode === 200 || response.data.success) {
-        showModal( `Added ${productName} to cart!`);
+        showModal(`Added ${productName} to cart!`);
       } else {
         showModal('Error', 'Failed to add to cart', 'error');
       }
@@ -441,7 +442,70 @@ const ProductDetail = () => {
         showModal('Error', 'Failed to add to cart', 'error');
       }
     } finally {
-      setCartLoading(false);
+      setAddToCartLoading(false);
+    }
+  };
+
+  // UPDATED: Quick Buy Now for related products - NO POPUP
+  const handleQuickBuyNow = async (productId, productName) => {
+    try {
+      setBuyNowLoading(true);
+      
+      const token = await localforage.getItem("jwtToken");
+      if (!token) {
+        showModal('Login Required', 'Please login to proceed with purchase', 'error');
+        setTimeout(() => {
+          navigate("/account");
+        }, 2000);
+        return;
+      }
+
+      const customerId = await getCustomerIdFromToken();
+      if (!customerId) {
+        showModal('Login Required', 'Please login to proceed with purchase', 'error');
+        setTimeout(() => {
+          navigate("/account");
+        }, 2000);
+        return;
+      }
+
+      const cartData = {
+        companyId: 1,
+        productId: parseInt(productId),
+        customerIds: [parseInt(customerId)],
+        quantity: 1
+      };
+
+      const response = await axios.post(
+        `${API_BASE_URL}api/Category/AddToCart`,
+        cartData,
+        {
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          }
+        }
+      );
+
+      if (response.data.statusCode === 200 || response.data.success) {
+        // NO POPUP - Directly redirect to cart page
+        navigate("/viewcart");
+      } else {
+        showModal('Error', 'Failed to add to cart', 'error');
+      }
+
+    } catch (error) {
+      console.error('Quick Buy Now error:', error);
+      if (error.response?.status === 401) {
+        showModal('Login Required', 'Please login to proceed with purchase', 'error');
+        setTimeout(() => {
+          navigate("/account");
+        }, 2000);
+      } else {
+        showModal('Error', 'Failed to proceed with purchase', 'error');
+      }
+    } finally {
+      setBuyNowLoading(false);
     }
   };
 
@@ -488,7 +552,7 @@ const ProductDetail = () => {
       );
 
       if (response.data.statusCode === 200 || response.data.success) {
-        showModal( `❤️ ${productName} added to wishlist!`, );
+        showModal(`❤️ ${productName} added to wishlist!`);
         await fetchWishlistItems();
       } else {
         showModal('Error', 'Failed to add to wishlist', 'error');
@@ -598,7 +662,7 @@ const ProductDetail = () => {
       );
 
       if (response.data.statusCode === 200 || response.data.success) {
-        showModal( 'Added To Wishlist Successfully!');
+        showModal('Added To Wishlist Successfully!');
         await fetchWishlistItems();
         
         const localWishlist = JSON.parse(localStorage.getItem('wishlist')) || [];
@@ -625,7 +689,7 @@ const ProductDetail = () => {
     }
   };
 
-  // IMPROVED Helper function to format price with discount display
+  // Helper function to format price with discount display
   const renderPrice = (price, discountPrice, discountPercentage, discountAmount) => {
     const hasDiscount = discountPrice < price && discountPrice > 0;
     
@@ -691,7 +755,7 @@ const ProductDetail = () => {
                   handleQuickAddToCart(item.id, item.name);
                 }}
                 title="Add to Cart"
-                disabled={cartLoading}
+                disabled={addToCartLoading}
               >
                 <FiShoppingBag size={16} />
               </button>
@@ -724,8 +788,6 @@ const ProductDetail = () => {
               <FiHeart size={12} fill="#e74c3c" color="#e74c3c" />
             </div>
           )}
-
-        
         </div>
         
         <div style={styles.productInfo}>
@@ -740,38 +802,15 @@ const ProductDetail = () => {
             onClick={(e) => {
               e.preventDefault();
               e.stopPropagation();
-              handleBuyNow(item.id, item.name);
+              handleQuickBuyNow(item.id, item.name); // UPDATED: Use the new function
             }}
-            disabled={cartLoading}
+            disabled={buyNowLoading}
           >
-            {cartLoading ? 'PROCESSING...' : 'BUY NOW'}
+            {buyNowLoading ? 'PROCESSING...' : 'BUY NOW'}
           </button>
         </div>
       </div>
     );
-  };
-
-  // Get modal styles based on type
-  const getModalStyles = () => {
-    const baseStyle = {
-      ...styles.modal,
-      ...(modal.type === 'success' && styles.successModal),
-      ...(modal.type === 'error' && styles.errorModal),
-      ...(modal.type === 'info' && styles.infoModal),
-    };
-    return baseStyle;
-  };
-
-  // Get icon based on modal type
-  const getModalIcon = () => {
-    switch (modal.type) {
-      case 'success':
-        return <FiCheck size={24} style={styles.modalIcon} />;
-      case 'error':
-        return <FiX size={24} style={styles.modalIcon} />;
-      default:
-        return null;
-    }
   };
 
   return (
@@ -780,30 +819,30 @@ const ProductDetail = () => {
       
       {/* Enhanced Modal Popup */}
       {modal.show && (
-            <div style={styles.modalOverlay}>
-              <div style={styles.modal}>
-                <div style={styles.modalContent}>
-                  {/* Success Icon for success modals */}
-                  {modal.type === "success" && (
-                    <div style={styles.successIcon}>
-                      <FiCheck size={25} />
-                    </div>
-                  )}
-                  
-                  {/* Warning/Error Icon for other modals */}
-                  {modal.type !== "success" && (
-                    <div style={modal.type === "warning" ? styles.warningIcon : styles.errorIcon}>
-                      {modal.type === "warning" ? "⚠️" : "❌"}
-                    </div>
-                  )}
-                  
-                  <h3 style={styles.modalTitle}>{modal.title}</h3>
-                  <p style={styles.modalMessage}>{modal.message}</p>
-                  {/* Remove the OK button since modal auto-closes */}
+        <div style={styles.modalOverlay}>
+          <div style={styles.modal}>
+            <div style={styles.modalContent}>
+              {/* Success Icon for success modals */}
+              {modal.type === "success" && (
+                <div style={styles.successIcon}>
+                  <FiCheck size={25} />
                 </div>
-              </div>
+              )}
+              
+              {/* Warning/Error Icon for other modals */}
+              {modal.type !== "success" && (
+                <div style={modal.type === "warning" ? styles.warningIcon : styles.errorIcon}>
+                  {modal.type === "warning" ? "⚠️" : "❌"}
+                </div>
+              )}
+              
+              <h3 style={styles.modalTitle}>{modal.title}</h3>
+              <p style={styles.modalMessage}>{modal.message}</p>
             </div>
-          )}
+          </div>
+        </div>
+      )}
+      
       <div style={styles.page}>
         <div style={styles.container}>
           {loading && <p style={{ textAlign: 'center', fontSize: '1.2rem', padding: '2rem' }}>Loading product...</p>}
@@ -834,7 +873,6 @@ const ProductDetail = () => {
                         e.target.src = getFallbackImage();
                       }}
                     />
-                   
                   </div>
                   <div style={styles.thumbnailGrid}>
                     {product.images.map((img, i) => (
@@ -863,9 +901,6 @@ const ProductDetail = () => {
                   
                   {renderPrice(product.price, product.discountPrice, product.discountPercentage, product.discountAmount)}
 
-                 
-                
-
                   <p style={styles.description}>{product.description}</p>
 
                   {/* Buttons */}
@@ -874,64 +909,62 @@ const ProductDetail = () => {
                       onClick={handleBuyNow} 
                       style={{
                         ...styles.buyNowBtn,
-                        opacity: cartLoading ? 0.7 : 1,
-                        cursor: cartLoading ? 'not-allowed' : 'pointer'
+                        opacity: buyNowLoading ? 0.7 : 1,
+                        cursor: buyNowLoading ? 'not-allowed' : 'pointer'
                       }}
-                      disabled={cartLoading}
+                      disabled={buyNowLoading}
                     >
-                      {cartLoading ? 'PROCESSING...' : 'BUY NOW'}
+                      {buyNowLoading ? 'PROCESSING...' : 'BUY NOW'}
                     </button>
+                    
                     <button 
                       onClick={addToCart} 
                       style={{
                         ...styles.addToCartBtn,
-                        opacity: cartLoading ? 0.7 : 1,
-                        cursor: cartLoading ? 'not-allowed' : 'pointer'
+                        opacity: addToCartLoading ? 0.7 : 1,
+                        cursor: addToCartLoading ? 'not-allowed' : 'pointer'
                       }}
-                      disabled={cartLoading}
+                      disabled={addToCartLoading}
                     >
-                      {cartLoading ? 'ADDING...' : 'ADD TO CART'}
+                      {addToCartLoading ? 'ADDING...' : 'ADD TO CART'}
                     </button>
                   </div>
 
                   <div style={styles.wishlistSection}>
-             <button 
-  onClick={(e) => addToWishlist(e)} 
-  style={{
-    ...styles.wishlistBtn,
-    opacity: wishlistLoading ? 0.7 : 1,
-    cursor: wishlistLoading ? 'not-allowed' : 'pointer',
-    color: isProductInWishlist(product.id) ? '#e74c3c' : '#D4AF37'
-  }}
-  disabled={wishlistLoading}
->
-  {wishlistLoading ? (
-    <>
-     
-      
-    </>
-  ) : isProductInWishlist(product.id) ? (
-    <>
-      <FiHeart
-        size={18}
-        fill="#e74c3c"
-        stroke="#e74c3c"
-        style={{ marginRight: "6px" }}
-      />
-      ADDED TO WISHLIST
-    </>
-  ) : (
-    <>
-      <FiHeart
-        size={18}
-        fill="none"
-        stroke="#D4AF37"
-        style={{ marginRight: "6px" }}
-      />
-      ADD TO WISHLIST
-    </>
-  )}
-</button>
+                    <button 
+                      onClick={(e) => addToWishlist(e)} 
+                      style={{
+                        ...styles.wishlistBtn,
+                        opacity: wishlistLoading ? 0.7 : 1,
+                        cursor: wishlistLoading ? 'not-allowed' : 'pointer',
+                        color: isProductInWishlist(product.id) ? '#e74c3c' : '#D4AF37'
+                      }}
+                      disabled={wishlistLoading}
+                    >
+                      {wishlistLoading ? (
+                        <>Processing...</>
+                      ) : isProductInWishlist(product.id) ? (
+                        <>
+                          <FiHeart
+                            size={18}
+                            fill="#e74c3c"
+                            stroke="#e74c3c"
+                            style={{ marginRight: "6px" }}
+                          />
+                          ADDED TO WISHLIST
+                        </>
+                      ) : (
+                        <>
+                          <FiHeart
+                            size={18}
+                            fill="none"
+                            stroke="#D4AF37"
+                            style={{ marginRight: "6px" }}
+                          />
+                          ADD TO WISHLIST
+                        </>
+                      )}
+                    </button>
 
                     {wishlistLoading && (
                       <div style={styles.loadingText}>Please wait...</div>
@@ -993,7 +1026,7 @@ const ProductDetail = () => {
   );
 };
 
-// ✅ ELEGANT STYLES (Gold & Serif Theme) with Enhanced Modal Popup
+// Styles remain the same...
 const styles = {
   page: {
     fontFamily: "'Playfair Display', serif",
@@ -1001,14 +1034,11 @@ const styles = {
     minHeight: "100vh",
     padding: "20px 0",
   },
-
   container: {
     maxWidth: "1200px",
     margin: "0 auto",
     padding: "0 20px",
   },
-
-  // Enhanced Modal Popup Styles
   modalOverlay: {
     position: "fixed",
     top: 0,
@@ -1081,25 +1111,11 @@ const styles = {
     marginBottom: "20px",
     lineHeight: "1.4"
   },
-  progressBar: {
-    height: "4px",
-    backgroundColor: "#f0f0f0",
-    width: "100%",
-    position: "relative",
-  },
-  progressFill: {
-    height: "100%",
-    width: "100%",
-    transformOrigin: "left",
-  },
-
-  // ... (rest of your existing styles remain the same)
   breadcrumb: {
     fontSize: "13px",
     color: "#888",
     marginBottom: "20px",
   },
-
   backButton: {
     display: 'flex',
     alignItems: 'center',
@@ -1114,21 +1130,18 @@ const styles = {
     transition: 'all 0.3s ease',
     fontFamily: "'Playfair Display', serif",
   },
-
   productLayout: {
     display: "flex",
     gap: "40px",
     flexWrap: "wrap",
     marginBottom: "50px",
   },
-
   imageSection: {
     flex: "1",
     minWidth: "400px",
     maxWidth: "400px",
     position: "relative",
   },
-
   mainImageContainer: {
     width: "100%",
     height: "400px",
@@ -1142,34 +1155,17 @@ const styles = {
     backgroundColor: "#f8f8f8",
     position: "relative",
   },
-
   mainImage: {
     width: "100%",
     height: "100%",
     objectFit: "contain",
     borderRadius: "8px",
   },
-
-  discountMainBadge: {
-    position: "absolute",
-    top: "12px",
-    right: "12px",
-    backgroundColor: "#ff4444",
-    color: "white",
-    fontSize: "14px",
-    fontWeight: "600",
-    padding: "6px 12px",
-    borderRadius: "4px",
-    zIndex: 5,
-    boxShadow: "0 2px 8px rgba(0,0,0,0.3)",
-  },
-
   thumbnailGrid: {
     display: "flex",
     gap: "10px",
     flexWrap: "wrap",
   },
-
   thumbnailContainer: {
     width: "80px",
     height: "80px",
@@ -1180,7 +1176,6 @@ const styles = {
     justifyContent: "center",
     backgroundColor: "#f8f8f8",
   },
-
   thumbnail: {
     width: "100%",
     height: "100%",
@@ -1188,55 +1183,44 @@ const styles = {
     cursor: "pointer",
     transition: "border 0.2s",
   },
-
   infoSection: {
     flex: "1",
     minWidth: "300px",
   },
-
   productTitle: {
     fontSize: "24px",
     fontWeight: "700",
     color: "#222",
     margin: "0 0 8px",
   },
-
   productCode: {
     fontSize: "14px",
     color: "#666",
     marginBottom: "12px",
   },
-
-  // Enhanced Price Styles
   priceContainer: {
     display: "flex",
     alignItems: "center",
     gap: "12px",
     marginBottom: "12px",
     flexWrap: "wrap",
-    
   },
-
   originalPrice: {
     fontSize: "20px",
     color: "#999",
     textDecoration: "line-through",
     fontWeight: "500",
   },
-
   discountPrice: {
     fontSize: "28px",
     fontWeight: "700",
     color: "#00A166",
   },
-
   normalPrice: {
     fontSize: "28px",
     fontWeight: "700",
     color: "#00A166",
-    
   },
-
   discountBadge: {
     backgroundColor: "#ff4444",
     color: "white",
@@ -1245,31 +1229,17 @@ const styles = {
     padding: "4px 8px",
     borderRadius: "4px",
   },
-
-  discountInfo: {
-    marginBottom: "16px",
-  },
-
-  discountSavings: {
-    fontSize: "14px",
-    color: "#ff4444",
-    fontWeight: "600",
-    fontStyle: "italic",
-  },
-
   description: {
     fontSize: "15px",
     color: "#555",
     lineHeight: "1.6",
     marginBottom: "20px",
   },
-
   buttonGroup: {
     display: "flex",
     gap: "12px",
     marginBottom: "20px",
   },
-
   buyNowBtn: {
     padding: "12px 24px",
     backgroundColor: "#D4AF37",
@@ -1281,7 +1251,6 @@ const styles = {
     cursor: "pointer",
     transition: "background 0.3s",
   },
-
   addToCartBtn: {
     padding: "12px 24px",
     backgroundColor: "transparent",
@@ -1293,42 +1262,35 @@ const styles = {
     cursor: "pointer",
     transition: "background 0.3s",
   },
-
   wishlistSection: {
     marginBottom: "20px",
   },
-
- wishlistBtn: {
-  background: "none",
-  border: "none",
-  fontSize: "15px",
-  cursor: "pointer",
-  fontWeight: "600",
-  display: "flex",
-  alignItems: "center",
-  gap: "6px",
-  padding: "8px 0",
-  transition: "color 0.3s",
-  // Add this to make the heart outline
-  color: "#D4AF37", // default color for outline heart
-},
-
+  wishlistBtn: {
+    background: "none",
+    border: "none",
+    fontSize: "15px",
+    cursor: "pointer",
+    fontWeight: "600",
+    display: "flex",
+    alignItems: "center",
+    gap: "6px",
+    padding: "8px 0",
+    transition: "color 0.3s",
+    color: "#D4AF37",
+  },
   loadingText: {
     fontSize: "12px",
     color: "#666",
     marginTop: "5px",
     fontStyle: "italic"
   },
-
   accordionSection: {
     marginTop: "20px",
   },
-
   accordionItem: {
     borderBottom: "1px solid #eee",
     marginBottom: "10px",
   },
-
   accordionHeader: {
     display: "flex",
     justifyContent: "space-between",
@@ -1338,18 +1300,15 @@ const styles = {
     cursor: "pointer",
     fontWeight: "600",
   },
-
   accordionContent: {
     padding: "12px 0 20px",
     fontSize: "14px",
     color: "#666",
     lineHeight: "1.6",
   },
-
   relatedSection: {
     marginTop: "50px",
   },
-
   relatedTitle: {
     fontSize: "22px",
     fontWeight: "700",
@@ -1357,13 +1316,11 @@ const styles = {
     marginBottom: "20px",
     textAlign: "center",
   },
-
   relatedGrid: {
     display: "grid",
     gridTemplateColumns: "repeat(auto-fill, minmax(250px, 1fr))",
     gap: "25px",
   },
-
   relatedCard: {
     backgroundColor: "#fff",
     borderRadius: "8px",
@@ -1374,7 +1331,6 @@ const styles = {
     cursor: "pointer",
     border: "1px solid #f0f0f0",
   },
-
   imageContainer: {
     position: "relative",
     overflow: "hidden",
@@ -1386,33 +1342,16 @@ const styles = {
     justifyContent: "center",
     backgroundColor: "#f8f8f8",
   },
-
   relatedImage: {
     width: "100%",
     height: "100%",
     objectFit: "contain",
     transition: "transform 0.3s ease",
   },
-
-  discountCornerBadge: {
-    position: "absolute",
-    top: "12px",
-    right: "12px",
-    backgroundColor: "#ff4444",
-    color: "white",
-    fontSize: "11px",
-    fontWeight: "600",
-    padding: "4px 8px",
-    borderRadius: "4px",
-    zIndex: 5,
-    boxShadow: "0 2px 6px rgba(0,0,0,0.2)",
-  },
-
   productInfo: {
     padding: "16px",
     textAlign: "center",
   },
-
   relatedName: {
     fontSize: "16px",
     color: "#333",
@@ -1424,17 +1363,14 @@ const styles = {
     alignItems: "center",
     justifyContent: "center",
   },
-
   priceSection: {
-      display: "flex",
+    display: "flex",
     alignItems: "center",
     gap: "12px",
     marginBottom: "12px",
     flexWrap: "wrap",
-     justifyContent: "center",
-  
+    justifyContent: "center",
   },
-
   relatedBuyBtn: {
     padding: "10px 20px",
     backgroundColor: "#D4AF37",
@@ -1447,8 +1383,6 @@ const styles = {
     transition: "background 0.3s",
     width: "100%",
   },
-
-  // Circular Quick Actions - Center of the product image
   quickActions: {
     position: "absolute",
     top: "50%",
@@ -1464,7 +1398,6 @@ const styles = {
     border: "1px solid rgba(212, 175, 55, 0.2)",
     backdropFilter: "blur(8px)",
   },
-
   quickActionBtn: {
     background: "rgba(255, 255, 255, 0.9)",
     border: "none",
@@ -1480,7 +1413,6 @@ const styles = {
     height: "44px",
     boxShadow: "0 4px 12px rgba(0,0,0,0.15)",
   },
-
   wishlistBadge: {
     position: "absolute",
     top: "12px",
@@ -1496,96 +1428,5 @@ const styles = {
     zIndex: 5,
   },
 };
-
-// Add CSS animations for modal and progress bar
-const modalAnimations = `
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes slideIn {
-  from {
-    opacity: 0;
-    transform: translateY(-50px) scale(0.9);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-@keyframes shrink {
-  from {
-    transform: scaleX(1);
-  }
-  to {
-    transform: scaleX(0);
-  }
-}
-
-.modal-button:hover {
-  background-color: #c19b2e !important;
-  transform: translateY(-2px) !important;
-}
-
-.modal-close-button:hover {
-  background-color: rgba(0,0,0,0.2) !important;
-  transform: scale(1.1) !important;
-}
-`;
-
-// Inject modal animations
-const styleSheet = document.styleSheets[0];
-if (styleSheet) {
-  const rules = modalAnimations.split('}');
-  rules.forEach(rule => {
-    if (rule.trim()) {
-      styleSheet.insertRule(rule + '}', styleSheet.cssRules.length);
-    }
-  });
-}
-
-// Add hover effects
-const hoverStyles = `
-  .related-card:hover {
-    transform: translateY(-5px);
-    box-shadow: 0 8px 25px rgba(0,0,0,0.15);
-  }
-  
-  .back-button:hover {
-    backgroundColor: '#D4AF37';
-    color: '#fff';
-  }
-  
-  .buy-now-btn:hover {
-    backgroundColor: '#c19b2e';
-  }
-  
-  .add-to-cart-btn:hover {
-    backgroundColor: '#D4AF37';
-    color: '#fff';
-  }
-  
-  .quick-action-btn:hover {
-    backgroundColor: '#D4AF37';
-    color: 'white';
-    transform: scale(1.1);
-  }
-`;
-
-// Inject hover styles
-if (styleSheet) {
-  const rules = hoverStyles.split('}');
-  rules.forEach(rule => {
-    if (rule.trim()) {
-      styleSheet.insertRule(rule + '}', styleSheet.cssRules.length);
-    }
-  });
-}
 
 export default ProductDetail;
