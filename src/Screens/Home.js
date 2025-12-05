@@ -1,6 +1,6 @@
 // src/components/Home.js
 import { Link } from 'react-router-dom';
-import React, { useState, useRef,useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { FiStar, FiShoppingBag, FiEye } from 'react-icons/fi';
 import axios from "axios";
 import API_BASE_URL from "./apiConfig";
@@ -39,10 +39,53 @@ const newArrivalImgs = [saree5, saree2, saree3, saree4];
 const bestsellerImgs = [saree2, saree3, saree5, saree4];
 const categoryImgs = [saree5, saree2, saree3, saree4];
 
+// Custom hook for mobile detection
+const useMobileDetection = (breakpoint = 768) => {
+  const [isMobile, setIsMobile] = useState(() => {
+    // Check on initial render
+    return typeof window !== 'undefined' && window.innerWidth < breakpoint;
+  });
 
+  useEffect(() => {
+    // Update function
+    const updateMobileStatus = () => {
+      const mobile = window.innerWidth < breakpoint;
+      setIsMobile(mobile);
+    };
+
+    // Initial check
+    updateMobileStatus();
+
+    // Add event listeners
+    window.addEventListener('resize', updateMobileStatus);
+    window.addEventListener('orientationchange', updateMobileStatus);
+    
+    // For Chrome DevTools device emulation
+    if (window.matchMedia) {
+      const mediaQuery = window.matchMedia(`(max-width: ${breakpoint - 1}px)`);
+      const handleMediaChange = (e) => setIsMobile(e.matches);
+      mediaQuery.addListener(handleMediaChange);
+      
+      return () => {
+        window.removeEventListener('resize', updateMobileStatus);
+        window.removeEventListener('orientationchange', updateMobileStatus);
+        mediaQuery.removeListener(handleMediaChange);
+      };
+    }
+
+    return () => {
+      window.removeEventListener('resize', updateMobileStatus);
+      window.removeEventListener('orientationchange', updateMobileStatus);
+    };
+  }, [breakpoint]);
+
+  return isMobile;
+};
 
 function Home() {
-  const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
+  // Use the custom hook
+  const isMobile = useMobileDetection(768);
+  
   const [currentSlide, setCurrentSlide] = useState(0);
   const [hoveredCard, setHoveredCard] = useState(null);
   const [ourCollectionProducts, setOurCollectionProducts] = useState([]);
@@ -142,17 +185,12 @@ function Home() {
   ];
 
   // Default image fallback
-  const getDefaultImage = () => {
+  const getDefaultImage = useCallback(() => {
     const defaultImages = [ourcollection2, ourcollection6, ourcollection3, ourcollection4];
     return defaultImages[Math.floor(Math.random() * defaultImages.length)];
-  };
-  
-  useEffect(() => {
-    const handleResize = () => setIsMobile(window.innerWidth < 768);
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
   }, []);
-   const sections = [
+
+  const sections = [
     {
       id: 'our-collection',
       title: 'Our Collection',
@@ -194,31 +232,96 @@ function Home() {
       loading: loading.weaves,
     },
   ];
-const carouselArrowLeft = {
-  position: 'absolute',
-  left: isMobile ? '0.5rem' : '0',
-  top: '50%',
-  transform: 'translateY(-50%)',
-  background: 'white',
-  border: '2px solid #e0e0e0',
-  borderRadius: '50%',
-  width: isMobile ? '36px' : '44px',
-  height: isMobile ? '36px' : '44px',
-  fontSize: isMobile ? '1.1rem' : '1.4rem',
-  fontWeight: 'bold',
-  cursor: 'pointer',
-  zIndex: 3,
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  boxShadow: '0 2px 8px rgba(0,0,0,0.1)',
-  color: '#333',
+const giftVoucherImageWrapper = {
+  flex: '1 1 400px',
+  overflow: 'hidden',
+  borderRadius: '12px',
+  boxShadow: '0 6px 20px rgba(0,0,0,0.08)',
+  height: isMobile ? '250px' : 'auto', // Responsive height
+  maxHeight: isMobile ? '250px' : '500px', // Limit max height on mobile
+};
+// Make the entire gift voucher section more compact on mobile
+const giftVoucherSection = {
+  padding: isMobile ? '2rem 0' : '3rem 0', // Reduce padding on mobile
+  background: '#f8f8f8',
 };
 
-const carouselArrowRight = {
-  ...carouselArrowLeft,
-  left: 'auto',
-  right: isMobile ? '0.5rem' : '0',
+const giftVoucherContainer = {
+  display: 'flex',
+  alignItems: 'center',
+  gap: isMobile ? '1.5rem' : '3rem', // Reduce gap on mobile
+  flexWrap: 'wrap',
+};
+
+const giftVoucherTextWrapper = {
+  flex: '1 1 400px',
+  textAlign: isMobile ? 'center' : 'left', // Center text on mobile
+  padding: isMobile ? '0 1rem' : '0', // Add padding on mobile
+};
+// You might want to use different images optimized for mobile
+const giftVoucherImage = {
+  width: '100%',
+  height: isMobile ? 'auto' : '400px', // Fixed height on desktop, auto on mobile
+  objectFit: isMobile ? 'contain' : 'cover',
+  display: 'block',
+  maxWidth: '100%',
+  maxHeight: isMobile ? '350px' : '500px',
+};
+  const carouselArrowLeft = {
+    position: 'absolute',
+    left: isMobile ? '0.5rem' : '0',
+    top: '50%',
+    transform: 'translateY(-50%)',
+    background: 'white',
+    border: '2px solid #e0e0e0',
+    borderRadius: '50%',
+    width: isMobile ? '36px' : '44px',
+    height: isMobile ? '36px' : '44px',
+    fontSize: isMobile ? '1.1rem' : '1.4rem',
+    fontWeight: 'bold',
+    cursor: 'pointer',
+    zIndex: 3,
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    boxShadow: '0 2px 8px rgba(0,0,0,0.1)',
+    color: '#333',
+  };
+
+  const carouselArrowRight = {
+    ...carouselArrowLeft,
+    left: 'auto',
+    right: isMobile ? '0.5rem' : '0',
+  };
+// Add these styles inside your component function (like you did for gift voucher)
+const ourStoryImageWrapper = {
+  flex: '1 1 400px',
+  overflow: 'hidden',
+  borderRadius: '12px',
+  boxShadow: '0 6px 20px rgba(0,0,0,0.08)',
+  height: isMobile ? '250px' : 'auto',
+  maxHeight: isMobile ? '250px' : '500px',
+};
+
+const ourStoryImage = {
+  width: '100%',
+  height: isMobile ? '100%' : 'auto',
+  objectFit: 'cover',
+  display: 'block',
+};
+
+const ourStoryTextWrapper = {
+  flex: '1 1 400px',
+  textAlign: isMobile ? 'center' : 'left',
+  padding: isMobile ? '0 1rem' : '0',
+};
+
+const ourStoryContainer = {
+  display: 'flex',
+  alignItems: 'center',
+  gap: isMobile ? '1.5rem' : '3rem',
+  flexWrap: 'wrap',
+  flexDirection: isMobile ? 'column' : 'row', // This is key - column on mobile
 };
   const CollectionCard = ({ 
     img, title, price, 
@@ -313,119 +416,123 @@ const carouselArrowRight = {
       </div>
     </div>
   );
-const renderSection = (section) => {
-  if (!section) return null;
-  
-  // Show loading state for any section
-  if (section.loading) {
-    return (
-      <section style={{ ...sectionStyle, backgroundColor: section.bgColor }}>
-        <div style={container}>
-          <div style={traditionalBorder}>
-            <div style={borderPattern}></div>
-            <div style={sectionHeader}>
-              <h2 style={sectionTitle}>{section.title}</h2>
-              <p style={sectionSubtitle}>{section.subtitle}</p>
-            </div>
-            <div style={borderPattern}></div>
-          </div>
-          <div style={{ textAlign: 'center', padding: '2rem' }}>
-            <p>Loading {section.title.toLowerCase()}...</p>
-          </div>
-        </div>
-      </section>
-    );
-  }
 
-  // Show error state if no items
-  if (error && (!section.items || section.items.length === 0)) {
-    return (
-      <section style={{ ...sectionStyle, backgroundColor: section.bgColor }}>
-        <div style={container}>
-          <div style={traditionalBorder}>
-            <div style={borderPattern}></div>
-            <div style={sectionHeader}>
-              <h2 style={sectionTitle}>{section.title}</h2>
-              <p style={sectionSubtitle}>{section.subtitle}</p>
-            </div>
-            <div style={borderPattern}></div>
-          </div>
-          <div style={{ textAlign: 'center', padding: '2rem', color: '#ff6b6b' }}>
-            <p>{error}</p>
-          </div>
-        </div>
-      </section>
-    );
-  }
-
-  const styles = sectionStyles[section.id] || {};
-
-  if (!sectionRefs.current[section.id]) {
-    sectionRefs.current[section.id] = React.createRef();
-  }
-  const scrollRef = sectionRefs.current[section.id];
-
-  const scrollLeft = () => scrollRef.current?.scrollBy({ left: -300, behavior: 'smooth' });
-  const scrollRight = () => scrollRef.current?.scrollBy({ left: 300, behavior: 'smooth' });
-  const showArrows = section.items && section.items.length > (isMobile ? 1 : 4);
-
-  return (
-    <section key={section.id} style={{ ...sectionStyle, backgroundColor: section.bgColor }}>
-      <div style={container}>
-        <div style={traditionalBorder}>
-          <div style={borderPattern}></div>
-          <div style={sectionHeader}>
-            <h2 style={sectionTitle}>{section.title}</h2>
-            <p style={sectionSubtitle}>{section.subtitle}</p>
-          </div>
-          <div style={borderPattern}></div>
-        </div>
-
-        <div style={{ position: 'relative', marginBottom: '1rem' }}>
-          {showArrows && (
-            <>
-              <button onClick={scrollLeft} style={carouselArrowLeft}>‹</button>
-              <button onClick={scrollRight} style={carouselArrowRight}>›</button>
-            </>
-          )}
-          <div
-            ref={scrollRef}
-            className="hide-scrollbar"
-            style={{
-              display: 'flex',
-              overflowX: 'hidden',
-              scrollBehavior: 'smooth',
-              gap: isMobile ? '1.2rem' : '2.5rem',
-              padding: isMobile ? '0 1rem' : '0 2rem',
-              WebkitOverflowScrolling: 'touch',
-            }}
-          >
-            {section.items && section.items.map((item, i) => (
-              <div
-                key={item.id || i}
-                style={{
-                  flex: isMobile ? '0 0 100%' : '0 0 22%',
-                  minWidth: 0,
-                }}
-              >
-                <CollectionCard
-                  img={item.img}
-                  title={item.title}
-                  price={item.price}
-                  productId={item.id}
-                  cardStyle={styles.card}
-                  imageStyle={styles.image}
-                  contentStyle={styles.content}
-                  hoverStyle={styles.hoverStyle}
-                />
+  const renderSection = (section) => {
+    if (!section) return null;
+    
+    // Show loading state for any section
+    if (section.loading) {
+      return (
+        <section style={{ ...sectionStyle, backgroundColor: section.bgColor }}>
+          <div style={container}>
+            <div style={traditionalBorder}>
+              <div style={borderPattern}></div>
+              <div style={sectionHeader}>
+                <h2 style={sectionTitle}>{section.title}</h2>
+                <p style={sectionSubtitle}>{section.subtitle}</p>
               </div>
-            ))}
+              <div style={borderPattern}></div>
+            </div>
+            <div style={{ textAlign: 'center', padding: '2rem' }}>
+              <p>Loading {section.title.toLowerCase()}...</p>
+            </div>
+          </div>
+        </section>
+      );
+    }
+
+    // Show error state if no items
+    if (error && (!section.items || section.items.length === 0)) {
+      return (
+        <section style={{ ...sectionStyle, backgroundColor: section.bgColor }}>
+          <div style={container}>
+            <div style={traditionalBorder}>
+              <div style={borderPattern}></div>
+              <div style={sectionHeader}>
+                <h2 style={sectionTitle}>{section.title}</h2>
+                <p style={sectionSubtitle}>{section.subtitle}</p>
+              </div>
+              <div style={borderPattern}></div>
+            </div>
+            <div style={{ textAlign: 'center', padding: '2rem', color: '#ff6b6b' }}>
+              <p>{error}</p>
+            </div>
+          </div>
+        </section>
+      );
+    }
+
+    const styles = sectionStyles[section.id] || {};
+
+    if (!sectionRefs.current[section.id]) {
+      sectionRefs.current[section.id] = React.createRef();
+    }
+    const scrollRef = sectionRefs.current[section.id];
+
+    const scrollLeft = () => scrollRef.current?.scrollBy({ left: -300, behavior: 'smooth' });
+    const scrollRight = () => scrollRef.current?.scrollBy({ left: 300, behavior: 'smooth' });
+    const showArrows = section.items && section.items.length > (isMobile ? 1 : 4);
+
+    return (
+      <section key={section.id} style={{ ...sectionStyle, backgroundColor: section.bgColor }}>
+        <div style={container}>
+          <div style={traditionalBorder}>
+            <div style={borderPattern}></div>
+            <div style={sectionHeader}>
+              <h2 style={sectionTitle}>{section.title}</h2>
+              <p style={sectionSubtitle}>{section.subtitle}</p>
+            </div>
+            <div style={borderPattern}></div>
+          </div>
+
+          <div style={{ position: 'relative', marginBottom: '1rem' }}>
+            {showArrows && (
+              <>
+                <button onClick={scrollLeft} style={carouselArrowLeft}>‹</button>
+                <button onClick={scrollRight} style={carouselArrowRight}>›</button>
+              </>
+            )}
+            <div
+              ref={scrollRef}
+              className="hide-scrollbar"
+              style={{
+                display: 'flex',
+                overflowX: 'auto',
+                scrollBehavior: 'smooth',
+                gap: isMobile ? '1.2rem' : '2.5rem',
+                padding: isMobile ? '0 1rem' : '0 2rem',
+                WebkitOverflowScrolling: 'touch',
+                scrollbarWidth: 'none', // Firefox
+                msOverflowStyle: 'none', // IE/Edge
+              }}
+            >
+              {section.items && section.items.map((item, i) => (
+                <div
+                  key={item.id || i}
+                  style={{
+                    flex: isMobile ? '0 0 85%' : '0 0 22%',
+                    minWidth: 0,
+                    scrollSnapAlign: 'start',
+                  }}
+                >
+                  <CollectionCard
+                    img={item.img}
+                    title={item.title}
+                    price={item.price}
+                    productId={item.id}
+                    cardStyle={styles.card}
+                    imageStyle={styles.image}
+                    contentStyle={styles.content}
+                    hoverStyle={styles.hoverStyle}
+                  />
+                </div>
+              ))}
+            </div>
           </div>
         </div>
-      </div>
-    </section>
-  );
-};
+      </section>
+    );
+  };
 
   const CategoryCard = ({ img, name }) => (
     <div style={isMobile ? mobileCategoryCard : categoryCard}>
@@ -453,9 +560,9 @@ const renderSection = (section) => {
         ))}
         <div style={heroOverlay}></div>
         <div style={heroContentWrapper}>
-          <h1 style={heroTitle}>HARI SILKS</h1>
-           <p style={heroSubtitle}>Wedding Silks & Jari Sarees Manufacturers</p>
-          <p style={heroSubtitle}>Handwoven Elegance • Timeless Tradition • Ethically Crafted</p>
+          <h1 style={{...heroTitle, fontSize: isMobile ? '2.5rem' : '4rem'}}>HARI SILKS</h1>
+          <p style={{...heroSubtitle, fontSize: isMobile ? '1rem' : '1.4rem'}}>Wedding Silks & Jari Sarees Manufacturers</p>
+          <p style={{...heroSubtitle, fontSize: isMobile ? '1rem' : '1.4rem'}}>Handwoven Elegance • Timeless Tradition • Ethically Crafted</p>
           <Link  to="/ViewAllProducts?categoryId=23"  style={primaryButton}>Shop New Arrivals</Link>
         </div>
 
@@ -474,130 +581,175 @@ const renderSection = (section) => {
         </div>
       </section>
 
-      {/* Collection Sections with Traditional Designs */}
+      {/* Collection Sections */}
+      {renderSection(sections.find(s => s.id === 'signature'))}
 
-{/* Signature Sarees */}
-{renderSection(sections.find(s => s.id === 'signature'))}
+      {/* 30 Years Banner */}
+      <section style={yearsBannerSection}>
+        <div style={container}>
+          <div style={yearsBannerContent}>
+            <h2 style={{...yearsBannerTitle, fontSize: isMobile ? '1.8rem' : '2.2rem'}}>
+              30 Years of Timeless Excellence, Where Every Saree Is Truly Unique
+            </h2>
+            <p style={{...yearsBannerText, fontSize: isMobile ? '1rem' : '1.1rem'}}>
+              For over 30 years, Hari Silk has been weaving tradition into every saree, with each uniquely handcrafted piece reflecting a legacy of timeless elegance and unmatched craftsmanship.
+            </p>
+            <Link to="/about" style={secondaryButton}>Learn More</Link>
+          </div>
+        </div>
+      </section>
 
-{/* 30 Years Banner */}
-<section style={yearsBannerSection}>
-  <div style={container}>
-    <div style={yearsBannerContent}>
-      <h2 style={yearsBannerTitle}>30 Years of Timeless Excellence, Where Every Saree Is Truly Unique</h2>
-      <p style={yearsBannerText}>
-        For over 30 years, Hari Silk has been weaving tradition into every saree, with each uniquely handcrafted piece reflecting a legacy of timeless elegance and unmatched craftsmanship.
-      </p>
-      <Link to="/about" style={secondaryButton}>Learn More</Link>
-    </div>
-  </div>
-</section>
+      {/* New Arrivals */}
+      {renderSection(sections.find(s => s.id === 'new-arrivals'))}
 
-{/* New Arrivals */}
-{renderSection(sections.find(s => s.id === 'new-arrivals'))}
-{/* Visit Our Store */}
-
-{/* Our Story */}
+      {/* Our Story */}
+    {/* Our Story */}
 <section style={ourStorySection}>
   <div style={container}>
-    <div style={ourStoryContainer}>
-      <div style={ourStoryImageWrapper}>
-        <img src={sareebanner3} alt="Hari Silk Store" style={ourStoryImage} />
+    <div style={{
+      display: 'flex',
+      alignItems: 'center',
+      gap: isMobile ? '1.5rem' : '3rem',
+      flexWrap: 'wrap',
+      flexDirection: isMobile ? 'column' : 'row'
+    }}>
+      <div style={{
+        flex: '1 1 400px',
+        overflow: 'hidden',
+        borderRadius: '12px',
+        boxShadow: '0 6px 20px rgba(0,0,0,0.08)',
+        height: isMobile ? '250px' : 'auto',
+        maxHeight: isMobile ? '250px' : '500px',
+        order: isMobile ? 1 : 1 // Image first on mobile, left on desktop
+      }}>
+        <img 
+          src={sareebanner3} 
+          alt="Hari Silk Store" 
+          style={{
+            width: '100%',
+            height: isMobile ? '100%' : 'auto',
+            objectFit: 'cover',
+            display: 'block'
+          }} 
+        />
       </div>
-      <div style={ourStoryTextWrapper}>
-        <h2 style={ourStoryTitle}>Our Story</h2>
-        <p style={ourStoryText}>
-          Established in 1993, Hari Silk has been a trusted name in Chennai for timeless silk sarees and traditional wear...
+      <div style={{
+        flex: '1 1 400px',
+        textAlign: isMobile ? 'center' : 'left',
+        padding: isMobile ? '0 1rem' : '0',
+        order: isMobile ? 2 : 2 // Text second on mobile, right on desktop
+      }}>
+        <h2 style={{
+          fontSize: isMobile ? '1.8rem' : '2.2rem',
+          fontWeight: '700',
+          color: '#1a1a1a',
+          marginBottom: '1rem',
+          fontFamily: "'Playfair Display', serif"
+        }}>
+          Our Story
+        </h2>
+        <p style={{
+          fontSize: isMobile ? '1rem' : '1.1rem',
+          color: '#555',
+          lineHeight: 1.6,
+          fontFamily: "'Lora', serif"
+        }}>
+          Established in 1993, Hari Silk has been a trusted name in Chennai for timeless silk sarees and traditional wear. 
+          With over 30 years of expertise, we bring you handwoven masterpieces that blend traditional craftsmanship 
+          with contemporary designs.
         </p>
       </div>
     </div>
   </div>
 </section>
-{/* Trending Collection */}
-{renderSection(sections.find(s => s.id === 'trending'))}
+
+      {/* Trending Collection */}
+      {renderSection(sections.find(s => s.id === 'trending'))}
+
+      {/* Gift Voucher */}
 
 {/* Gift Voucher */}
 <section style={giftVoucherSection}>
   <div style={container}>
-    <div style={giftVoucherContainer}>
+    <div style={{...giftVoucherContainer, flexDirection: isMobile ? 'column' : 'row'}}>
       <div style={giftVoucherTextWrapper}>
-        <h2 style={giftVoucherTitle}>Gift Voucher</h2>
-        <p style={giftVoucherSubtitle}>Celebrate elegance, gift tradition</p>
-        <p style={giftVoucherText}>
+        <h2 style={{...giftVoucherTitle, fontSize: isMobile ? '1.8rem' : '2.2rem'}}>Gift Voucher</h2>
+        <p style={{...giftVoucherSubtitle, fontSize: isMobile ? '1rem' : '1.2rem'}}>Celebrate elegance, gift tradition</p>
+        <p style={{...giftVoucherText, fontSize: isMobile ? '1rem' : '1.1rem'}}>
           Delight your loved ones with the timeless charm of handwoven sarees from Hari Silk. 
-          Whether it’s a wedding, festival, or just a heartfelt gesture, our gift voucher lets them choose something truly special.
+          Whether it's a wedding, festival, or just a heartfelt gesture, our gift voucher lets them choose something truly special.
         </p>
-        <Link to="/gift-cards" style={primaryButton}>Shop Now</Link>
+        <Link to="/ViewAllProducts" style={primaryButton}>Shop Now</Link>
       </div>
-      <div style={giftVoucherImageWrapper}>
-        <img src={sareebanner1} alt="Gift Cards" style={giftVoucherImage} />
+      <div style={{
+        ...giftVoucherImageWrapper,
+        height: isMobile ? '250px' : 'auto', // Add this line for mobile height
+        minHeight: isMobile ? '250px' : '300px' // Optional: set minimum height
+      }}>
+        <img 
+          src={sareebanner1} 
+          alt="Gift Cards" 
+          style={{
+            ...giftVoucherImage,
+            height: isMobile ? '100%' : 'auto', // Make image fill container on mobile
+            objectFit: 'cover' // Ensure image covers the container properly
+          }} 
+        />
       </div>
     </div>
   </div>
 </section>
 
-{/* The Art of Weaves */}
-{renderSection(sections.find(s => s.id === 'weaves'))}
- {/* Our Collection */}
- {renderSection(sections.find(s => s.id === 'our-collection'))}
+      {/* The Art of Weaves */}
+      {renderSection(sections.find(s => s.id === 'weaves'))}
 
-
+      {/* Our Collection */}
+      {renderSection(sections.find(s => s.id === 'our-collection'))}
 
       {/* CTA */}
       <section style={ctaSection}>
         <div style={container}>
-          <h3 style={ctaTitle}>Free Shipping • Easy Returns • Pan-India Delivery</h3>
+          <h3 style={{...ctaTitle, fontSize: isMobile ? '1.6rem' : '2.1rem'}}>
+            Free Shipping • Easy Returns • Pan-India Delivery
+          </h3>
           <Link to="/collection" style={primaryButton}>Explore Full Collection</Link>
         </div>
       </section>
-<section style={visitStoreSection}>
-  
-    <h2 style={visitStoreTitle}>Visit Our Store</h2>
-    <p style={visitStoreSubtitle}>Walk into a world of heritage, silk, and style</p>
-   <div style={compactMapContainer}>
-  <a 
-    href="https://www.google.com/maps/dir//94,+Pallikudathan+St,+beside+Gandhi+Road,+Ennaikaran,+Kanchipuram,+Tamil+Nadu+631501/@12.8273198,79.6238043,12z/data=!4m8!4m7!1m0!1m5!1m1!1s0x3a52c2f9ffbc5e59:0x9de020014ac65c24!2m2!1d79.7062062!2d12.8273326?entry=ttu"
-    target="_blank" 
-    rel="noopener noreferrer"
-    style={compactMapLink}
-  >
-    <div style={compactMapWrapper}>
-      <iframe
-        title="Hari Silk Location"
-        src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3899.730501285772!2d79.7062062!3d12.8273326!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x3a52c2f9ffbc5e59%3A0x9de020014ac65c24!2s94%2C%20Pallikudathan%20St%2C%20beside%20Gandhi%20Road%2C%20Ennaikaran%2C%20Kanchipuram%2C%20Tamil%20Nadu%20631501!5e0!3m2!1sen!2sin!4v1731343063431!5m2!1sen!2sin"
-        style={compactMapIframe}
-        allowFullScreen=""
-        loading="lazy"
-        referrerPolicy="no-referrer-when-downgrade"
-      ></iframe>
-    </div>
-  </a>
-</div>
 
- 
+      {/* Visit Our Store */}
+      {/* Visit Our Store */}
+<section style={visitStoreSection}>
+  <h2 style={{...visitStoreTitle, fontSize: isMobile ? '2rem' : '2.5rem'}}>Visit Our Store</h2>
+  <p style={{...visitStoreSubtitle, fontSize: isMobile ? '1rem' : '1.2rem'}}>
+    Walk into a world of heritage, silk, and style
+  </p>
+  <div style={{...compactMapContainer, padding: isMobile ? '0' : '0 1rem'}}>
+    <a 
+      href="https://www.google.com/maps/dir//94,+Pallikudathan+St,+beside+Gandhi+Road,+Ennaikaran,+Kanchipuram,+Tamil+Nadu+631501/@12.8273198,79.6238043,12z/data=!4m8!4m7!1m0!1m5!1m1!1s0x3a52c2f9ffbc5e59:0x9de020014ac65c24!2m2!1d79.7062062!2d12.8273326?entry=ttu"
+      target="_blank" 
+      rel="noopener noreferrer"
+      style={{...compactMapLink, width: '100%'}}
+    >
+      <div style={{...compactMapWrapper, height: isMobile ? '300px' : '400px', width: '100%'}}>
+        <iframe
+          title="Hari Silk Location"
+          src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3899.730501285772!2d79.7062062!3d12.8273326!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x3a52c2f9ffbc5e59%3A0x9de020014ac65c24!2s94%2C%20Pallikudathan%20St%2C%20beside%20Gandhi%20Road%2C%20Ennaikaran%2C%20Kanchipuram%2C%20Tamil%20Nadu%20631501!5e0!3m2!1sen!2sin!4v1731343063431!5m2!1sen!2sin"
+          style={{...compactMapIframe, width: '100%'}}
+          allowFullScreen=""
+          loading="lazy"
+          referrerPolicy="no-referrer-when-downgrade"
+        ></iframe>
+      </div>
+    </a>
+  </div>
 </section>
       <Footer />
     </>
   );
 }
 
-// ===== STYLES =====
-// ===== GIFT VOUCHER STYLES =====
-const giftVoucherSection = {
-  padding: '1rem 0',
-  background: '#f8f8f8',
-};
+// ===== STYLES (Keep all your existing styles, they remain the same) =====
 
-const giftVoucherContainer = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: '3rem',
-  flexWrap: 'wrap',
-};
-
-const giftVoucherTextWrapper = {
-  flex: '1 1 400px',
-  textAlign: 'left',
-};
 const compactMapContainer = {
   width: "100%",
   textAlign: "center",
@@ -613,7 +765,7 @@ const compactMapLink = {
 };
 
 const compactMapWrapper = {
-  width: "1300px",
+  width: "100%",
   height: "300px",
   borderRadius: "12px",
   overflow: "hidden",
@@ -661,6 +813,7 @@ const giftVoucherImage = {
   height: 'auto',
   objectFit: 'cover',
 };
+
 const heroSectionStyle = {
   height: '70vh',
   position: 'relative',
@@ -693,7 +846,7 @@ const heroOverlay = {
   background: 'linear-gradient(to bottom, rgba(90, 82, 82, 0.2), rgba(113, 97, 97, 0.6))',
   zIndex: 1,
 };
-// ===== VISIT OUR STORE STYLES =====
+
 const visitStoreSection = {
   padding: '0.2rem 0',
   background: '#fff',
@@ -716,13 +869,6 @@ const visitStoreSubtitle = {
   fontStyle: 'italic',
 };
 
-const mapWrapper = {
-  maxWidth: '100%',
-  overflow: 'hidden',
-  borderRadius: '12px',
-  boxShadow: '0 8px 30px rgba(0,0,0,0.1)',
-  margin:'50px'
-};
 const heroContentWrapper = {
   position: 'relative',
   zIndex: 4,
@@ -751,10 +897,10 @@ const heroSubtitle = {
   opacity: 0.95,
   fontFamily: "'Lora', serif",
 };
-// ===== 30 YEARS BANNER STYLES =====
+
 const yearsBannerSection = {
   padding: '1rem 0',
-  background: '#fffaf0', // soft cream
+  background: '#fffaf0',
   textAlign: 'center',
 };
 
@@ -762,7 +908,7 @@ const yearsBannerContent = {
   maxWidth: '800px',
   margin: '0 auto',
   padding: '2rem',
-  background: '#ffffffff', // lighter cream
+  background: '#ffffffff',
   borderRadius: '12px',
   boxShadow: '0 4px 20px rgba(0,0,0,0.05)',
 };
@@ -784,7 +930,6 @@ const yearsBannerText = {
   lineHeight: 1.6,
 };
 
-// ===== OUR STORY SECTION STYLES =====
 const ourStorySection = {
   padding: '1rem 0',
   background: '#f8f8f8',
@@ -829,6 +974,7 @@ const ourStoryText = {
   lineHeight: 1.6,
   fontFamily: "'Lora', serif",
 };
+
 const primaryButton = {
   padding: '14px 40px',
   backgroundColor: '#D4AF37',
@@ -863,7 +1009,7 @@ const productCard = {
   overflow: 'hidden',
   boxShadow: '0 6px 20px rgba(0,0,0,0.06)',
   transition: 'transform 0.4s ease, box-shadow 0.4s ease',
-  maxWidth: '100px',
+  maxWidth: '140px',
   margin: '0 auto',
   position: 'relative',
   display: 'flex',
@@ -874,7 +1020,7 @@ const productCard = {
 const mobileProductCard = { 
   ...productCard, 
   height: 'auto',
-  maxWidth: '120%',
+  maxWidth: '160%',
   transform: 'none',
 };
 
@@ -1028,10 +1174,20 @@ const dotStyle = {
   backgroundColor: '#ffffff80',
 };
 
-const container = { maxWidth: '1280px', padding: '1rem' };
-const sectionStyle = { padding: '0.5rem 0' };
+const container = { 
+  maxWidth: '1280px', 
+  margin: '0 auto',
+  padding: '0 1rem',
+  width: '100%',
+  boxSizing: 'border-box',
+};
 
-// ===== TRADITIONAL DESIGN STYLES =====
+const sectionStyle = { 
+  padding: '0.5rem 0',
+  width: '100%',
+  boxSizing: 'border-box',
+};
+
 const traditionalBorder = {
   display: 'flex',
   alignItems: 'center',
@@ -1048,7 +1204,6 @@ const borderPattern = {
   position: 'relative',
 };
 
-// ===== SECTION HEADER STYLES =====
 const sectionHeader = { 
   textAlign: 'center', 
   marginBottom: '0',
@@ -1075,13 +1230,6 @@ const sectionSubtitle = {
   fontStyle: 'italic',
 };
 
-// ===== COLLECTION STYLES =====
-const collectionGrid = {
-  display: 'grid',
-  gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
-  gap: '2.5rem',
-  marginBottom: '1rem',
-};
 const collectionCard = {
   background: '#fff',
   borderRadius: '16px',
@@ -1090,13 +1238,13 @@ const collectionCard = {
   transition: 'transform 0.4s ease, box-shadow 0.4s ease',
   display: 'flex',
   flexDirection: 'column',
-  height: '300px', // ← Increased
+  height: '280px',
   transition: 'transform 0.4s ease, box-shadow 0.4s ease',
   willChange: 'transform, box-shadow',
 };
 
 const imageWrapper = {
-  height: '300px', // ← Reduced to fit
+  height: '300px',
   overflow: 'hidden',
   position: 'relative',
 };
@@ -1149,12 +1297,6 @@ const secondaryButton = {
   fontFamily: "'Montserrat', sans-serif",
 };
 
-const viewAllButtonWrapper = {
-  textAlign: 'center',
-  marginTop: '2rem',
-};
-
-// ===== SECTION-SPECIFIC STYLES =====
 const sectionStyles = {
   'our-collection': {
     card: { 
@@ -1217,5 +1359,14 @@ const sectionStyles = {
     hoverStyle: { transform: 'translateY(-8px)', boxShadow: '0 15px 35px rgba(0,0,0,0.1)' }
   }
 };
+
+// Add CSS for hiding scrollbar
+const style = document.createElement('style');
+style.textContent = `
+  .hide-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+`;
+document.head.appendChild(style);
 
 export default Home;

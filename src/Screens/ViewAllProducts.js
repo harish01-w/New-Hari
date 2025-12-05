@@ -44,12 +44,12 @@ const location = useLocation();
   const navigate = useNavigate();
 const categoryId = useMemo(() => {
   const params = new URLSearchParams(location.search);
-  return params.get('categoryId') || '20';
+  return params.get('categoryId') || '21';
 }, [location.search]);
   // Parse categoryId from URL query
   const getCategoryIdFromUrl = () => {
     const params = new URLSearchParams(location.search);
-    return params.get('categoryId') || '20'; // fallback to 20 if not provided
+    return params.get('categoryId') || '21'; // fallback to 20 if not provided
   };
   // Available colors for products
   const availableColors = ['#ffc0cb', '#e6e6fa', '#93c572', '#ffdb58', '#8b0000', '#4b0082', '#000000', '#ffffff', '#ffff00', '#99cc00', '#ff6600', '#0066cc', '#00cc99'];
