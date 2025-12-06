@@ -1,0 +1,132 @@
+// colorUtils.js
+
+// Color name mapping
+export const colorNames = {
+  '#ffc0cb': 'Pink',
+  '#e6e6fa': 'Lavender',
+  '#93c572': 'Pistachio',
+  '#ffdb58': 'Mustard',
+  '#8b0000': 'Dark Red',
+  '#4b0082': 'Indigo',
+  '#000000': 'Black',
+  '#ffffff': 'White',
+  '#ffff00': 'Yellow',
+  '#99cc00': 'Lime',
+  '#ff6600': 'Orange',
+  '#0066cc': 'Blue',
+  '#00cc99': 'Turquoise',
+  '#c0c0c0': 'Silver',
+  '#964b00': 'Brown',
+  '#800080': 'Purple',
+  '#ff69b4': 'Hot Pink',
+  '#008080': 'Teal',
+  '#ffa500': 'Orange',
+  '#dc143c': 'Crimson',
+  '#f5f5dc': 'Beige',
+  '#d2b48c': 'Tan',
+  '#ff1493': 'Deep Pink',
+  '#00bfff': 'Deep Sky Blue',
+  '#ff4500': 'Orange Red',
+  '#da70d6': 'Orchid',
+  '#ff6347': 'Tomato',
+  '#7cfc00': 'Lawn Green',
+  '#ff00ff': 'Magenta',
+  '#1e90ff': 'Dodger Blue'
+};
+
+// Function to extract dominant color from image
+export const extractColorFromImage = (imageUrl) => {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = 'Anonymous';
+    
+    img.onload = function() {
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+      
+      canvas.width = this.width;
+      canvas.height = this.height;
+      
+      ctx.drawImage(this, 0, 0);
+      
+      try {
+        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const data = imageData.data;
+        
+        // Simple color extraction - get average color
+        let r = 0, g = 0, b = 0;
+        let count = 0;
+        
+        // Sample pixels (every 10th pixel for performance)
+        for (let i = 0; i < data.length; i += 40) {
+          r += data[i];
+          g += data[i + 1];
+          b += data[i + 2];
+          count++;
+        }
+        
+        if (count > 0) {
+          r = Math.round(r / count);
+          g = Math.round(g / count);
+          b = Math.round(b / count);
+        }
+        
+        // Convert to hex
+        const hexColor = `#${((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1)}`;
+        resolve(hexColor);
+      } catch (error) {
+        // Fallback to random color if extraction fails
+        const fallbackColors = Object.keys(colorNames);
+        const randomColor = fallbackColors[Math.floor(Math.random() * fallbackColors.length)];
+        resolve(randomColor);
+      }
+    };
+    
+    img.onerror = function() {
+      // Fallback on error
+      const fallbackColors = Object.keys(colorNames);
+      const randomColor = fallbackColors[Math.floor(Math.random() * fallbackColors.length)];
+      resolve(randomColor);
+    };
+    
+    img.src = imageUrl;
+  });
+};
+
+// Function to find closest named color
+export const getClosestNamedColor = (hexColor) => {
+  const colors = Object.keys(colorNames);
+  
+  // Convert hex to RGB
+  const hex = hexColor.replace('#', '');
+  const r = parseInt(hex.substr(0, 2), 16);
+  const g = parseInt(hex.substr(2, 2), 16);
+  const b = parseInt(hex.substr(4, 2), 16);
+  
+  let closestColor = colors[0];
+  let minDistance = Infinity;
+  
+  colors.forEach(color => {
+    const hex2 = color.replace('#', '');
+    const r2 = parseInt(hex2.substr(0, 2), 16);
+    const g2 = parseInt(hex2.substr(2, 2), 16);
+    const b2 = parseInt(hex2.substr(4, 2), 16);
+    
+    // Calculate Euclidean distance in RGB space
+    const distance = Math.sqrt(
+      Math.pow(r - r2, 2) + 
+      Math.pow(g - g2, 2) + 
+      Math.pow(b - b2, 2)
+    );
+    
+    if (distance < minDistance) {
+      minDistance = distance;
+      closestColor = color;
+    }
+  });
+  
+  return {
+    hex: closestColor,
+    name: colorNames[closestColor]
+  };
+};

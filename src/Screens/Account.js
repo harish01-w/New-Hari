@@ -336,7 +336,7 @@ useEffect(() => {
               </div>
 
               <div style={styles.optionsGrid}>
-                <div style={styles.optionCard} onClick={() => navigate("/orders")}>
+                <div style={styles.optionCard} onClick={() => navigate("/Myorder")}>
                   <div style={styles.iconBox}>📋</div>
                   <div>
                     <h3 style={styles.optionTitle}>My Orders</h3>
@@ -521,7 +521,7 @@ const styles = {
     justifyContent: "center",
     alignItems: "center",
     padding: "40px 15px",
-    minHeight: "50vh",
+    minHeight: "40vh",
     background: "trasparent",
   },
 
