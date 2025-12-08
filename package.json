@@ -9,6 +9,9 @@
     "@testing-library/user-event": "^13.5.0",
     "axios": "^1.11.0",
     "chart.js": "^4.5.0",
+    "colorthief": "^2.6.0",
+    "fast-average-color": "^9.5.0",
+    "fast-average-color-node": "^3.1.0",
     "framer-motion": "^12.23.12",
     "html2canvas": "^1.4.1",
     "jspdf": "^3.0.1",
@@ -48,8 +51,7 @@
       "last 1 firefox version",
       "last 1 safari version"
     ]
-    
   },
-  "homepage": "."
+ "homepage": "http://harisilks.com"
 
 }
