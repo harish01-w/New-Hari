@@ -4,11 +4,22 @@ import { Link, useNavigate } from "react-router-dom";
 import { FiMenu, FiX, FiShoppingBag, FiSearch, FiUser, FiHeart, FiChevronRight, FiMoreVertical } from "react-icons/fi";
 import localforage from "localforage";
 import harisilkLogo from "../assets/Harisilklogo.png";
+
 const Header = () => {
   const navigate = useNavigate();
   const [showLoginPopup, setShowLoginPopup] = useState(false);
   const [popupMessage, setPopupMessage] = useState("");
-  const [cartCount, setCartCount] = useState(0); // State for cart count
+  const [cartCount, setCartCount] = useState(0);
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
+
+  // Check authentication status
+  useEffect(() => {
+    const checkAuthStatus = async () => {
+      const token = await localforage.getItem("jwtToken");
+      setIsLoggedIn(!!token);
+    };
+    checkAuthStatus();
+  }, []);
 
   // Inject mobile CSS
   useEffect(() => {
@@ -135,12 +146,51 @@ const Header = () => {
 
         .compact-dropdown ul li a,
         .two-column-dropdown ul li a {
-          font-size: 1rem !important;
+          font-size: 0.60rem !important; /* Same font size as desktop */
           text-transform: capitalize !important;
+          font-weight: 500 !important;
+          font-family: 'Playfair Display', serif !important;
+        }
+
+        /* Mobile Login Button Styles */
+        .mobile-login-button {
+          display: flex !important;
+          background: none;
+          border: 1px solid #1a1a1a;
+          color: #1a1a1a;
+          font-size: 0.6rem;
+          font-weight: 600;
+          text-transform: uppercase;
+          letterSpacing: 0.5px;
+          padding: 0.3rem 0.6rem;
+          border-radius: 4px;
+          cursor: pointer;
+          transition: all 0.3s ease;
+          font-family: 'Playfair Display', serif;
+          white-space: nowrap;
+          align-items: center;
+          justify-content: center;
+          margin-left: 1rem;
+        }
+
+        .mobile-login-button:hover {
+          background-color: #1a1a1a;
+          color: #fff;
+        }
+
+        .logo-with-login {
+          display: flex;
+          align-items: center;
+          gap: 0;
+        }
+        
+        .mobile-login-container {
+          display: flex;
+          align-items: center;
         }
       }
 
-      /* Ensure mobile icons panel is hidden on desktop */
+      /* Desktop styles */
       @media (min-width: 769px) {
         .mobile-icons-panel {
           display: none !important;
@@ -148,6 +198,42 @@ const Header = () => {
         
         .mobile-icons-toggle {
           display: none !important;
+        }
+        
+        .mobile-login-button {
+          display: none !important;
+        }
+        
+        .logo-with-login {
+          gap: 0;
+        }
+        
+        .mobile-login-container {
+          display: none !important;
+        }
+        
+        /* Kanchipuram dropdown scroll */
+        .kanchipuram-dropdown-content {
+          max-height: 400px;
+          overflow-y: auto;
+          padding-right: 10px;
+        }
+        
+        .kanchipuram-dropdown-content::-webkit-scrollbar {
+          width: 6px;
+        }
+        
+        .kanchipuram-dropdown-content::-webkit-scrollbar-track {
+          background: #f1f1f1;
+        }
+        
+        .kanchipuram-dropdown-content::-webkit-scrollbar-thumb {
+          background: #888;
+          border-radius: 3px;
+        }
+        
+        .kanchipuram-dropdown-content::-webkit-scrollbar-thumb:hover {
+          background: #555;
         }
       }
     `;
@@ -255,18 +341,30 @@ const Header = () => {
     closeMobileMenu();
   };
 
-  // Handle account click
+  // Handle account icon click
   const handleAccountClick = async (e) => {
     e.preventDefault();
-    console.log('Account clicked, checking auth...');
+    console.log('Account icon clicked');
     
     const authSuccess = await checkAuth();
     if (authSuccess) {
-      // User is logged in, go to account page
       navigate('/account');
     } else {
-      // User is not logged in, go to login page
       navigate('/account');
+    }
+    closeMobileMenu();
+  };
+
+  // Handle login button click
+  const handleLoginButtonClick = async (e) => {
+    e.preventDefault();
+    console.log('Login button clicked');
+    
+    const authSuccess = await checkAuth();
+    if (authSuccess) {
+      navigate('http://harisilks.com/ERP/Login');
+    } else {
+      navigate('http://harisilks.com/ERP/Login');
     }
     closeMobileMenu();
   };
@@ -275,6 +373,7 @@ const Header = () => {
   const handleLogin = () => {
     setShowLoginPopup(false);
     navigate('/account');
+    setIsLoggedIn(true);
   };
 
   // Handle cancel from popup
@@ -293,14 +392,14 @@ const Header = () => {
     setIsMobileMenuOpen(!isMobileMenuOpen);
     if (!isMobileMenuOpen) {
       closeAllDropdowns();
-      setIsMobileIconsOpen(false); // Close icons panel when opening nav
+      setIsMobileIconsOpen(false);
     }
   };
 
   const toggleMobileIcons = () => {
     setIsMobileIconsOpen(!isMobileIconsOpen);
     if (!isMobileIconsOpen) {
-      setIsMobileMenuOpen(false); // Close nav when opening icons panel
+      setIsMobileMenuOpen(false);
       closeAllDropdowns();
     }
   };
@@ -309,6 +408,18 @@ const Header = () => {
     setIsMobileMenuOpen(false);
     setIsMobileIconsOpen(false);
     closeAllDropdowns();
+  };
+
+  // Handle Kanchipuram dropdown toggle
+  const handleKanchipuramToggle = (e) => {
+    e.preventDefault();
+    if (window.innerWidth <= 768) {
+      // On mobile, show dropdown and hide other navigation items
+      setIsKanchipuramOpen(!isKanchipuramOpen);
+    } else {
+      // On desktop, just toggle the dropdown
+      setIsKanchipuramOpen(!isKanchipuramOpen);
+    }
   };
 
   // Close dropdowns on outside click (desktop only)
@@ -326,8 +437,7 @@ const Header = () => {
   useEffect(() => {
     fetchCartCount();
     
-    // Set up interval to refresh cart count periodically (optional)
-    const interval = setInterval(fetchCartCount, 30000); // Refresh every 30 seconds
+    const interval = setInterval(fetchCartCount, 30000);
     
     return () => clearInterval(interval);
   }, []);
@@ -337,17 +447,19 @@ const Header = () => {
       setter(!isOpen);
     }
   };
-const navLinkStyle = {
-  color: '#1a1a1a',
-  fontSize: '0.55rem',
-  fontWeight: '500',
-  textTransform: 'uppercase',
-  letterSpacing: '1px',
-  fontFamily: "'Playfair Display', serif",
-  textDecoration: 'none',
-  padding: '0.5rem 0.8rem',
-  transition: 'color 0.2s',
-};
+
+  const navLinkStyle = {
+    color: '#1a1a1a',
+    fontSize: '0.55rem',
+    fontWeight: '900',
+    textTransform: 'uppercase',
+    letterSpacing: '1px',
+    fontFamily: "'Playfair Display', serif",
+    textDecoration: 'none',
+    padding: '0.5rem 0.8rem',
+    transition: 'color 0.2s',
+  };
+
   return (
     <header style={headerStyle}>
       {/* Login Popup Modal */}
@@ -388,24 +500,34 @@ const navLinkStyle = {
         </button>
       </div>
 
-      {/* Logo */}
+      {/* Logo with Mobile Login Button */}
       <div style={logoContainerStyle}>
         <Link to="/" style={brandLinkStyle} onClick={closeMobileMenu}>
           <div style={logoWrapper}>
             <img 
-  src={harisilkLogo} 
-  alt="HARI SILK Logo" 
-  style={logoImage} 
-/>
+              src={harisilkLogo} 
+              alt="HARI SILKS Logo" 
+              style={logoImage} 
+            />
             <div>
               <h1 style={brandTitleStyle}>HARI</h1>
-              <p style={brandSubtitleStyle}>SILK</p>
+              <p style={brandSubtitleStyle}>SILKS</p>
             </div>
           </div>
         </Link>
+        
+        {/* Mobile Login Button - Visible only on mobile */}
+        <div className="mobile-login-container">
+          <button
+            className="mobile-login-button"
+            onClick={handleLoginButtonClick}
+          >
+            {isLoggedIn ? 'LOGIN' : 'LOGIN'}
+          </button>
+        </div>
       </div>
 
-      {/* Mobile Icons Panel - Only visible in mobile view when toggled */}
+      {/* Mobile Icons Panel */}
       <div className={`mobile-icons-panel ${isMobileIconsOpen ? 'mobile-icons-open' : ''}`}>
         <Link to="/search" className="mobile-icon-item" onClick={closeMobileMenu}>
           <FiSearch size={15} />
@@ -441,268 +563,130 @@ const navLinkStyle = {
       {/* Navigation */}
       <nav className={`nav ${isMobileMenuOpen ? 'nav-open' : ''}`} style={navStyle}>
         <ul style={navListStyle}>
-  {/* HOME */}
-<li>
-  <button
-    style={navItemButtonStyle}
-    onClick={() => {
-      closeMobileMenu();
-      navigate('/');
-    }}
-  >
-    HOME
-  </button>
-</li>
+          {/* Show other nav items only if Kanchipuram dropdown is NOT open (on mobile) or always show (on desktop) */}
+          {(window.innerWidth > 768 || !isKanchipuramOpen) && (
+            <>
+              {/* HOME */}
+              <li>
+                <button
+                  style={navItemButtonStyle}
+                  onClick={() => {
+                    closeMobileMenu();
+                    navigate('/');
+                  }}
+                >
+                  HOME
+                </button>
+              </li>
 
-{/* ALL COLLECTION */}
-<li>
-  <button
-    style={navItemButtonStyle}
-    onClick={() => {
-      closeMobileMenu();
-      navigate('/ViewAllProducts?categoryId=20');
-    }}
-  >
-    ALL COLLECTION
-  </button>
-</li>
+              {/* ALL COLLECTION */}
+              <li>
+                <button
+                  style={navItemButtonStyle}
+                  onClick={() => {
+                    closeMobileMenu();
+                    navigate('/ViewAllProducts?categoryId=20');
+                  }}
+                >
+                  ALL COLLECTION
+                </button>
+              </li>
 
-{/* NEW ARRIVALS */}
-<li>
-  <button
-    style={navItemButtonStyle}
-    onClick={() => {
-      closeMobileMenu();
-      navigate('/ViewAllProducts?categoryId=21');
-    }}
-  >
-    NEW ARRIVALS
-  </button>
-</li>
+              {/* NEW ARRIVALS */}
+              <li>
+                <button
+                  style={navItemButtonStyle}
+                  onClick={() => {
+                    closeMobileMenu();
+                    navigate('/ViewAllProducts?categoryId=21');
+                  }}
+                >
+                  NEW ARRIVALS
+                </button>
+              </li>
 
-{/* ABOUT US */}
-<li>
-  <button
-    style={navItemButtonStyle}
-    onClick={() => {
-      closeMobileMenu();
-      navigate('/about');
-    }}
-  >
-    ABOUT US
-  </button>
-</li>
-<li>
-  <button
-    style={navItemButtonStyle}
-    onClick={() => {
-      closeMobileMenu();
-      navigate('/contactus');
-    }}
-  >
-    CONTACT US
-  </button>
-</li>
-   {/* Kanchipuram Silk Dropdown */}
-  <li
-    className={`kanchipuram-dropdown ${isKanchipuramOpen ? 'active' : ''}`}
-    style={dropdownContainer}
-    onMouseEnter={() => window.innerWidth > 768 && setIsKanchipuramOpen(true)}
-    onMouseLeave={() => window.innerWidth > 768 && setIsKanchipuramOpen(false)}
-  >
-    <button
-      style={dropdownButton}
-      onClick={(e) => {
-        e.preventDefault();
-        toggleMobileDropdown(setIsKanchipuramOpen, isKanchipuramOpen);
-      }}
-    >
-      KANCHIPURAM SILK <FiChevronRight size={12} style={{ marginLeft: "4px" }} />
-    </button>
-    {isKanchipuramOpen && (
-      <div style={compactDropdown} className="compact-dropdown">
-        <ul style={compactList}>
-          <li>
-            <Link 
-              to="/ViewAllProducts?categoryId=22" 
-              onClick={closeMobileMenu} 
-              style={menuItemWithArrow}
+              {/* ABOUT US */}
+              <li>
+                <button
+                  style={navItemButtonStyle}
+                  onClick={() => {
+                    closeMobileMenu();
+                    navigate('/about');
+                  }}
+                >
+                  ABOUT US
+                </button>
+              </li>
+              
+              <li>
+                <button
+                  style={navItemButtonStyle}
+                  onClick={() => {
+                    closeMobileMenu();
+                    navigate('/contactus');
+                  }}
+                >
+                  CONTACT US
+                </button>
+              </li>
+            </>
+          )}
+          
+          {/* Kanchipuram Silk Dropdown */}
+          <li
+            className={`kanchipuram-dropdown ${isKanchipuramOpen ? 'active' : ''}`}
+            style={dropdownContainer}
+            onMouseEnter={() => window.innerWidth > 768 && setIsKanchipuramOpen(true)}
+            onMouseLeave={() => window.innerWidth > 768 && setIsKanchipuramOpen(false)}
+          >
+            <button
+              style={dropdownButton}
+              onClick={handleKanchipuramToggle}
             >
-              View All Kanchi Silk
-            </Link>
+              KANCHIPURAM SILK <FiChevronRight size={12} style={{fontWeight:"bold", marginLeft: "4px" }} />
+            </button>
+            {isKanchipuramOpen && (
+              <div style={compactDropdown} className="compact-dropdown">
+                <div className="kanchipuram-dropdown-content" style={kanchipuramDropdownContent}>
+                  <ul style={compactList}>
+                    <li>
+                      <Link 
+                        to="/ViewAllProducts?categoryId=22" 
+                        onClick={closeMobileMenu} 
+                        style={dropdownMenuItem}
+                      >
+                        View All Kanchi Silk
+                      </Link>
+                    </li>
+                    <li><Link to="/kanchipuram-silk/new-arrivals" onClick={closeMobileMenu} style={dropdownMenuItem}>New Arrivals</Link></li>
+                    <li><Link to="/kanchipuram-silk/rangh-korvai" onClick={closeMobileMenu} style={dropdownMenuItem}>Rangh – Korvai</Link></li>
+                    <li><Link to="/kanchipuram-silk/reka-checks" onClick={closeMobileMenu} style={dropdownMenuItem}>Reka – Checks</Link></li>
+                    <li><Link to="/kanchipuram-silk/rajata-silvers" onClick={closeMobileMenu} style={dropdownMenuItem}>Rajata – Silvers</Link></li>
+                    <li><Link to="/kanchipuram-silk/arka-brocade" onClick={closeMobileMenu} style={dropdownMenuItem}>Arka – Brocade</Link></li>
+                    <li><Link to="/kanchipuram-silk/eka-borderless" onClick={closeMobileMenu} style={dropdownMenuItem}>Eka – Borderless</Link></li>
+                    <li><Link to="/kanchipuram-silk/srih-threadwork" onClick={closeMobileMenu} style={dropdownMenuItem}>Srih – Threadwork</Link></li>
+                    <li><Link to="/kanchipuram-silk/ritih-traditional" onClick={closeMobileMenu} style={dropdownMenuItem}>Ritih – Traditional</Link></li>
+                    <li><Link to="/kanchipuram-silk/mudra-magic" onClick={closeMobileMenu} style={dropdownMenuItem}>Mudra – Magic Of...</Link></li>
+                    <li><Link to="/kanchipuram-silk/kriya-contempo" onClick={closeMobileMenu} style={dropdownMenuItem}>Kriya – Contempo...</Link></li>
+                    <li><Link to="/kanchipuram-silk/vavah-fusion" onClick={closeMobileMenu} style={dropdownMenuItem}>Vavah – Fusion Ka...</Link></li>
+                  </ul>
+                </div>
+              </div>
+            )}
           </li>
-          <li><Link to="/kanchipuram-silk/new-arrivals" onClick={closeMobileMenu} style={menuItemWithArrow}>New Arrivals</Link></li>
-          <li><Link to="/kanchipuram-silk/rangh-korvai" onClick={closeMobileMenu} style={menuItemWithArrow}>Rangh – Korvai</Link></li>
-          <li><Link to="/kanchipuram-silk/reka-checks" onClick={closeMobileMenu} style={menuItemWithArrow}>Reka – Checks</Link></li>
-          <li><Link to="/kanchipuram-silk/rajata-silvers" onClick={closeMobileMenu} style={menuItemWithArrow}>Rajata – Silvers</Link></li>
-          <li><Link to="/kanchipuram-silk/arka-brocade" onClick={closeMobileMenu} style={menuItemWithArrow}>Arka – Brocade</Link></li>
-          <li><Link to="/kanchipuram-silk/eka-borderless" onClick={closeMobileMenu} style={menuItemWithArrow}>Eka – Borderless</Link></li>
-          <li><Link to="/kanchipuram-silk/srih-threadwork" onClick={closeMobileMenu} style={menuItemWithArrow}>Srih – Threadwork</Link></li>
-          <li><Link to="/kanchipuram-silk/ritih-traditional" onClick={closeMobileMenu} style={menuItemWithArrow}>Ritih – Traditional</Link></li>
-          <li><Link to="/kanchipuram-silk/mudra-magic" onClick={closeMobileMenu} style={menuItemWithArrow}>Mudra – Magic Of...</Link></li>
-          <li><Link to="/kanchipuram-silk/kriya-contempo" onClick={closeMobileMenu} style={menuItemWithArrow}>Kriya – Contempo...</Link></li>
-          <li><Link to="/kanchipuram-silk/vavah-fusion" onClick={closeMobileMenu} style={menuItemWithArrow}>Vavah – Fusion Ka...</Link></li>
         </ul>
-      </div>
-    )}
-  </li>
- 
-
-  {/* === OPTIONAL: Keep dropdowns below if needed === */}
-  
- 
-
-  {/* Saree Collective */}
-  {/* <li
-    className={`saree-collective-dropdown ${isSareesOpen ? 'active' : ''}`}
-    style={dropdownContainer}
-    onMouseEnter={() => window.innerWidth > 768 && setIsSareesOpen(true)}
-    onMouseLeave={() => window.innerWidth > 768 && setIsSareesOpen(false)}
-  >
-    <button
-      style={dropdownButton}
-      onClick={(e) => {
-        e.preventDefault();
-        toggleMobileDropdown(setIsSareesOpen, isSareesOpen);
-      }}
-    >
-      SAREE COLLECTIVE <FiChevronRight size={12} style={{ marginLeft: '4px' }} />
-    </button>
-    {isSareesOpen && (
-      <div style={window.innerWidth <= 768 ? compactDropdown : twoColumnDropdown} className="two-column-dropdown">
-        {window.innerWidth <= 768 ? (
-          <>
-            <h4 style={compactHeading}>NEW ARRIVALS</h4>
-            <ul style={compactList}>
-              {['tussar', 'soft-silk', 'organza', 'banarasi', 'gadwal', 'patola', 'ikkat', 'kota', 'chaniya', 'mysore'].map((item) => (
-                <li key={item}>
-                  <Link to={`/saree-collective/${item}`} onClick={closeMobileMenu} style={menuItemWithArrow}>
-                    {item.charAt(0).toUpperCase() + item.slice(1)} <FiChevronRight size={12} />
-                  </Link>
-                </li>
-              ))}
-            </ul>
-            <h4 style={compactHeading}>MORE COLLECTIVE</h4>
-            <ul style={compactList}>
-              {['cotton', 'linen', 'bandhej', 'chiffon', 'raw-silk', 'kattan', 'kora', 'georgette', 'crepe', 'kani'].map((item) => (
-                <li key={item}>
-                  <Link to={`/saree-collective/${item}`} onClick={closeMobileMenu} style={menuItem}>
-                    {item.charAt(0).toUpperCase() + item.slice(1)}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </>
-        ) : (
-          <>
-            <div style={{ flex: 1 }}>
-              <h4 style={compactHeading}>NEW ARRIVALS</h4>
-              <ul style={compactList}>
-                <li><Link to="/saree-collective/tussar" onClick={closeMobileMenu} style={menuItemWithArrow}>Tussar <FiChevronRight size={12} /></Link></li>
-                <li><Link to="/saree-collective/soft-silk" onClick={closeMobileMenu} style={menuItemWithArrow}>Soft Silk <FiChevronRight size={12} /></Link></li>
-                <li><Link to="/saree-collective/organza" onClick={closeMobileMenu} style={menuItemWithArrow}>Organza <FiChevronRight size={12} /></Link></li>
-                <li><Link to="/saree-collective/banarasi" onClick={closeMobileMenu} style={menuItemWithArrow}>Banarasi <FiChevronRight size={12} /></Link></li>
-                <li><Link to="/saree-collective/gadwal" onClick={closeMobileMenu} style={menuItem}>Gadwal Silk</Link></li>
-                <li><Link to="/saree-collective/patola" onClick={closeMobileMenu} style={menuItem}>Patola</Link></li>
-                <li><Link to="/saree-collective/ikkat" onClick={closeMobileMenu} style={menuItem}>Ikkat</Link></li>
-                <li><Link to="/saree-collective/kota" onClick={closeMobileMenu} style={menuItem}>Kota Silk</Link></li>
-                <li><Link to="/saree-collective/chaniya" onClick={closeMobileMenu} style={menuItem}>Chaniya Silk</Link></li>
-                <li><Link to="/saree-collective/mysore" onClick={closeMobileMenu} style={menuItem}>Mysore Silk</Link></li>
-              </ul>
-            </div>
-            <div style={{ flex: 1 }}>
-              <h4 style={compactHeading}>MORE COLLECTIVE</h4>
-              <ul style={compactList}>
-                <li><Link to="/saree-collective/cotton" onClick={closeMobileMenu} style={menuItem}>Cotton</Link></li>
-                <li><Link to="/saree-collective/linen" onClick={closeMobileMenu} style={menuItem}>Linen</Link></li>
-                <li><Link to="/saree-collective/bandhej" onClick={closeMobileMenu} style={menuItem}>Bandhej</Link></li>
-                <li><Link to="/saree-collective/chiffon" onClick={closeMobileMenu} style={menuItem}>Chiffon</Link></li>
-                <li><Link to="/saree-collective/raw-silk" onClick={closeMobileMenu} style={menuItem}>Raw Silk</Link></li>
-                <li><Link to="/saree-collective/kattan" onClick={closeMobileMenu} style={menuItem}>Kattan Silk</Link></li>
-                <li><Link to="/saree-collective/kora" onClick={closeMobileMenu} style={menuItem}>Kora Silk</Link></li>
-                <li><Link to="/saree-collective/georgette" onClick={closeMobileMenu} style={menuItem}>Georgette</Link></li>
-                <li><Link to="/saree-collective/crepe" onClick={closeMobileMenu} style={menuItem}>Crepe</Link></li>
-                <li><Link to="/saree-collective/kani" onClick={closeMobileMenu} style={menuItem}>Kani Silk</Link></li>
-              </ul>
-            </div>
-          </>
-        )}
-      </div>
-    )}
-  </li> */}
-
-  {/* Salwar Collective */}
-  {/* <li
-    className={`salwar-collective-dropdown ${isSalwarOpen ? 'active' : ''}`}
-    style={dropdownContainer}
-    onMouseEnter={() => window.innerWidth > 768 && setIsSalwarOpen(true)}
-    onMouseLeave={() => window.innerWidth > 768 && setIsSalwarOpen(false)}
-  >
-    <button
-      style={dropdownButton}
-      onClick={(e) => {
-        e.preventDefault();
-        toggleMobileDropdown(setIsSalwarOpen, isSalwarOpen);
-      }}
-    >
-      SALWAR COLLECTIVE <FiChevronRight size={12} style={{ marginLeft: '4px' }} />
-    </button>
-    {isSalwarOpen && (
-      <div style={compactDropdown} className="compact-dropdown">
-        <ul style={compactList}>
-          <li><Link to="/salwar-collective" onClick={closeMobileMenu} style={menuItem}>View All Salwar</Link></li>
-          <li><Link to="/salwar-collective/new-arrivals" onClick={closeMobileMenu} style={menuItem}>New Arrivals</Link></li>
-          <li><Link to="/salwar-collective/banarasi" onClick={closeMobileMenu} style={menuItemWithArrow}>Banarasi</Link></li>
-          <li><Link to="/salwar-collective/cotton" onClick={closeMobileMenu} style={menuItemWithArrow}>Cotton</Link></li>
-          <li><Link to="/salwar-collective/crepe" onClick={closeMobileMenu} style={menuItemWithArrow}>Crepe</Link></li>
-          <li><Link to="/salwar-collective/linen" onClick={closeMobileMenu} style={menuItemWithArrow}>Linen</Link></li>
-          <li><Link to="/salwar-collective/organza" onClick={closeMobileMenu} style={menuItemWithArrow}>Organza</Link></li>
-          <li><Link to="/salwar-collective/tussar" onClick={closeMobileMenu} style={menuItemWithArrow}>Tussar</Link></li>
-          <li><Link to="/salwar-collective/chaniya" onClick={closeMobileMenu} style={menuItemWithArrow}>Chaniya Silk</Link></li>
-          <li><Link to="/salwar-collective/kota" onClick={closeMobileMenu} style={menuItemWithArrow}>Kota Silk</Link></li>
-          <li><Link to="/salwar-collective/dupatta" onClick={closeMobileMenu} style={menuItem}>Dupatta</Link></li>
-        </ul>
-      </div>
-    )}
-  </li> */}
-
-  {/* Know Your Rasa */}
-  {/* <li
-    className={`know-your-rasa-dropdown ${isRasaOpen ? 'active' : ''}`}
-    style={dropdownContainer}
-    onMouseEnter={() => window.innerWidth > 768 && setIsRasaOpen(true)}
-    onMouseLeave={() => window.innerWidth > 768 && setIsRasaOpen(false)}
-  >
-    <button
-      style={dropdownButton}
-      onClick={(e) => {
-        e.preventDefault();
-        toggleMobileDropdown(setIsRasaOpen, isRasaOpen);
-      }}
-    >
-      KNOW YOUR RASA <FiChevronRight size={12} style={{ marginLeft: '4px' }} />
-    </button>
-    {isRasaOpen && (
-      <div style={compactDropdown} className="compact-dropdown">
-        <ul style={compactList}>
-          <li><Link to="/know-your-rasa/founders-note" onClick={closeMobileMenu} style={menuItem}>Founders Note</Link></li>
-          <li><Link to="/know-your-rasa/about-us" onClick={closeMobileMenu} style={menuItem}>About Us</Link></li>
-          <li><Link to="/know-your-rasa/brand-ethos" onClick={closeMobileMenu} style={menuItem}>Brand Ethos</Link></li>
-          <li><Link to="/know-your-rasa/weavers-connect" onClick={closeMobileMenu} style={menuItem}>Weavers Connect</Link></li>
-          <li><Link to="/know-your-rasa/the-store" onClick={closeMobileMenu} style={menuItem}>The Store</Link></li>
-          <li><Link to="/gift-cards" onClick={closeMobileMenu} style={menuItem}>Gift Card</Link></li>
-          <li><Link to="/know-your-rasa/lore-by-rasa" onClick={closeMobileMenu} style={menuItem}>Lore by Rasa</Link></li>
-        </ul>
-      </div>
-    )}
-  </li> */}
-</ul>
       </nav>
 
-      {/* Icons + Hamburger */}
+      {/* Desktop Icons + Hamburger */}
       <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
         {/* Desktop Icons - Hidden on mobile */}
         <div className="top-right-icons" style={topRightIcons}>
+          <button 
+            style={loginHeaderButton}
+            onClick={handleLoginButtonClick}
+          >
+            {isLoggedIn ? 'LOGIN' : 'LOGIN'}
+          </button>
           <Link to="/search" style={iconButton} onClick={closeMobileMenu}>
             <FiSearch size={20} />
           </Link>
@@ -832,7 +816,6 @@ const cancelButton = {
   transition: 'background-color 0.3s',
 };
 
-// Rest of the styles remain the same...
 const leftSectionStyle = {
   display: 'flex',
   alignItems: 'center',
@@ -846,11 +829,26 @@ const mobileIconsToggleStyle = {
   padding: '4px',
 };
 
-const logoContainerStyle = { display: 'flex', alignItems: 'center' };
+const logoContainerStyle = { 
+  display: 'flex', 
+  alignItems: 'center',
+  justifyContent: 'center',
+  flex: 1,
+};
+
 const brandLinkStyle = { textDecoration: 'none' };
 
-const logoWrapper = { display: 'flex', alignItems: 'center', gap: '0.8rem' };
-const logoImage = { width: '50px', height: '50px', borderRadius: '50%' };
+const logoWrapper = { 
+  display: 'flex', 
+  alignItems: 'center', 
+  gap: '0.8rem' 
+};
+
+const logoImage = { 
+  width: '50px', 
+  height: '50px', 
+  borderRadius: '50%' 
+};
 
 const brandTitleStyle = {
   fontSize: '1.9rem',
@@ -860,6 +858,7 @@ const brandTitleStyle = {
   letterSpacing: '0.5px',
   fontFamily: "'Playfair Display', serif",
 };
+
 const brandSubtitleStyle = {
   fontSize: '0.8rem',
   fontWeight: '500',
@@ -870,6 +869,7 @@ const brandSubtitleStyle = {
 };
 
 const navStyle = { display: 'block' };
+
 const navListStyle = {
   display: 'flex',
   listStyle: 'none',
@@ -880,12 +880,13 @@ const navListStyle = {
 };
 
 const dropdownContainer = { position: 'relative', display: 'inline-block' };
+
 const dropdownButton = {
   background: 'none',
   border: 'none',
   color: '#1a1a1a',
   fontSize: '0.55rem',
-  fontWeight: '500',
+  fontWeight: '900',
   cursor: 'pointer',
   textTransform: 'uppercase',
   letterSpacing: '1px',
@@ -908,7 +909,30 @@ const compactDropdown = {
   borderRadius: '0',
   overflow: 'hidden',
   border: '1px solid #eee',
-  padding: '1rem',
+  padding: '0.5rem',
+};
+
+// New style for kanchipuram dropdown content with scroll
+const kanchipuramDropdownContent = {
+  maxHeight: '350px',
+  overflowY: 'auto',
+  paddingRight: '10px',
+};
+
+// Updated dropdown menu item style - smaller font size to match navigation
+const dropdownMenuItem = {
+  color: '#1a1a1a',
+  textDecoration: 'none',
+  padding: '0.4rem 0',
+  fontSize: '0.60rem', // Same font size for both desktop and mobile
+  fontWeight: '500',
+  textTransform: 'none',
+  letterSpacing: '0.4px',
+  transition: 'color 0.2s, padding-left 0.2s',
+  display: 'block',
+  paddingLeft: '0.5rem',
+  paddingRight: '0.5rem',
+  fontFamily: "'Playfair Display', serif",
 };
 
 const twoColumnDropdown = {
@@ -929,9 +953,16 @@ const compactHeading = {
   letterSpacing: '0.5px',
 };
 
-const compactList = { listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '0.1rem' };
-const navItemButtonStyle = {
+const compactList = { 
+  listStyle: 'none', 
+  margin: 0, 
+  padding: 0, 
+  display: 'flex', 
+  flexDirection: 'column', 
+  gap: '0.1rem' 
+};
 
+const navItemButtonStyle = {
   background: 'none',
   border: 'none',
   width: '100%',
@@ -945,6 +976,7 @@ const navItemButtonStyle = {
   letterSpacing: '1px',
   color: '#1a1a1a',
 };
+
 const menuItem = {
   color: '#1a1a1a',
   textDecoration: 'none',
@@ -966,9 +998,28 @@ const menuItemWithArrow = {
   alignItems: 'center',
 };
 
+// Desktop Login Button Style
+const loginHeaderButton = {
+  backgroundColor: 'transparent',
+  color: '#1a1a1a',
+  border: '1px solid #1a1a1a',
+  fontSize: '0.65rem',
+  fontWeight: '500',
+  textTransform: 'uppercase',
+  letterSpacing: '0.5px',
+  padding: '0.3rem 0.6rem',
+  borderRadius: '4px',
+  cursor: 'pointer',
+  transition: 'all 0.3s ease',
+  fontFamily: "'Playfair Display', serif",
+  marginRight: '0.5rem',
+  marginLeft: '0.5rem',
+  whiteSpace: 'nowrap',
+};
+
 const topRightIcons = {
   display: 'flex',
-  gap: '1.2rem',
+  gap: '0.8rem',
   alignItems: 'center',
 };
 

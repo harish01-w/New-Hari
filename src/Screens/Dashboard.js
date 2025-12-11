@@ -1,33 +1,21 @@
 // src/components/FireworksDashboard.js
-import React, { useRef, useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
-  FaBox,
-  FaTruck,
-  FaClipboardList,
-  FaFire,
-  FaChartLine,
-  FaWarehouse,
-  FaMoneyBillWave,
-  FaExclamationTriangle,
-  FaCheckCircle,
   FaBoxes,
-  FaShoppingCart,
-  FaCheckSquare,
-  FaTimesCircle,
   FaCalendarAlt,
-  FaUsers,
-  FaStar,
-  FaRegStar,
-  FaBolt,
-  FaHourglassHalf,
   FaChartBar,
-  FaChartPie,
-  FaTrendingUp,
-  FaRupeeSign
+  FaChartLine,
+  FaClipboardList,
+  FaMoneyBillWave,
+  FaRupeeSign,
+  FaStar,
+  FaUsers
 } from "react-icons/fa";
 import { Chart as ChartJS, CategoryScale, LinearScale, BarElement, ArcElement, PieController, LineElement, PointElement, LineController } from 'chart.js';
-import { Pie, Bar, Line } from "react-chartjs-2";
+import { Bar, Line } from "react-chartjs-2";
 import Layout from "./AdminLayouts";
+import axios from "axios";
+import API_BASE_URL from "./apiConfig";
 
 // Register ChartJS components
 ChartJS.register(
@@ -43,60 +31,131 @@ ChartJS.register(
 
 const FireworksDashboard = () => {
   const [dashboardData, setDashboardData] = useState(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [companyId, setCompanyId] = useState(1);
 
-  // Static dashboard data based on the image
+  // Fetch real data from API
   useEffect(() => {
-    const staticData = {
-      // Summary stats
-      totalSales: 1250000,
-      totalOrders: 150,
-      growthRate: 29.97,
-      
-      // Last Five Week Sales
-      lastFiveWeeks: {
-        growth: 43.96,
-        data: [1200000, 1400000, 1100000, 1600000, 1300000],
-        labels: ['Week 1', 'Week 2', 'Week 3', 'Week 4', 'Week 5']
-      },
-      
-      // Date Wise Sales
-      dateWiseSales: {
-        data: [1200000, 800000, 1400000, 600000, 1600000, 400000, 900000],
-        labels: ['12-02-2014', '04-03-2014', '24-03-2014', '02-05-2014', '15-05-2014', '28-05-2014', '10-06-2014']
-      },
-      
-      // Last Seven Days Sales
-      lastSevenDays: {
-        data: [600000, 450000, 800000, 550000, 700000, 400000, 650000],
-        labels: ['22-02-2014', '23-02-2014', '25-02-2014', '26-02-2014', '27-02-2014', '28-02-2014', '01-03-2014']
-      },
-      
-      // Top 10 Products
-      topProducts: [
-        { name: "M - Plan Embels Sares", sales: 423 },
-        { name: "M - Fancy Embels", sales: 436 },
-        { name: "M 1 - Embels Sares", sales: 441 },
-        { name: "M - Wiki Sares", sales: 514 },
-        { name: "M - Embels", sales: 525 },
-        { name: "Soft Pure Silk Sares", sales: 373 },
-        { name: "Fancy Sares", sales: 317 },
-        { name: "M - Embels Checks Border", sales: 206 },
-        { name: "Meera - Pure Silk Sares", sales: 609 },
-        { name: "M 2 - Embels Sares", sales: 526 }
-      ],
-      
-      // Performance metrics
-      performance: {
-        salesGrowth: 29.97,
-        orderGrowth: 43.96,
-        customerGrowth: 26.07
+    const fetchDashboardData = async () => {
+      try {
+        setLoading(true);
+      const response = await axios.get(
+             `${API_BASE_URL}api/Category/GetDashboardData`, {
+          params: { companyId: companyId }
+        });
+        
+        if (response.data && response.data.statusCode === 200) {
+          // Transform API response to match your component structure
+          const apiData = response.data.data;
+          const transformedData = {
+            // Summary stats
+            totalSales: apiData.totalSales || 0,
+            totalOrders: apiData.totalOrders || 0,
+            totalCustomers: apiData.totalCustomers || 0,
+            
+            // Last Five Week Sales
+            lastFiveWeeks: {
+              growth: apiData.salesGrowth || 0,
+              data: apiData.lastFiveWeeks?.salesData || [],
+              labels: apiData.lastFiveWeeks?.labels || []
+            },
+            
+            // Date Wise Sales (use last 7 days)
+            dateWiseSales: {
+              data: apiData.lastSevenDays?.salesData || [],
+              labels: apiData.lastSevenDays?.labels || []
+            },
+            
+            // Last Seven Days Sales
+            lastSevenDays: {
+              data: apiData.lastSevenDays?.salesData || [],
+              labels: apiData.lastSevenDays?.labels || []
+            },
+            
+            // Top 10 Products
+            topProducts: (apiData.topProducts || []).map((product, index) => ({
+              name: product.productName || `Product ${index + 1}`,
+              sales: product.totalQuantity || 0
+            })),
+            
+            // Performance metrics
+            performance: {
+              salesGrowth: apiData.salesGrowth || 0,
+              orderGrowth: apiData.orderGrowth || 0,
+              customerGrowth: apiData.customerGrowth || 0
+            },
+
+            // Additional data from API
+            additionalData: {
+              newCustomers: apiData.newCustomers || 0,
+              pendingOrders: apiData.pendingOrders || 0,
+              deliveredOrders: apiData.deliveredOrders || 0,
+              cancelledOrders: apiData.cancelledOrders || 0,
+              averageOrderValue: apiData.averageOrderValue || 0,
+              paymentMethods: apiData.paymentMethods || [],
+              deliveryTypes: apiData.deliveryTypes || [],
+              recentOrders: apiData.recentOrders || [],
+              orderStatusSummary: apiData.orderStatusSummary || []
+            }
+          };
+          
+          setDashboardData(transformedData);
+        } else {
+          // If API fails but returns data (but wrong status code)
+          console.warn('API returned non-200 status:', response.data);
+          setDashboardData({
+            totalSales: 0,
+            totalOrders: 0,
+            totalCustomers: 0,
+            lastFiveWeeks: { growth: 0, data: [], labels: [] },
+            dateWiseSales: { data: [], labels: [] },
+            lastSevenDays: { data: [], labels: [] },
+            topProducts: [],
+            performance: { salesGrowth: 0, orderGrowth: 0, customerGrowth: 0 },
+            additionalData: {
+              newCustomers: 0,
+              pendingOrders: 0,
+              deliveredOrders: 0,
+              cancelledOrders: 0,
+              averageOrderValue: 0,
+              paymentMethods: [],
+              deliveryTypes: [],
+              recentOrders: [],
+              orderStatusSummary: []
+            }
+          });
+        }
+      } catch (error) {
+        console.error('Error fetching dashboard data:', error);
+        // Set empty data structure on error
+        setDashboardData({
+          totalSales: 0,
+          totalOrders: 0,
+          totalCustomers: 0,
+          lastFiveWeeks: { growth: 0, data: [], labels: [] },
+          dateWiseSales: { data: [], labels: [] },
+          lastSevenDays: { data: [], labels: [] },
+          topProducts: [],
+          performance: { salesGrowth: 0, orderGrowth: 0, customerGrowth: 0 },
+          additionalData: {
+            newCustomers: 0,
+            pendingOrders: 0,
+            deliveredOrders: 0,
+            cancelledOrders: 0,
+            averageOrderValue: 0,
+            paymentMethods: [],
+            deliveryTypes: [],
+            recentOrders: [],
+            orderStatusSummary: []
+          }
+        });
+      } finally {
+        setLoading(false);
       }
     };
 
-    setDashboardData(staticData);
-    setLoading(false);
-  }, []);
+    fetchDashboardData();
+  }, [companyId]);
 
   // Chart data preparation
   const getLastFiveWeeksChartData = () => ({
@@ -141,20 +200,11 @@ const FireworksDashboard = () => {
     ]
   });
 
-  const getTopProductsChartData = () => ({
-    labels: dashboardData?.topProducts?.map(product => product.name) || [],
-    datasets: [
-      {
-        label: 'Sales Quantity',
-        data: dashboardData?.topProducts?.map(product => product.sales) || [],
-        backgroundColor: [
-          '#FF6384', '#36A2EB', '#FFCE56', '#4BC0C0', '#9966FF',
-          '#FF9F40', '#FF6384', '#C9CBCF', '#4BC0C0', '#FF6384'
-        ],
-        borderWidth: 1
-      }
-    ]
-  });
+  // Calculate max sales for product bar chart
+  const getMaxSales = () => {
+    if (!dashboardData?.topProducts?.length) return 1;
+    return Math.max(...dashboardData.topProducts.map(p => p.sales));
+  };
 
   if (loading) {
     return (
@@ -171,57 +221,92 @@ const FireworksDashboard = () => {
     <>
       <Layout />
       <div style={styles.container}>
+        {/* Company Selector */}
+        {/* <div style={styles.companySelector}>
+          <select 
+            value={companyId} 
+            onChange={(e) => setCompanyId(parseInt(e.target.value))}
+            style={styles.select}
+          >
+            <option value="1">Company 1</option>
+            <option value="2">Company 2</option>
+            <option value="3">Company 3</option>
+          </select>
+        </div> */}
+
         {/* Header Stats */}
-       {/* Header Stats */}
-<div style={styles.headerStats}>
-  {/* Total Sales */}
-  <div style={styles.headerStatCard}>
-    <div style={styles.headerStatContent}>
-      <FaRupeeSign style={styles.headerStatIcon} />
-      <div>
-        <div style={styles.headerStatValue}>
-          ₹{(dashboardData?.totalSales || 0).toLocaleString('en-IN')}
-        </div>
-        <div style={styles.headerStatLabel}>Total Sales</div>
-      </div>
-    </div>
-    <div style={styles.growthBadge}>
-      {dashboardData?.performance?.salesGrowth || 0}%
-    </div>
-  </div>
+        <div style={styles.headerStats}>
+          {/* Total Sales */}
+          <div style={styles.headerStatCard}>
+            <div style={styles.headerStatContent}>
+              <FaRupeeSign style={styles.headerStatIcon} />
+              <div>
+                <div style={styles.headerStatValue}>
+                  ₹{(dashboardData?.totalSales || 0).toLocaleString('en-IN')}
+                </div>
+                <div style={styles.headerStatLabel}>Total Sales</div>
+              </div>
+            </div>
+            <div style={styles.growthBadge}>
+              {dashboardData?.performance?.salesGrowth?.toFixed(2) || 0}%
+            </div>
+          </div>
 
-  {/* Total Orders */}
-  <div style={styles.headerStatCard}>
-    <div style={styles.headerStatContent}>
-      <FaBoxes style={styles.headerStatIcon} />
-      <div>
-        <div style={styles.headerStatValue}>
-          {dashboardData?.totalOrders || 0}
-        </div>
-        <div style={styles.headerStatLabel}>Total Orders</div>
-      </div>
-    </div>
-    <div style={styles.growthBadge}>
-      {dashboardData?.performance?.orderGrowth || 0}%
-    </div>
-  </div>
+          {/* Total Orders */}
+          <div style={styles.headerStatCard}>
+            <div style={styles.headerStatContent}>
+              <FaBoxes style={styles.headerStatIcon} />
+              <div>
+                <div style={styles.headerStatValue}>
+                  {dashboardData?.totalOrders || 0}
+                </div>
+                <div style={styles.headerStatLabel}>Total Orders</div>
+              </div>
+            </div>
+            <div style={styles.growthBadge}>
+              {dashboardData?.performance?.orderGrowth?.toFixed(2) || 0}%
+            </div>
+          </div>
 
-  {/* Total Customers — NEW CARD */}
-  <div style={styles.headerStatCard}>
-    <div style={styles.headerStatContent}>
-      <FaUsers style={styles.headerStatIcon} />
-      <div>
-        <div style={styles.headerStatValue}>
-          {dashboardData?.totalCustomers || 0}
+          {/* Total Customers */}
+          <div style={styles.headerStatCard}>
+            <div style={styles.headerStatContent}>
+              <FaUsers style={styles.headerStatIcon} />
+              <div>
+                <div style={styles.headerStatValue}>
+                  {dashboardData?.totalCustomers || 0}
+                </div>
+                <div style={styles.headerStatLabel}>Total Customers</div>
+              </div>
+            </div>
+            <div style={styles.growthBadge}>
+              {dashboardData?.performance?.customerGrowth?.toFixed(2) || 0}%
+            </div>
+          </div>
+
+          {/* Additional Stats */}
+          {dashboardData?.additionalData && (
+            <>
+              {/* Average Order Value */}
+             
+              {/* Pending Orders */}
+              <div style={styles.headerStatCard}>
+                <div style={styles.headerStatContent}>
+                  <FaClipboardList style={styles.headerStatIcon} />
+                  <div>
+                    <div style={styles.headerStatValue}>
+                      {dashboardData.additionalData.pendingOrders || 0}
+                    </div>
+                    <div style={styles.headerStatLabel}>Pending Orders</div>
+                  </div>
+                </div>
+                <div style={styles.growthBadge}>
+                  Active
+                </div>
+              </div>
+            </>
+          )}
         </div>
-        <div style={styles.headerStatLabel}>Total Customers</div>
-      </div>
-    </div>
-    <div style={styles.growthBadge}>
-      {dashboardData?.performance?.customerGrowth || 0}%
-    </div>
-  </div>
-</div>
 
         {/* Main Dashboard Grid */}
         <div style={styles.dashboardGrid}>
@@ -233,30 +318,34 @@ const FireworksDashboard = () => {
                 <FaChartLine style={styles.cardIcon} />
                 <h3 style={styles.cardTitle}>Last Five Week Sales</h3>
                 <div style={styles.growthIndicator}>
-                  {dashboardData?.lastFiveWeeks?.growth || 0}%
+                  {dashboardData?.lastFiveWeeks?.growth?.toFixed(2) || 0}%
                 </div>
               </div>
               <div style={styles.chartContainer}>
-                <Line
-                  data={getLastFiveWeeksChartData()}
-                  options={{
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    plugins: {
-                      legend: { display: false }
-                    },
-                    scales: {
-                      y: {
-                        beginAtZero: true,
-                        ticks: {
-                          callback: function(value) {
-                            return '₹' + (value / 1000).toFixed(0) + 'K';
+                {dashboardData?.lastFiveWeeks?.data?.length > 0 ? (
+                  <Line
+                    data={getLastFiveWeeksChartData()}
+                    options={{
+                      responsive: true,
+                      maintainAspectRatio: false,
+                      plugins: {
+                        legend: { display: false }
+                      },
+                      scales: {
+                        y: {
+                          beginAtZero: true,
+                          ticks: {
+                            callback: function(value) {
+                              return '₹' + (value / 1000).toFixed(0) + 'K';
+                            }
                           }
                         }
                       }
-                    }
-                  }}
-                />
+                    }}
+                  />
+                ) : (
+                  <div style={styles.noData}>No sales data available</div>
+                )}
               </div>
             </div>
 
@@ -264,29 +353,33 @@ const FireworksDashboard = () => {
             <div style={styles.card}>
               <div style={styles.cardHeader}>
                 <FaChartBar style={styles.cardIcon} />
-                <h3 style={styles.cardTitle}>Date Wise Sales</h3>
+                <h3 style={styles.cardTitle}>Date Wise Sales (Last 7 Days)</h3>
               </div>
               <div style={styles.chartContainer}>
-                <Bar
-                  data={getDateWiseSalesChartData()}
-                  options={{
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    plugins: {
-                      legend: { display: false }
-                    },
-                    scales: {
-                      y: {
-                        beginAtZero: true,
-                        ticks: {
-                          callback: function(value) {
-                            return '₹' + (value / 1000).toFixed(0) + 'K';
+                {dashboardData?.dateWiseSales?.data?.length > 0 ? (
+                  <Bar
+                    data={getDateWiseSalesChartData()}
+                    options={{
+                      responsive: true,
+                      maintainAspectRatio: false,
+                      plugins: {
+                        legend: { display: false }
+                      },
+                      scales: {
+                        y: {
+                          beginAtZero: true,
+                          ticks: {
+                            callback: function(value) {
+                              return '₹' + (value / 1000).toFixed(0) + 'K';
+                            }
                           }
                         }
                       }
-                    }
-                  }}
-                />
+                    }}
+                  />
+                ) : (
+                  <div style={styles.noData}>No sales data available</div>
+                )}
               </div>
             </div>
           </div>
@@ -299,19 +392,19 @@ const FireworksDashboard = () => {
               <div style={styles.performanceMetrics}>
                 <div style={styles.performanceMetric}>
                   <div style={styles.metricValue}>
-                    {dashboardData?.performance?.salesGrowth || 0}%
+                    {dashboardData?.performance?.salesGrowth?.toFixed(2) || 0}%
                   </div>
                   <div style={styles.metricLabel}>Sales Growth</div>
                 </div>
                 <div style={styles.performanceMetric}>
                   <div style={styles.metricValue}>
-                    {dashboardData?.performance?.orderGrowth || 0}%
+                    {dashboardData?.performance?.orderGrowth?.toFixed(2) || 0}%
                   </div>
                   <div style={styles.metricLabel}>Order Growth</div>
                 </div>
                 <div style={styles.performanceMetric}>
                   <div style={styles.metricValue}>
-                    {dashboardData?.performance?.customerGrowth || 0}%
+                    {dashboardData?.performance?.customerGrowth?.toFixed(2) || 0}%
                   </div>
                   <div style={styles.metricLabel}>Customer Growth</div>
                 </div>
@@ -322,29 +415,33 @@ const FireworksDashboard = () => {
             <div style={styles.card}>
               <div style={styles.cardHeader}>
                 <FaCalendarAlt style={styles.cardIcon} />
-                <h3 style={styles.cardTitle}>Last Seven Days Sales</h3>
+                <h3 style={styles.cardTitle}>Last Seven Days Sales Trend</h3>
               </div>
               <div style={styles.chartContainer}>
-                <Line
-                  data={getLastSevenDaysChartData()}
-                  options={{
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    plugins: {
-                      legend: { display: false }
-                    },
-                    scales: {
-                      y: {
-                        beginAtZero: true,
-                        ticks: {
-                          callback: function(value) {
-                            return '₹' + (value / 1000).toFixed(0) + 'K';
+                {dashboardData?.lastSevenDays?.data?.length > 0 ? (
+                  <Line
+                    data={getLastSevenDaysChartData()}
+                    options={{
+                      responsive: true,
+                      maintainAspectRatio: false,
+                      plugins: {
+                        legend: { display: false }
+                      },
+                      scales: {
+                        y: {
+                          beginAtZero: true,
+                          ticks: {
+                            callback: function(value) {
+                              return '₹' + (value / 1000).toFixed(0) + 'K';
+                            }
                           }
                         }
                       }
-                    }
-                  }}
-                />
+                    }}
+                  />
+                ) : (
+                  <div style={styles.noData}>No sales data available</div>
+                )}
               </div>
             </div>
           </div>
@@ -355,47 +452,93 @@ const FireworksDashboard = () => {
             <div style={styles.card}>
               <div style={styles.cardHeader}>
                 <FaStar style={styles.cardIcon} />
-                <h3 style={styles.cardTitle}>Top 10 Products Sales</h3>
+                <h3 style={styles.cardTitle}>Top Products Sales</h3>
               </div>
               <div style={styles.productsList}>
-                {dashboardData?.topProducts?.map((product, index) => (
-                  <div key={index} style={styles.productItem}>
-                    <div style={styles.productRank}>#{index + 1}</div>
-                    <div style={styles.productInfo}>
-                      <div style={styles.productName}>{product.name}</div>
-                      <div style={styles.productSales}>{product.sales} units</div>
+                {dashboardData?.topProducts?.length > 0 ? (
+                  dashboardData.topProducts.slice(0, 10).map((product, index) => (
+                    <div key={index} style={styles.productItem}>
+                      <div style={styles.productRank}>#{index + 1}</div>
+                      <div style={styles.productInfo}>
+                        <div style={styles.productName}>{product.name}</div>
+                        <div style={styles.productSales}>{product.sales} units</div>
+                      </div>
+                      <div style={styles.productBar}>
+                        <div 
+                          style={{
+                            ...styles.productBarFill,
+                            width: `${(product.sales / getMaxSales()) * 100}%`
+                          }}
+                        />
+                      </div>
                     </div>
-                    <div style={styles.productBar}>
-                      <div 
-                        style={{
-                          ...styles.productBarFill,
-                          width: `${(product.sales / 609) * 100}%` // 609 is max sales
-                        }}
-                      />
-                    </div>
-                  </div>
-                ))}
+                  ))
+                ) : (
+                  <div style={styles.noDataText}>No product sales data available</div>
+                )}
               </div>
             </div>
+
+            {/* Order Status Summary */}
+            {dashboardData?.additionalData?.orderStatusSummary && dashboardData.additionalData.orderStatusSummary.length > 0 && (
+              <div style={styles.card}>
+                <div style={styles.cardHeader}>
+                  <FaClipboardList style={styles.cardIcon} />
+                  <h3 style={styles.cardTitle}>Order Status</h3>
+                </div>
+                <div style={styles.statusList}>
+                  {dashboardData.additionalData.orderStatusSummary.map((status, index) => (
+                    <div key={index} style={styles.statusItem}>
+                      <div style={styles.statusName}>{status.statusName}</div>
+                      <div style={styles.statusCount}>{status.count} orders</div>
+                      <div style={styles.statusPercentage}>{status.percentage?.toFixed(1)}%</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         </div>
 
-        {/* Footer with timestamp */}
-     
+        {/* Footer */}
+        <div style={styles.footer}>
+          <div style={styles.timestamp}>
+            <FaCalendarAlt style={{ marginRight: '8px' }} />
+            Data updated: {new Date().toLocaleDateString('en-IN', { 
+              day: '2-digit', 
+              month: 'short', 
+              year: 'numeric',
+              hour: '2-digit',
+              minute: '2-digit'
+            })}
+          </div>
+        </div>
       </div>
     </>
   );
 };
 
-// ===== UPDATED STYLES =====
+// ===== STYLES =====
 const styles = {
   container: {
-      padding: "10px",
-      fontFamily: "'Lora', serif",
-      color: "#1a1a1a",
-      maxWidth: "100%",
-      
-    },
+    padding: "20px",
+    fontFamily: "'Lora', serif",
+    color: "#1a1a1a",
+    maxWidth: "100%",
+  },
+  companySelector: {
+    marginBottom: "20px",
+    display: "flex",
+    justifyContent: "flex-end",
+  },
+  select: {
+    padding: "8px 16px",
+    borderRadius: "8px",
+    border: "1px solid #D4AF37",
+    backgroundColor: "white",
+    fontFamily: "'Lora', serif",
+    fontSize: "14px",
+  },
   loading: {
     display: "flex",
     justifyContent: "center",
@@ -403,6 +546,20 @@ const styles = {
     height: "200px",
     fontSize: "16px",
     color: "#666",
+  },
+  noData: {
+    display: "flex",
+    justifyContent: "center",
+    alignItems: "center",
+    height: "100%",
+    color: "#999",
+    fontSize: "14px",
+  },
+  noDataText: {
+    textAlign: "center",
+    color: "#999",
+    fontSize: "14px",
+    padding: "20px",
   },
   headerStats: {
     display: "grid",
@@ -419,6 +576,12 @@ const styles = {
     justifyContent: "space-between",
     alignItems: "center",
     boxShadow: "0 8px 25px rgba(212, 175, 55, 0.3)",
+    transition: "transform 0.3s ease",
+  },
+  headerStatCardHover: {
+    '&:hover': {
+      transform: "translateY(-5px)",
+    }
   },
   headerStatContent: {
     display: "flex",
@@ -464,14 +627,14 @@ const styles = {
     background: "rgba(255, 255, 255, 0.95)",
     backdropFilter: "blur(8px)",
     borderRadius: "16px",
-    padding: "15px",
+    padding: "20px",
     boxShadow: "0 6px 20px rgba(0, 0, 0, 0.08)",
     border: "1px solid rgba(212, 175, 55, 0.2)",
   },
   performanceCard: {
     background: "linear-gradient(135deg, #667eea 0%, #764ba2 100%)",
     borderRadius: "16px",
-    padding: "44px",
+    padding: "24px",
     color: "white",
     boxShadow: "0 8px 25px rgba(102, 126, 234, 0.3)",
   },
@@ -535,7 +698,7 @@ const styles = {
     display: "flex",
     flexDirection: "column",
     gap: "12px",
-    maxHeight: "400px",
+    maxHeight: "300px",
     overflowY: "auto",
   },
   productItem: {
@@ -562,11 +725,15 @@ const styles = {
   },
   productInfo: {
     flex: 1,
+    minWidth: 0,
   },
   productName: {
     fontSize: "13px",
     fontWeight: "600",
     marginBottom: "2px",
+    whiteSpace: "nowrap",
+    overflow: "hidden",
+    textOverflow: "ellipsis",
   },
   productSales: {
     fontSize: "11px",
@@ -584,6 +751,36 @@ const styles = {
     backgroundColor: "#D4AF37",
     borderRadius: "3px",
     transition: "width 0.3s ease",
+  },
+  statusList: {
+    display: "flex",
+    flexDirection: "column",
+    gap: "10px",
+  },
+  statusItem: {
+    display: "flex",
+    justifyContent: "space-between",
+    alignItems: "center",
+    padding: "8px",
+    borderBottom: "1px solid #eee",
+  },
+  statusName: {
+    fontSize: "14px",
+    fontWeight: "500",
+    flex: 2,
+  },
+  statusCount: {
+    fontSize: "13px",
+    color: "#666",
+    flex: 1,
+    textAlign: "center",
+  },
+  statusPercentage: {
+    fontSize: "13px",
+    fontWeight: "bold",
+    color: "#D4AF37",
+    flex: 1,
+    textAlign: "right",
   },
   footer: {
     textAlign: "center",

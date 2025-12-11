@@ -10,9 +10,6 @@ import Slider from 'rc-slider';
 import 'rc-slider/assets/index.css';
 
 const KanchipuramPattuSarees = () => {
-  
-
-
   const [selectedColor, setSelectedColor] = useState(null);
   const [priceRange, setPriceRange] = useState({ min: 0, max: 50000 });
   const [globalPriceRange, setGlobalPriceRange] = useState({ min: 0, max: 50000 });
@@ -31,28 +28,26 @@ const KanchipuramPattuSarees = () => {
   const [clickedWishlistProducts, setClickedWishlistProducts] = useState(new Set());
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
+  
+  // Store product colors from API
+  const [productColors, setProductColors] = useState([]);
 
   // ✅ Modal State
   const [modal, setModal] = useState({
     show: false,
-    type: "success", // "success" | "error" | "warning"
+    type: "success",
     title: "",
     message: "",
     autoClose: true
   });
-const location = useLocation();
+
+  const location = useLocation();
   const navigate = useNavigate();
-const categoryId = useMemo(() => {
-  const params = new URLSearchParams(location.search);
-  return params.get('categoryId') || '21';
-}, [location.search]);
-  // Parse categoryId from URL query
-  const getCategoryIdFromUrl = () => {
+  
+  const categoryId = useMemo(() => {
     const params = new URLSearchParams(location.search);
-    return params.get('categoryId') || '21'; // fallback to 20 if not provided
-  };
-  // Available colors for products
-  const availableColors = ['#ffc0cb', '#e6e6fa', '#93c572', '#ffdb58', '#8b0000', '#4b0082', '#000000', '#ffffff', '#ffff00', '#99cc00', '#ff6600', '#0066cc', '#00cc99'];
+    return params.get('categoryId') || '21';
+  }, [location.search]);
 
   // Handle window resize
   useEffect(() => {
@@ -82,7 +77,6 @@ const categoryId = useMemo(() => {
       autoClose
     });
 
-    // Auto close after 2 seconds for success messages, 3 seconds for errors/warnings
     if (autoClose) {
       const closeTime = type === "success" ? 2000 : 3000;
       setTimeout(() => {
@@ -214,6 +208,141 @@ const categoryId = useMemo(() => {
     await addToWishlist(productId);
   };
 
+  // Color mapping from color names to hex codes
+  const colorMap = {
+    'Red': '#FF0000',
+    'Pink': '#FFC0CB',
+    'Blue': '#0000FF',
+    'Green': '#008000',
+    'Yellow': '#FFFF00',
+    'Purple': '#800080',
+    'Black': '#000000',
+    'White': '#FFFFFF',
+    'Orange': '#FFA500',
+    'Gold': '#FFD700',
+    'Silver': '#C0C0C0',
+    'Maroon': '#800000',
+    'Navy': '#000080',
+    'Teal': '#008080',
+    'Lavender': '#E6E6FA',
+    'Beige': '#F5F5DC',
+    'Brown': '#A52A2A',
+    'Gray': '#808080',
+    'Cream': '#FFFDD0',
+    'Magenta': '#FF00FF',
+    'Violet': '#EE82EE',
+    'Indigo': '#4B0082',
+    'Cyan': '#00FFFF',
+    'Peach': '#FFDAB9',
+    'Mint': '#98FF98',
+    'Coral': '#FF7F50',
+    'Plum': '#DDA0DD',
+    'Turquoise': '#40E0D0',
+    'Burgundy': '#800020',
+    'Mustard': '#FFDB58',
+    'Olive': '#808000',
+    'Charcoal': '#36454F',
+    'Sky Blue': '#87CEEB',
+    'Royal Blue': '#4169E1',
+    'Lime': '#00FF00',
+    'Ruby': '#E0115F',
+    'Emerald': '#50C878',
+    'Sapphire': '#0F52BA',
+    'Amber': '#FFBF00',
+    'Copper': '#B87333',
+    'Bronze': '#CD7F32',
+    'Rose Gold': '#B76E79',
+    'Dark Green': '#006400',
+    'Light Blue': '#ADD8E6',
+    'Dark Blue': '#00008B',
+    'Light Pink': '#FFB6C1',
+    'Dark Red': '#8B0000',
+    'Light Green': '#90EE90',
+    'Dark Purple': '#301934',
+    'Light Purple': '#CBC3E3',
+    'Ivory': '#FFFFF0',
+    'Khaki': '#F0E68C',
+    'Salmon': '#FA8072',
+    'Tan': '#D2B48C',
+    'Wine': '#722F37',
+    'Coffee': '#6F4E37',
+    'Chocolate': '#7B3F00',
+    'Honey': '#FFC30B',
+    'Lilac': '#C8A2C8',
+    'Fuchsia': '#FF00FF',
+    'Crimson': '#DC143C',
+    'Aqua': '#00FFFF',
+    'Cerulean': '#007BA7',
+    'Azure': '#007FFF',
+    'Vermilion': '#E34234',
+    'Scarlet': '#FF2400',
+    'Carmine': '#960018',
+    'Brick': '#CB4154',
+    'Cinnamon': '#D2691E',
+    'Sepia': '#704214',
+    'Slate': '#708090',
+    'Smoke': '#848884',
+    'Steel': '#4682B4',
+    'Taupe': '#483C32',
+    'Umber': '#635147',
+    'Vanilla': '#F3E5AB',
+    'Verdigris': '#43B3AE',
+    'Viridian': '#40826D',
+    'Zaffre': '#0014A8',
+    'Zinnwaldite': '#EBC2AF',
+    'Zomp': '#39A78E'
+  };
+
+  // Get color name from hex code
+  const getColorName = (hexColor) => {
+    // Find closest named color
+    let closestColor = "Custom";
+    let minDistance = Infinity;
+    
+    Object.entries(colorMap).forEach(([name, hex]) => {
+      const distance = getColorDistance(hexColor, hex);
+      if (distance < minDistance) {
+        minDistance = distance;
+        closestColor = name;
+      }
+    });
+    
+    return closestColor;
+  };
+
+  // Calculate color distance
+  const getColorDistance = (hex1, hex2) => {
+    const rgb1 = hexToRgb(hex1);
+    const rgb2 = hexToRgb(hex2);
+    
+    return Math.sqrt(
+      Math.pow(rgb1.r - rgb2.r, 2) +
+      Math.pow(rgb1.g - rgb2.g, 2) +
+      Math.pow(rgb1.b - rgb2.b, 2)
+    );
+  };
+
+  // Convert hex to RGB
+  const hexToRgb = (hex) => {
+    const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+    return result ? {
+      r: parseInt(result[1], 16),
+      g: parseInt(result[2], 16),
+      b: parseInt(result[3], 16)
+    } : { r: 0, g: 0, b: 0 };
+  };
+
+  // Helper function to determine contrast color for checkmark
+  const getContrastColor = (hexColor) => {
+    try {
+      const rgb = hexToRgb(hexColor);
+      const luminance = (0.299 * rgb.r + 0.587 * rgb.g + 0.114 * rgb.b) / 255;
+      return luminance > 0.5 ? '#000000' : '#ffffff';
+    } catch {
+      return '#000000';
+    }
+  };
+
   useEffect(() => {
     const fetchProducts = async () => {
       try {
@@ -242,11 +371,9 @@ const categoryId = useMemo(() => {
           let displayPrice = String(item.price ?? 0);
           let originalPrice = null;
 
-          // Use the discountAmnt field directly from API
           if (item.discountAmnt !== null && item.discountAmnt !== undefined && item.discountAmnt > 0) {
             discountAmount = item.discountAmnt;
             
-            // Calculate discount percentage
             if (item.price > 0) {
               const discountPercent = Math.round((discountAmount / item.price) * 100);
               if (discountPercent >= 1) {
@@ -257,6 +384,31 @@ const categoryId = useMemo(() => {
             }
           }
 
+          // Get product color - assuming your API has a 'color' field
+          // If not, we'll extract from product name
+          let productColor = item.color || item.colour || item.colorName || '';
+          
+          // If no color in API, try to extract from product name
+          if (!productColor && item.prodName) {
+            const colorKeywords = Object.keys(colorMap);
+            for (const color of colorKeywords) {
+              if (item.prodName.toLowerCase().includes(color.toLowerCase())) {
+                productColor = color;
+                break;
+              }
+            }
+          }
+          
+          // Default color if none found
+          if (!productColor) {
+            // Use a predefined set of common saree colors
+            const commonSareeColors = [
+              'Red', 'Green', 'Blue', 'Gold', 'Purple', 'Pink', 
+              'Orange', 'Maroon', 'Black', 'White', 'Yellow'
+            ];
+            productColor = commonSareeColors[index % commonSareeColors.length];
+          }
+
           return {
             id: item.id,
             name: item.prodName || "Unnamed Product",
@@ -265,12 +417,30 @@ const categoryId = useMemo(() => {
             discount: discount,
             discountAmount: discountAmount,
             image: firstImage,
-            // ✅ FIX: Add color property to products
-            color: availableColors[index % availableColors.length],
+            color: productColor, // Store color name
+            colorHex: colorMap[productColor] || '#cccccc' // Convert to hex
           };
         });
 
         setAllProducts(mappedProducts);
+
+        // Extract unique colors from all products
+        const allColors = mappedProducts
+          .map(p => p.color)
+          .filter((color, index, self) => color && self.indexOf(color) === index);
+        
+        // Create array of color objects with name, hex, and count
+        const colorStats = allColors.map(colorName => {
+          const hexColor = colorMap[colorName] || '#cccccc';
+          const count = mappedProducts.filter(p => p.color === colorName).length;
+          return {
+            name: colorName,
+            hex: hexColor,
+            count: count
+          };
+        }).sort((a, b) => b.count - a.count); // Sort by most common colors first
+        
+        setProductColors(colorStats);
 
         // Compute global min/max price
         if (mappedProducts.length > 0) {
@@ -357,7 +527,7 @@ const categoryId = useMemo(() => {
   const filteredProducts = useMemo(() => {
     let result = [...allProducts];
 
-    // ✅ FIX: Color filter now works because products have color property
+    // Filter by selected color
     if (selectedColor) {
       result = result.filter(p => p.color === selectedColor);
     }
@@ -376,6 +546,38 @@ const categoryId = useMemo(() => {
 
     return result;
   }, [selectedColor, priceRange, sortOrder, allProducts]);
+
+  // Get updated product colors based on current filters (except color filter)
+  const availableColors = useMemo(() => {
+    if (selectedColor) {
+      // If a color is selected, only show that color
+      const selectedColorData = productColors.find(c => c.name === selectedColor);
+      return selectedColorData ? [selectedColorData] : [];
+    }
+    
+    // Get colors from all products that match current price filter
+    const priceFilteredProducts = allProducts.filter(p => {
+      const price = parseInt(p.price);
+      return price >= priceRange.min && price <= priceRange.max;
+    });
+    
+    // Extract unique colors from price-filtered products
+    const colorCounts = {};
+    priceFilteredProducts.forEach(product => {
+      if (product.color) {
+        colorCounts[product.color] = (colorCounts[product.color] || 0) + 1;
+      }
+    });
+    
+    // Convert to array and sort by count
+    return Object.entries(colorCounts)
+      .map(([name, count]) => ({
+        name,
+        hex: colorMap[name] || '#cccccc',
+        count
+      }))
+      .sort((a, b) => b.count - a.count);
+  }, [allProducts, priceRange, selectedColor, productColors]);
 
   const totalPages = Math.ceil(filteredProducts.length / itemsPerPage);
   const paginatedProducts = filteredProducts.slice(
@@ -443,7 +645,6 @@ const categoryId = useMemo(() => {
           <span style={{ fontSize: isMobile ? '0.8rem' : '0.9rem', color: '#555' }}>₹{priceRange.max.toLocaleString('en-IN')}</span>
         </div>
 
-        {/* RC Slider */}
         <Slider
           range
           min={globalPriceRange.min}
@@ -465,28 +666,111 @@ const categoryId = useMemo(() => {
         />
       </div>
 
-      {/* Color Filter */}
+      {/* Color Filter - Shows only colors available in current products */}
       <h3 style={filterTitle}>Color</h3>
-      <div style={isMobile ? mobileColorGrid : colorGrid}>
-        {availableColors.map((color, i) => (
-          <div
-            key={i}
-            style={{
-              ...(isMobile ? mobileColorDot : colorDot),
-              backgroundColor: color,
-              border: selectedColor === color ? '2px solid #F4D03F' : '2px solid transparent'
-            }}
-            onClick={() => setSelectedColor(selectedColor === color ? null : color)}
-          />
-        ))}
-      </div>
+      {availableColors.length === 0 ? (
+        <div style={{ textAlign: 'center', padding: '1rem', color: '#666', fontSize: '0.9rem' }}>
+          No colors available for current filters
+        </div>
+      ) : (
+        <>
+          <div style={isMobile ? mobileColorGrid : colorGrid}>
+            {availableColors.slice(0, 30).map((color, i) => (
+              <div
+                key={i}
+                title={`${color.name} (${color.count} products)`}
+                style={{
+                  ...(isMobile ? mobileColorDot : colorDot),
+                  backgroundColor: color.hex,
+                  border: selectedColor === color.name ? '3px solid #F4D03F' : '2px solid #f0f0f0',
+                  boxShadow: selectedColor === color.name ? '0 0 8px rgba(244, 208, 63, 0.5)' : '0 1px 3px rgba(0,0,0,0.1)',
+                  position: 'relative',
+                  cursor: 'pointer'
+                }}
+                onClick={() => setSelectedColor(selectedColor === color.name ? null : color.name)}
+              >
+                {selectedColor === color.name && (
+                  <div style={{
+                    position: 'absolute',
+                    top: '50%',
+                    left: '50%',
+                    transform: 'translate(-50%, -50%)',
+                    color: getContrastColor(color.hex),
+                    fontSize: isMobile ? '10px' : '12px',
+                    fontWeight: 'bold'
+                  }}>
+                    ✓
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+          
+          <div style={{ 
+            fontSize: isMobile ? '0.8rem' : '0.85rem', 
+            color: '#666', 
+            marginTop: '0.5rem',
+            textAlign: 'center'
+          }}>
+            {selectedColor ? (
+              <span>
+                Showing <strong style={{ color: '#F4D03F' }}>{availableColors[0]?.count || 0}</strong> product(s) in <strong>{selectedColor}</strong>
+              </span>
+            ) : (
+              <span>
+                <strong>{availableColors.length}</strong> colors available
+              </span>
+            )}
+          </div>
+          
+          {selectedColor && (
+            <div style={{
+              marginTop: '1rem',
+              padding: '0.8rem',
+              backgroundColor: '#f9f9f9',
+              borderRadius: '8px',
+              border: '1px solid #eee',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between'
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <div style={{
+                  width: '20px',
+                  height: '20px',
+                  borderRadius: '50%',
+                  backgroundColor: availableColors[0]?.hex || '#cccccc',
+                  border: '2px solid #fff',
+                  boxShadow: '0 2px 4px rgba(0,0,0,0.2)'
+                }} />
+                <span style={{ fontSize: '0.85rem', color: '#333' }}>
+                  Filtered by: <strong>{selectedColor}</strong>
+                </span>
+              </div>
+              <button
+                onClick={() => setSelectedColor(null)}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  color: '#e74c3c',
+                  cursor: 'pointer',
+                  fontSize: '0.8rem',
+                  fontWeight: '600'
+                }}
+              >
+                Clear
+              </button>
+            </div>
+          )}
+        </>
+      )}
 
       {/* Clear Filters Button */}
       <button
         onClick={clearFilters}
         style={isMobile ? mobileClearFilterBtn : clearFilterBtn}
       >
-        Clear Filters
+        Clear All Filters
       </button>
 
       {isMobile && (
@@ -533,14 +817,12 @@ const categoryId = useMemo(() => {
         <div style={styles.modalOverlay}>
           <div style={styles.modal}>
             <div style={styles.modalContent}>
-              {/* Success Icon for success modals */}
               {modal.type === "success" && (
                 <div style={styles.successIcon}>
                   <FiCheck size={25} />
                 </div>
               )}
               
-              {/* Warning/Error Icon for other modals */}
               {modal.type !== "success" && (
                 <div style={modal.type === "warning" ? styles.warningIcon : styles.errorIcon}>
                   {modal.type === "warning" ? "⚠️" : "❌"}
@@ -549,7 +831,6 @@ const categoryId = useMemo(() => {
               
               <h3 style={styles.modalTitle}>{modal.title}</h3>
               <p style={styles.modalMessage}>{modal.message}</p>
-              {/* Remove the OK button since modal auto-closes */}
             </div>
           </div>
         </div>
@@ -672,7 +953,6 @@ const categoryId = useMemo(() => {
                           </div>
                         )}
                         
-                        {/* Hover Icons - Show on both desktop and mobile when hovered */}
                         {isHovered && (
                           <div style={isMobile ? mobileHoverIcons : hoverIcons}>
                             <button 
@@ -732,6 +1012,9 @@ const categoryId = useMemo(() => {
                             </>
                           )}
                         </div>
+                      
+                      {/* Show product color badge */}
+
                       </div>
                     </div>
                   </Link>
@@ -871,24 +1154,6 @@ const pageContainer = {
   backgroundColor: "#fdfaf5",
 };
 
-const pageTitle = {
-  fontSize: '2.4rem',
-  fontWeight: '700',
-  color: '#1a1a1a',
-  marginBottom: '0.1rem',
-  textAlign: 'center',
-};
-
-const pageDescription = {
-  fontSize: '1.1rem',
-  color: '#666',
-  lineHeight: '1.7',
-  marginBottom: '2rem',
-  textAlign: 'center',
-  maxWidth: '800px',
-  margin: '0 auto 2rem',
-};
-
 const contentWrapper = {
   display: 'grid',
   gridTemplateColumns: '260px 1fr',
@@ -920,14 +1185,17 @@ const colorGrid = {
   gridTemplateColumns: 'repeat(5, 1fr)',
   gap: '0.7rem',
   marginTop: '1rem',
+  justifyContent: 'center'
 };
 
 const colorDot = {
-  width: '24px',
-  height: '24px',
+  width: '28px',
+  height: '28px',
   borderRadius: '50%',
   cursor: 'pointer',
   transition: 'all 0.2s ease',
+  boxShadow: '0 2px 4px rgba(0,0,0,0.1)',
+  position: 'relative'
 };
 
 const clearFilterBtn = {
@@ -1064,9 +1332,9 @@ const productName = {
 };
 
 const priceWrapper = {
-   display: 'flex',
-  justifyContent: 'center', // Centers items horizontally
-  alignItems: 'center',     // Centers items vertically
+  display: 'flex',
+  justifyContent: 'center',
+  alignItems: 'center',
   gap: '0.8rem',
   flexWrap: 'wrap',
 };
@@ -1082,7 +1350,7 @@ const originalPrice = {
   fontSize: '1rem',
   color: '#888',
   textDecoration: 'line-through',
-   textAlign: 'center',
+  textAlign: 'center',
 };
 
 const pagination = {
@@ -1202,14 +1470,17 @@ const mobileColorGrid = {
   gridTemplateColumns: 'repeat(6, 1fr)',
   gap: '0.6rem',
   marginTop: '1rem',
+  justifyContent: 'center'
 };
 
 const mobileColorDot = {
-  width: '20px',
-  height: '20px',
+  width: '24px',
+  height: '24px',
   borderRadius: '50%',
   cursor: 'pointer',
   transition: 'all 0.2s ease',
+  boxShadow: '0 1px 3px rgba(0,0,0,0.1)',
+  position: 'relative'
 };
 
 const mobileClearFilterBtn = {
@@ -1298,7 +1569,6 @@ const mobileWishlistHeartIcon = {
   zIndex: 2,
 };
 
-// Mobile Hover Icons (similar to desktop but smaller)
 const mobileHoverIcons = {
   position: 'absolute',
   bottom: '12px',
@@ -1362,7 +1632,7 @@ const mobileProductPrice = {
   fontSize: '0.9rem',
   fontWeight: '700',
   color: '#00A166',
-   textAlign: "center",
+  textAlign: "center",
 };
 
 const mobileOriginalPrice = {
@@ -1500,7 +1770,7 @@ const mobileCheckoutBtn = {
   transition: 'background 0.3s',
 };
 
-// Existing cart styles (keep as fallback)
+// Existing cart styles
 const overlay = {
   position: 'fixed',
   top: 0,
@@ -1654,7 +1924,7 @@ const styles = {
   },
   warningIcon: {
     width: "60px",
-    height: "60px",
+    height: '60px',
     borderRadius: "50%",
     backgroundColor: "#FF9800",
     display: "flex",
@@ -1689,6 +1959,7 @@ const styles = {
   }
 };
 
+// Add CSS animations
 const styleSheet = document.createElement("style");
 styleSheet.innerText = `
 @keyframes spin {
@@ -1698,37 +1969,6 @@ styleSheet.innerText = `
 @keyframes fadeIn {
   from { opacity: 0; transform: scale(0.95); }
   to { opacity: 1; transform: scale(1); }
-}
-
-/* Responsive media queries */
-@media (max-width: 768px) {
-  .page-container {
-    padding: 0 1rem;
-  }
-  
-  .page-title {
-    font-size: 1.8rem;
-  }
-  
-  .page-description {
-    font-size: 0.95rem;
-    padding: 0 0.5rem;
-  }
-}
-
-@media (max-width: 480px) {
-  .page-title {
-    font-size: 1.5rem;
-  }
-  
-  .mobile-product-grid {
-    grid-template-columns: 1fr;
-    gap: 1rem;
-  }
-  
-  .mobile-product-image-wrapper {
-    height: 220px;
-  }
 }
 `;
 document.head.appendChild(styleSheet);
