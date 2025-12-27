@@ -901,7 +901,7 @@ const handleSearch = async () => {
   setToDate("");
   // Do NOT change selectedStatusId
   // Just fetch orders again with current status ID
-  handleSearch(); // ✅ Reuse search logic with current id
+   fetchOrders();// ✅ Reuse search logic with current id
 };
 const displayedOrders = orders;
  

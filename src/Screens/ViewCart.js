@@ -368,165 +368,179 @@ const renderLoginModal = () => {
   const getTotal = () => cartItems.reduce((sum, item) => sum + calculateItemTotal(item), 0);
 
   // === Render Functions ===
-  const renderCartStep = () => (
-    <div style={styles.content}>
-      {/* Cart Items - LEFT SIDE on Desktop */}
-      <div style={styles.cartItems}>
-        <div style={styles.tableHeader}>
-          <div style={styles.headerCol}>Product</div>
-          <div style={styles.headerCol}>Quantity</div>
-          <div style={styles.headerCol}>Price</div>
-        </div>
-        {cartItems.map((item) => (
-          <div key={item.id} style={styles.cartRow}>
-            <div style={styles.productCol}>
-              <div style={styles.imageContainer}>
-                <img
-                  src={item.image}
-                  alt={item.name}
-                  style={styles.itemImage}
-                  onError={(e) => { e.target.src = getFallbackImage(); }}
-                />
-                {item.discountPercentage > 0 && (
-                  <div style={styles.discountBadgeOverlay}>
-                    {item.discountPercentage}% OFF
-                  </div>
-                )}
-              </div>
-              <div style={styles.itemDetails}>
-                <h3 style={styles.itemName}>{item.name}</h3>
-                <p style={styles.unitPrice}>
-                  ₹{item.price.toLocaleString('en-IN')} per item
-                  {item.discountPercentage > 0 && (
-                    <span style={styles.originalUnitPrice}>
-                      ₹{item.originalPrice.toLocaleString('en-IN')}
-                    </span>
-                  )}
-                </p>
-              </div>
-            </div>
-            <div style={styles.quantityCol}>
-              <div style={styles.qtyControl}>
-                <button 
-                  onClick={() => updateQuantity(item.id, item.qty - 1)}
-                  style={styles.qtyBtn}
-                  disabled={updatingItems.has(item.id)}
-                >-</button>
-                <input
-                  type="number"
-                  min="1"
-                  value={item.qty}
-                  onChange={(e) => updateQuantity(item.id, Number(e.target.value))}
-                  style={styles.qtyInput}
-                  disabled={updatingItems.has(item.id)}
-                />
-                <button 
-                  onClick={() => updateQuantity(item.id, item.qty + 1)}
-                  style={styles.qtyBtn}
-                  disabled={updatingItems.has(item.id)}
-                >+</button>
-              </div>
-            </div>
-            <div style={styles.priceCol}>
-              {renderItemPrice(item)}
-              <button
-                onClick={() => removeFromCart(item.id)}
-                style={styles.removeBtn}
-                disabled={updatingItems.has(item.id)}
-              >🗑️</button>
-            </div>
-          </div>
-        ))}
+const renderCartStep = () => (
+  <div style={styles.content}>
+    {/* Cart Items - LEFT SIDE on Desktop */}
+    <div style={styles.cartItems}>
+      {/* Table Header - Fixed width alignment */}
+      <div style={styles.tableHeader}>
+        <div style={{ ...styles.headerCol, flex: '2', textAlign: 'left' }}>Product</div>
+        <div style={{ ...styles.headerCol, flex: '1', textAlign: 'center' }}>Quantity</div>
+        <div style={{ ...styles.headerCol, flex: '1', textAlign: 'right' }}>Price</div>
+        <div style={{ ...styles.headerCol, flex: '0.5', textAlign: 'center' }}>Action</div>
       </div>
-
-      <div style={styles.orderSummary}>
-        <div style={styles.summaryHeader}>
-          <h2 style={styles.summaryTitle}>Your Order</h2>
-          <span style={styles.itemCount}>({cartItems.length} Item{cartItems.length !== 1 ? 's' : ''})</span>
-        </div>
-        <div style={styles.summaryContent}>
-          {getTotal() > 0 && getTotalDiscount() > 0 && (
-            <>
-              <div style={styles.summaryRow}>
-                <span>Original Price</span>
-                <span style={styles.originalTotal}>₹{getOriginalTotal().toLocaleString('en-IN')}</span>
-              </div>
-              <div style={styles.summaryRowDiscount}>
-                <span>Discount</span>
-                <span style={styles.discountAmount}>-₹{getTotalDiscount().toLocaleString('en-IN')}</span>
-              </div>
-            </>
-          )}
-          <div style={styles.summaryRow}>
-            <span>Subtotal</span>
-            <span>₹{getTotal().toLocaleString('en-IN')}</span>
-          </div>
-          <div style={styles.summaryRow}>
-            <span>Shipping</span>
-            <span>FREE</span>
-          </div>
-          <div style={styles.summaryRowTotal}>
-            <strong>Total Amount</strong>
-            <strong style={{ color: '#D4AF37' }}>₹{getTotal().toLocaleString('en-IN')}</strong>
-          </div>
-        </div>
-        {/* Delivery Options */}
-        <div style={styles.deliverySection}>
-          <h3 style={styles.deliveryTitle}>Select Delivery Option</h3>
-          <div style={styles.deliveryOptions}>
-            <div 
-              style={{
-                ...styles.deliveryOption,
-                ...(customerInfo.deliveryOption === 'delivery' ? styles.deliveryOptionSelected : {})
-              }}
-              onClick={() => handleDeliveryOptionChange('delivery')}
-            >
-              <div style={styles.deliveryIcon}>🚚</div>
-              <div style={styles.deliveryText}>
-                <div style={styles.deliveryLabel}>Home Delivery</div>
-                <div style={styles.deliveryDesc}>Get it delivered to your doorstep</div>
-              </div>
-              <div style={styles.radioCircle}>
-                {customerInfo.deliveryOption === 'delivery' && <div style={styles.radioInner} />}
-              </div>
+      
+      {cartItems.map((item) => (
+        <div key={item.id} style={styles.cartRow}>
+          {/* Product Column */}
+          <div style={{ ...styles.productCol, flex: '2' }}>
+            <div style={styles.imageContainer}>
+              <img
+                src={item.image}
+                alt={item.name}
+                style={styles.itemImage}
+                onError={(e) => { e.target.src = getFallbackImage(); }}
+              />
+              {item.discountPercentage > 0 && (
+                <div style={styles.discountBadgeOverlay}>
+                  {item.discountPercentage}% OFF
+                </div>
+              )}
             </div>
-            <div 
-              style={{
-                ...styles.deliveryOption,
-                ...(customerInfo.deliveryOption === 'pickup' ? styles.deliveryOptionSelected : {})
-              }}
-              onClick={() => handleDeliveryOptionChange('pickup')}
-            >
-              <div style={styles.deliveryIcon}>🏪</div>
-              <div style={styles.deliveryText}>
-                <div style={styles.deliveryLabel}>Store Pickup</div>
-                <div style={styles.deliveryDesc}>Pick up from our store</div>
-              </div>
-              <div style={styles.radioCircle}>
-                {customerInfo.deliveryOption === 'pickup' && <div style={styles.radioInner} />}
-              </div>
+            <div style={styles.itemDetails}>
+              <h3 style={styles.itemName}>{item.name}</h3>
+              <p style={styles.unitPrice}>
+                ₹{item.price.toLocaleString('en-IN')} per item
+                {item.discountPercentage > 0 && (
+                  <span style={styles.originalUnitPrice}>
+                    ₹{item.originalPrice.toLocaleString('en-IN')}
+                  </span>
+                )}
+              </p>
             </div>
           </div>
+          
+          {/* Quantity Column */}
+          <div style={{ ...styles.quantityCol, flex: '1', textAlign: 'center' }}>
+            <div style={styles.qtyControl}>
+              <button
+                onClick={() => updateQuantity(item.id, item.qty - 1)}
+                style={styles.qtyBtn}
+                disabled={updatingItems.has(item.id)}
+              >-</button>
+              <input
+                type="number"
+                min="1"
+                value={item.qty}
+                onChange={(e) => updateQuantity(item.id, Number(e.target.value))}
+                style={styles.qtyInput}
+                disabled={updatingItems.has(item.id)}
+              />
+              <button
+                onClick={() => updateQuantity(item.id, item.qty + 1)}
+                style={styles.qtyBtn}
+                disabled={updatingItems.has(item.id)}
+              >+</button>
+            </div>
+          </div>
+          
+          {/* Price Column */}
+          <div style={{ ...styles.priceCol, flex: '1', justifyContent: 'flex-end' }}>
+            {renderItemPrice(item)}
+          </div>
+          
+          {/* Action Column */}
+          <div style={{ ...styles.actionCol, flex: '0.5', textAlign: 'center' }}>
+            <button
+              onClick={() => removeFromCart(item.id)}
+              style={styles.removeBtn}
+              disabled={updatingItems.has(item.id)}
+            >🗑️</button>
+          </div>
         </div>
-        {/* Buttons with same width */}
-        <div style={styles.summaryButtons}>
-          <button
-            onClick={() => setStep(2)}
-            style={styles.checkoutBtn}
-            disabled={cartItems.length === 0}
-          >
-            CHECKOUT
-          </button>
-          <button
-            onClick={() => navigate('/')}
-            style={styles.continueShoppingBtn}
-          >
-            ← Continue Shopping
-          </button>
+      ))}
+    </div>
+    
+    <div style={styles.orderSummary}>
+      <div style={styles.summaryHeader}>
+        <h2 style={styles.summaryTitle}>Your Order</h2>
+        <span style={styles.itemCount}>({cartItems.length} Item{cartItems.length !== 1 ? 's' : ''})</span>
+      </div>
+      <div style={styles.summaryContent}>
+        {getTotal() > 0 && getTotalDiscount() > 0 && (
+          <>
+            <div style={styles.summaryRow}>
+              <span>Original Price</span>
+              <span style={styles.originalTotal}>₹{getOriginalTotal().toLocaleString('en-IN')}</span>
+            </div>
+            <div style={styles.summaryRowDiscount}>
+              <span>Discount</span>
+              <span style={styles.discountAmount}>-₹{getTotalDiscount().toLocaleString('en-IN')}</span>
+            </div>
+          </>
+        )}
+        <div style={styles.summaryRow}>
+          <span>Subtotal</span>
+          <span>₹{getTotal().toLocaleString('en-IN')}</span>
         </div>
+        <div style={styles.summaryRow}>
+          <span>Shipping</span>
+          <span>FREE</span>
+        </div>
+        <div style={styles.summaryRowTotal}>
+          <strong>Total Amount</strong>
+          <strong style={{ color: '#D4AF37' }}>₹{getTotal().toLocaleString('en-IN')}</strong>
+        </div>
+      </div>
+      
+      {/* Delivery Options */}
+      <div style={styles.deliverySection}>
+        <h3 style={styles.deliveryTitle}>Select Delivery Option</h3>
+        <div style={styles.deliveryOptions}>
+          <div
+            style={{
+              ...styles.deliveryOption,
+              ...(customerInfo.deliveryOption === 'delivery' ? styles.deliveryOptionSelected : {})
+            }}
+            onClick={() => handleDeliveryOptionChange('delivery')}
+          >
+            <div style={styles.deliveryIcon}>🚚</div>
+            <div style={styles.deliveryText}>
+              <div style={styles.deliveryLabel}>Home Delivery</div>
+              <div style={styles.deliveryDesc}>Get it delivered to your doorstep</div>
+            </div>
+            <div style={styles.radioCircle}>
+              {customerInfo.deliveryOption === 'delivery' && <div style={styles.radioInner} />}
+            </div>
+          </div>
+          <div
+            style={{
+              ...styles.deliveryOption,
+              ...(customerInfo.deliveryOption === 'pickup' ? styles.deliveryOptionSelected : {})
+            }}
+            onClick={() => handleDeliveryOptionChange('pickup')}
+          >
+            <div style={styles.deliveryIcon}>🏪</div>
+            <div style={styles.deliveryText}>
+              <div style={styles.deliveryLabel}>Store Pickup</div>
+              <div style={styles.deliveryDesc}>Pick up from our store</div>
+            </div>
+            <div style={styles.radioCircle}>
+              {customerInfo.deliveryOption === 'pickup' && <div style={styles.radioInner} />}
+            </div>
+          </div>
+        </div>
+      </div>
+      
+      {/* Buttons with same width */}
+      <div style={styles.summaryButtons}>
+        <button
+          onClick={() => setStep(2)}
+          style={styles.checkoutBtn}
+          disabled={cartItems.length === 0}
+        >
+          CHECKOUT
+        </button>
+        <button
+          onClick={() => navigate('/')}
+          style={styles.continueShoppingBtn}
+        >
+          ← Continue Shopping
+        </button>
       </div>
     </div>
-  );
+  </div>
+);
 
   const renderCustomerDetailsStep = () => (
     <div style={styles.formContainer}>

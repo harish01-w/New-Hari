@@ -324,14 +324,14 @@ const handleSave = async () => {
           <div style={styles.tableContainer}>
             <table style={styles.table}>
               <thead>
-                <tr>
-                  <th style={styles.th}>Sno</th>
-                  <th style={styles.th}>Product</th>
-                  <th style={styles.th}>Price (₹)</th>
-                  <th style={styles.th}>Qty</th>
-                  <th style={styles.th}>Total (₹)</th>
-                  <th style={styles.th}>Action</th>
-                </tr>
+              <tr>
+          <th style={{ ...styles.th, width: '5%', textAlign: 'center' }}>Sno</th>
+          <th style={{ ...styles.th, width: '40%' }}>Product</th>
+          <th style={{ ...styles.th, width: '15%', textAlign: 'center' }}>Price (₹)</th>
+          <th style={{ ...styles.th, width: '10%', textAlign: 'center' }}>Qty</th>
+          <th style={{ ...styles.th, width: '15%', textAlign: 'center' }}>Total (₹)</th>
+          <th style={{ ...styles.th, width: '15%', textAlign: 'center' }}>Action</th>
+        </tr>
               </thead>
               <tbody>
                 {(() => {
