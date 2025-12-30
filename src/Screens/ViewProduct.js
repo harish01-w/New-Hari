@@ -29,7 +29,8 @@ const ProductDetail = () => {
   const [wishlistItems, setWishlistItems] = useState([]);
   const [wishlistLoadingState, setWishlistLoadingState] = useState(false);
   const [addToCartLoading, setAddToCartLoading] = useState(false);
-  const [buyNowLoading, setBuyNowLoading] = useState(false);
+   const [buyNowLoading, setBuyNowLoading] = useState({});
+
 
   const getFallbackImage = () => {
     return "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300' viewBox='0 0 300 300'%3E%3Crect width='300' height='300' fill='%23f5f5f5'/%3E%3Cpath d='M150 100L120 150L150 200L180 150L150 100Z' fill='%23ddd'/%3E%3Ctext x='150' y='250' text-anchor='middle' font-family='Arial' font-size='12' fill='%23999'%3ENo Image%3C/text%3E%3C/svg%3E";
@@ -317,72 +318,74 @@ const ProductDetail = () => {
 
   // UPDATED: BUY NOW function - NO POPUP, redirects immediately
   const handleBuyNow = async () => {
-    if (!product || !id) {
-      showModal('Error', 'Product information is missing!', 'error');
+  if (!product || !id) {
+    showModal('Error', 'Product information is missing!', 'error');
+    return;
+  }
+
+  try {
+    // Set loading for this specific product
+    setBuyNowLoading(prev => ({ ...prev, [id]: true }));
+    
+    const token = await localforage.getItem("jwtToken");
+    if (!token) {
+      showModal('Login Required', 'Please login to proceed with purchase', 'error');
+      setTimeout(() => {
+        navigate("/account");
+      }, 2000);
       return;
     }
 
-    try {
-      setBuyNowLoading(true);
-      
-      const token = await localforage.getItem("jwtToken");
-      if (!token) {
-        showModal('Login Required', 'Please login to proceed with purchase', 'error');
-        setTimeout(() => {
-          navigate("/account");
-        }, 2000);
-        return;
-      }
-
-      const customerId = await getCustomerIdFromToken();
-      if (!customerId) {
-        showModal('Login Required', 'Please login to proceed with purchase', 'error');
-        setTimeout(() => {
-          navigate("/account");
-        }, 2000);
-        return;
-      }
-
-      const cartData = {
-        companyId: 1,
-        productId: parseInt(id),
-        customerIds: [parseInt(customerId)],
-        quantity: 1
-      };
-
-      const response = await axios.post(
-        `${API_BASE_URL}api/Category/AddToCart`,
-        cartData,
-        {
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`
-          }
-        }
-      );
-
-      if (response.data.statusCode === 200 || response.data.success) {
-        // NO POPUP - Directly redirect to cart page
-        navigate("/viewcart");
-      } else {
-        // Only show error popup if there's an error
-        showModal('Error', 'Failed to add to cart', 'error');
-      }
-
-    } catch (error) {
-      console.error('Buy Now error:', error);
-      if (error.response?.status === 401) {
-        showModal('Login Required', 'Please login to proceed with purchase', 'error');
-        setTimeout(() => {
-          navigate("/account");
-        }, 2000);
-      } else {
-        showModal('Error', 'Failed to proceed with purchase', 'error');
-      }
-    } finally {
-      setBuyNowLoading(false);
+    const customerId = await getCustomerIdFromToken();
+    if (!customerId) {
+      showModal('Login Required', 'Please login to proceed with purchase', 'error');
+      setTimeout(() => {
+        navigate("/account");
+      }, 2000);
+      return;
     }
-  };
+
+    const cartData = {
+      companyId: 1,
+      productId: parseInt(id),
+      customerIds: [parseInt(customerId)],
+      quantity: 1
+    };
+
+    const response = await axios.post(
+      `${API_BASE_URL}api/Category/AddToCart`,
+      cartData,
+      {
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        }
+      }
+    );
+
+    if (response.data.statusCode === 200 || response.data.success) {
+      // NO POPUP - Directly redirect to cart page
+      navigate("/viewcart");
+    } else {
+      // Only show error popup if there's an error
+      showModal('Error', 'Failed to add to cart', 'error');
+    }
+
+  } catch (error) {
+    console.error('Buy Now error:', error);
+    if (error.response?.status === 401) {
+      showModal('Login Required', 'Please login to proceed with purchase', 'error');
+      setTimeout(() => {
+        navigate("/account");
+      }, 2000);
+    } else {
+      showModal('Error', 'Failed to proceed with purchase', 'error');
+    }
+  } finally {
+    // Clear loading for this specific product
+    setBuyNowLoading(prev => ({ ...prev, [id]: false }));
+  }
+};
 
   // UPDATED: Quick Add to Cart for related products
   const handleQuickAddToCart = async (productId, productName) => {
@@ -447,67 +450,69 @@ const ProductDetail = () => {
   };
 
   // UPDATED: Quick Buy Now for related products - NO POPUP
-  const handleQuickBuyNow = async (productId, productName) => {
-    try {
-      setBuyNowLoading(true);
-      
-      const token = await localforage.getItem("jwtToken");
-      if (!token) {
-        showModal('Login Required', 'Please login to proceed with purchase', 'error');
-        setTimeout(() => {
-          navigate("/account");
-        }, 2000);
-        return;
-      }
-
-      const customerId = await getCustomerIdFromToken();
-      if (!customerId) {
-        showModal('Login Required', 'Please login to proceed with purchase', 'error');
-        setTimeout(() => {
-          navigate("/account");
-        }, 2000);
-        return;
-      }
-
-      const cartData = {
-        companyId: 1,
-        productId: parseInt(productId),
-        customerIds: [parseInt(customerId)],
-        quantity: 1
-      };
-
-      const response = await axios.post(
-        `${API_BASE_URL}api/Category/AddToCart`,
-        cartData,
-        {
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`
-          }
-        }
-      );
-
-      if (response.data.statusCode === 200 || response.data.success) {
-        // NO POPUP - Directly redirect to cart page
-        navigate("/viewcart");
-      } else {
-        showModal('Error', 'Failed to add to cart', 'error');
-      }
-
-    } catch (error) {
-      console.error('Quick Buy Now error:', error);
-      if (error.response?.status === 401) {
-        showModal('Login Required', 'Please login to proceed with purchase', 'error');
-        setTimeout(() => {
-          navigate("/account");
-        }, 2000);
-      } else {
-        showModal('Error', 'Failed to proceed with purchase', 'error');
-      }
-    } finally {
-      setBuyNowLoading(false);
+ const handleQuickBuyNow = async (productId, productName) => {
+  try {
+    // Set loading for this specific product
+    setBuyNowLoading(prev => ({ ...prev, [productId]: true }));
+    
+    const token = await localforage.getItem("jwtToken");
+    if (!token) {
+      showModal('Login Required', 'Please login to proceed with purchase', 'error');
+      setTimeout(() => {
+        navigate("/account");
+      }, 2000);
+      return;
     }
-  };
+
+    const customerId = await getCustomerIdFromToken();
+    if (!customerId) {
+      showModal('Login Required', 'Please login to proceed with purchase', 'error');
+      setTimeout(() => {
+        navigate("/account");
+      }, 2000);
+      return;
+    }
+
+    const cartData = {
+      companyId: 1,
+      productId: parseInt(productId),
+      customerIds: [parseInt(customerId)],
+      quantity: 1
+    };
+
+    const response = await axios.post(
+      `${API_BASE_URL}api/Category/AddToCart`,
+      cartData,
+      {
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        }
+      }
+    );
+
+    if (response.data.statusCode === 200 || response.data.success) {
+      // NO POPUP - Directly redirect to cart page
+      navigate("/viewcart");
+    } else {
+      showModal('Error', 'Failed to add to cart', 'error');
+    }
+
+  } catch (error) {
+    console.error('Quick Buy Now error:', error);
+    if (error.response?.status === 401) {
+      showModal('Login Required', 'Please login to proceed with purchase', 'error');
+      setTimeout(() => {
+        navigate("/account");
+      }, 2000);
+    } else {
+      showModal('Error', 'Failed to proceed with purchase', 'error');
+    }
+  } finally {
+    // Clear loading for this specific product
+    setBuyNowLoading(prev => ({ ...prev, [productId]: false }));
+  }
+};
 
   const handleQuickAddToWishlist = async (productId, productName) => {
     const token = await localforage.getItem("jwtToken");
@@ -797,17 +802,17 @@ const ProductDetail = () => {
             {renderPrice(item.price, item.discountPrice, item.discountPercentage, item.discountAmount)}
           </div>
           
-          <button 
-            style={styles.relatedBuyBtn}
-            onClick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              handleQuickBuyNow(item.id, item.name); // UPDATED: Use the new function
-            }}
-            disabled={buyNowLoading}
-          >
-            {buyNowLoading ? 'PROCESSING...' : 'BUY NOW'}
-          </button>
+         <button 
+  style={styles.relatedBuyBtn}
+  onClick={(e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    handleQuickBuyNow(item.id, item.name);
+  }}
+  disabled={buyNowLoading[item.id]}
+>
+  {buyNowLoading[item.id] ? 'PROCESSING...' : 'BUY NOW'}
+</button>
         </div>
       </div>
     );
@@ -906,16 +911,16 @@ const ProductDetail = () => {
                   {/* Buttons */}
                   <div style={styles.buttonGroup}>
                     <button 
-                      onClick={handleBuyNow} 
-                      style={{
-                        ...styles.buyNowBtn,
-                        opacity: buyNowLoading ? 0.7 : 1,
-                        cursor: buyNowLoading ? 'not-allowed' : 'pointer'
-                      }}
-                      disabled={buyNowLoading}
-                    >
-                      {buyNowLoading ? 'PROCESSING...' : 'BUY NOW'}
-                    </button>
+  onClick={handleBuyNow} 
+  style={{
+    ...styles.buyNowBtn,
+    opacity: buyNowLoading[id] ? 0.7 : 1,
+    cursor: buyNowLoading[id] ? 'not-allowed' : 'pointer'
+  }}
+  disabled={buyNowLoading[id]}
+>
+  {buyNowLoading[id] ? 'PROCESSING...' : 'BUY NOW'}
+</button>
                     
                     <button 
                       onClick={addToCart} 
