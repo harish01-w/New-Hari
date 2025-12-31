@@ -1,5 +1,3 @@
-
-
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import Header from './HeaderLayouts';
@@ -34,9 +32,9 @@ const Checkout = () => {
   const [orderDetails, setOrderDetails] = useState(null); // Full API response
   const navigate = useNavigate();
   const [isMobile, setIsMobile] = useState(window.innerWidth <= 768);
-    const [showLoginModal, setShowLoginModal] = useState(false);
-  // NEW STATE FOR CENTERED ERROR MODAL
+  const [showLoginModal, setShowLoginModal] = useState(false);
   const [showErrorModal, setShowErrorModal] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState({}); // Store field-specific errors
 
   const getFallbackImage = () => {
     return "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80' viewBox='0 0 80 80'%3E%3Crect width='80' height='80' fill='%23f5f5f5'/%3E%3Cpath d='M40 30L30 40L40 50L50 40L40 30Z' fill='%23ddd'/%3E%3Ctext x='40' y='70' text-anchor='middle' font-family='Arial' font-size='8' fill='%23999'%3ENo Image%3C/text%3E%3C/svg%3E";
@@ -65,9 +63,6 @@ const Checkout = () => {
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
   }, []);
-
-  // NEW EFFECT FOR AUTO-CLOSING ERROR MODAL
- 
 
   const fetchCartData = async () => {
     try {
@@ -184,11 +179,26 @@ const Checkout = () => {
       ...prev,
       [name]: type === 'checkbox' ? checked : value
     }));
+    
+    // Clear field-specific error when user starts typing
+    if (fieldErrors[name]) {
+      setFieldErrors(prev => ({
+        ...prev,
+        [name]: null
+      }));
+    }
+    
     if (name === 'sameAsContact' && checked) {
       setCustomerInfo(prev => ({
         ...prev,
         whatsappNumber: prev.contactNumber
       }));
+      if (fieldErrors.whatsappNumber) {
+        setFieldErrors(prev => ({
+          ...prev,
+          whatsappNumber: null
+        }));
+      }
     }
     if (name === 'contactNumber' && customerInfo.sameAsContact) {
       setCustomerInfo(prev => ({
@@ -215,32 +225,47 @@ const Checkout = () => {
       'firstName', 'contactNumber', 'whatsappNumber', 
       'address', 'city', 'district', 'state', 'pinCode'
     ];
+    
+    const newFieldErrors = {};
+    
+    // Check required fields
     for (let field of requiredFields) {
       if (!customerInfo[field].trim()) {
         const fieldName = field.replace(/([A-Z])/g, ' $1').toLowerCase();
-        setError(`Please fill in ${fieldName}`); // Keep for internal validation
-        return false;
+        newFieldErrors[field] = `Please fill in ${fieldName}`;
       }
     }
-    if (customerInfo.contactNumber.length !== 10) {
-      setError("Contact number must be 10 digits");
-      return false;
+    
+    // Contact number validation
+    const contactNumberStr = customerInfo.contactNumber.toString().trim();
+    if (contactNumberStr && !/^\d{10}$/.test(contactNumberStr)) {
+      newFieldErrors.contactNumber = "Number must be exactly 10 digits.";
     }
-    if (customerInfo.whatsappNumber.length !== 10) {
-      setError("WhatsApp number must be 10 digits");
-      return false;
+    
+    // WhatsApp number validation
+    const whatsappNumberStr = customerInfo.whatsappNumber.toString().trim();
+    if (whatsappNumberStr && !/^\d{10}$/.test(whatsappNumberStr)) {
+      newFieldErrors.whatsappNumber = "Number must be exactly 10 digits.";
     }
-    if (customerInfo.pinCode.length !== 6) {
-      setError("PIN code must be 6 digits");
-      return false;
+    
+    // PIN code validation
+    const pinCodeStr = customerInfo.pinCode.toString().trim();
+    if (pinCodeStr && !/^\d{6}$/.test(pinCodeStr)) {
+      newFieldErrors.pinCode = "PIN code must be exactly 6 digits.";
     }
+    
+    // Set field errors
+    setFieldErrors(newFieldErrors);
+    
+    // Check if there are any errors
+    const hasErrors = Object.keys(newFieldErrors).length > 0;
+    
     if (!termsAccepted) {
-      // SET SHOWERRORMODAL INSTEAD OF JUST SETTING ERROR
       setShowErrorModal(true);
       return false;
     }
-    setError(null); // Clear only internally
-    return true;
+    
+    return !hasErrors;
   };
 
   const prepareOrderData = async () => {
@@ -272,7 +297,6 @@ const Checkout = () => {
   const handlePlaceOrder = async (e) => {
     e.preventDefault();
     if (!validateForm()) {
-      // The error will be handled by the modal now
       return;
     }
     setSubmitting(true);
@@ -307,41 +331,40 @@ const Checkout = () => {
     } catch (err) {
       console.error("Failed to place order:", err);
       const msg = err.response?.data?.message || err.message || "Failed to place order. Please try again.";
-      // For other errors, you might still want to show a small popup or handle differently
-      // Here we'll just log it for now.
-      console.log(msg);
+      setError(msg);
     } finally {
       setSubmitting(false);
     }
   };
-   // === RENDER LOGIN REQUIRED MODAL ===
-    // === RENDER LOGIN REQUIRED MODAL ===
-const renderLoginModal = () => {
-  if (!showLoginModal) return null;
+  
+  // === RENDER LOGIN REQUIRED MODAL ===
+  const renderLoginModal = () => {
+    if (!showLoginModal) return null;
 
-  return (
-    <div style={styles.popupOverlay}>
-      <div style={isMobile ? styles.mobilePopupContent : styles.popupContent}>
-        <h3 style={isMobile ? styles.mobilePopupTitle : styles.popupTitle}>Login Required</h3>
-        <p style={isMobile ? styles.mobilePopupMessage : styles.popupMessage}>Please login to access your cart</p>
-        <div style={isMobile ? styles.mobilePopupButtons : styles.popupButtons}>
-          <button 
-            onClick={() => navigate("/account")} 
-            style={isMobile ? styles.mobileLoginButton : styles.loginButton}
-          >
-            Login to Your Account
-          </button>
-          <button 
-            onClick={() => setShowLoginModal(false)} 
-            style={isMobile ? styles.mobileCancelButton : styles.cancelButton}
-          >
-            Cancel
-          </button>
+    return (
+      <div style={styles.popupOverlay}>
+        <div style={isMobile ? styles.mobilePopupContent : styles.popupContent}>
+          <h3 style={isMobile ? styles.mobilePopupTitle : styles.popupTitle}>Login Required</h3>
+          <p style={isMobile ? styles.mobilePopupMessage : styles.popupMessage}>Please login to access your cart</p>
+          <div style={isMobile ? styles.mobilePopupButtons : styles.popupButtons}>
+            <button 
+              onClick={() => navigate("/account")} 
+              style={isMobile ? styles.mobileLoginButton : styles.loginButton}
+            >
+              Login to Your Account
+            </button>
+            <button 
+              onClick={() => setShowLoginModal(false)} 
+              style={isMobile ? styles.mobileCancelButton : styles.cancelButton}
+            >
+              Cancel
+            </button>
+          </div>
         </div>
       </div>
-    </div>
-  );
-};
+    );
+  };
+  
   const clearCart = async () => {
     try {
       const token = await localforage.getItem("jwtToken");
@@ -366,186 +389,278 @@ const renderLoginModal = () => {
   // === Calculations ===
   const calculateItemTotal = (item) => item.price * item.qty;
   const getTotal = () => cartItems.reduce((sum, item) => sum + calculateItemTotal(item), 0);
+  const getOriginalTotal = () => cartItems.reduce((sum, item) => sum + (item.originalPrice * item.qty), 0);
+  const getTotalDiscount = () => getOriginalTotal() - getTotal();
 
   // === Render Functions ===
-const renderCartStep = () => (
-  <div style={styles.content}>
-    {/* Cart Items - LEFT SIDE on Desktop */}
-    <div style={styles.cartItems}>
-      {/* Table Header - Fixed width alignment */}
-      <div style={styles.tableHeader}>
-        <div style={{ ...styles.headerCol, flex: '2', textAlign: 'left' }}>Product</div>
-        <div style={{ ...styles.headerCol, flex: '1', textAlign: 'center' }}>Quantity</div>
-        <div style={{ ...styles.headerCol, flex: '1', textAlign: 'right' }}>Price</div>
-        <div style={{ ...styles.headerCol, flex: '0.5', textAlign: 'center' }}>Action</div>
-      </div>
-      
-      {cartItems.map((item) => (
-        <div key={item.id} style={styles.cartRow}>
-          {/* Product Column */}
-          <div style={{ ...styles.productCol, flex: '2' }}>
-            <div style={styles.imageContainer}>
-              <img
-                src={item.image}
-                alt={item.name}
-                style={styles.itemImage}
-                onError={(e) => { e.target.src = getFallbackImage(); }}
-              />
-              {item.discountPercentage > 0 && (
-                <div style={styles.discountBadgeOverlay}>
-                  {item.discountPercentage}% OFF
+  const renderCartStep = () => (
+    <div style={styles.content}>
+      {/* Cart Items */}
+      <div style={styles.cartItems}>
+        {/* Table Header */}
+        <div style={styles.tableHeader}>
+          <div style={{ ...styles.headerCol, flex: '2.5', textAlign: 'left' }}>Product</div>
+          {/* ✅ Hide Quantity header on mobile only */}
+          <div
+            style={{
+              ...styles.headerCol,
+              flex: '1',
+              textAlign: 'center',
+              display: isMobile ? 'none' : 'flex',
+            }}
+          >
+            Quantity
+          </div>
+          <div style={{ ...styles.headerCol, flex: '1', textAlign: 'right' }}>Price</div>
+          <div style={{ ...styles.headerCol, flex: '0.5', textAlign: 'center' }}>Action</div>
+        </div>
+
+        {cartItems.map((item) => (
+          <div key={item.id} style={styles.cartRow}>
+            {/* Product Column */}
+            <div style={{ ...styles.productCol, flex: isMobile ? '1' : '2', width: '100%' }}>
+              <div
+                style={{
+                  display: 'flex',
+                  flexDirection: 'row',
+                  alignItems: isMobile ? 'flex-start' : 'center',
+                  gap: '12px',
+                  width: '100%',
+                }}
+              >
+                {/* Image */}
+                <div style={styles.imageContainer}>
+                  <img
+                    src={item.image}
+                    alt={item.name}
+                    style={styles.itemImage}
+                    onError={(e) => {
+                      e.target.src = getFallbackImage();
+                    }}
+                  />
+                  {item.discountPercentage > 0 && (
+                    <div style={styles.discountBadgeOverlay}>
+                      {item.discountPercentage}% OFF
+                    </div>
+                  )}
                 </div>
-              )}
+
+                {/* Details + Mobile-only: Price & Qty */}
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', width: '100%' }}>
+                    <div>
+                      <h3 style={styles.itemName}>{item.name}</h3>
+                      <p style={styles.unitPrice}>
+                        ₹{item.price.toLocaleString('en-IN')} per item
+                        {item.discountPercentage > 0 && (
+                          <span style={styles.originalUnitPrice}>
+                            ₹{item.originalPrice.toLocaleString('en-IN')}
+                          </span>
+                        )}
+                      </p>
+                    </div>
+
+                    {/* ✅ Price inline ONLY on mobile */}
+                    {isMobile && (
+                      <div
+                        style={{
+                          textAlign: 'left',
+                          flexShrink: 0,
+                          marginRight: '12px',
+                          marginTop: '25px',
+                        }}
+                      >
+                        {renderItemPrice(item)}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* ✅ Quantity controls BELOW image/name ONLY on mobile */}
+                  {isMobile && (
+                    <div style={{ marginTop: '8px' }}>
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'flex-start',
+                          gap: '2px',
+                        }}
+                      >
+                        <button
+                          onClick={() => updateQuantity(item.id, item.qty - 1)}
+                          style={{
+                            ...styles.qtyBtn,
+                            width: '20px',
+                            height: '20px',
+                            fontSize: '12px',
+                            padding: '0',
+                          }}
+                          disabled={updatingItems.has(item.id)}
+                        >
+                          –
+                        </button>
+                        <input
+                          type="number"
+                          min="1"
+                          value={item.qty}
+                          onChange={(e) => updateQuantity(item.id, Number(e.target.value))}
+                          style={{
+                            ...styles.qtyInput,
+                            width: '30px',
+                            height: '20px',
+                            fontSize: '11px',
+                            textAlign: 'center',
+                            padding: '0 2px',
+                          }}
+                          disabled={updatingItems.has(item.id)}
+                        />
+                        <button
+                          onClick={() => updateQuantity(item.id, item.qty + 1)}
+                          style={{
+                            ...styles.qtyBtn,
+                            width: '20px',
+                            height: '20px',
+                            fontSize: '12px',
+                            padding: '0',
+                          }}
+                          disabled={updatingItems.has(item.id)}
+                        >
+                          +
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
             </div>
-            <div style={styles.itemDetails}>
-              <h3 style={styles.itemName}>{item.name}</h3>
-              <p style={styles.unitPrice}>
-                ₹{item.price.toLocaleString('en-IN')} per item
-                {item.discountPercentage > 0 && (
-                  <span style={styles.originalUnitPrice}>
-                    ₹{item.originalPrice.toLocaleString('en-IN')}
-                  </span>
-                )}
-              </p>
-            </div>
-          </div>
-          
-          {/* Quantity Column */}
-          <div style={{ ...styles.quantityCol, flex: '1', textAlign: 'center' }}>
-            <div style={styles.qtyControl}>
+
+            {/* Quantity Column — Desktop ONLY */}
+            {!isMobile && (
+              <div style={{ ...styles.quantityCol, flex: '1', textAlign: 'center' }}>
+                <div style={styles.qtyControl}>
+                  <button
+                    onClick={() => updateQuantity(item.id, item.qty - 1)}
+                    style={styles.qtyBtn}
+                    disabled={updatingItems.has(item.id)}
+                  >
+                    –
+                  </button>
+                  <input
+                    type="number"
+                    min="1"
+                    value={item.qty}
+                    onChange={(e) => updateQuantity(item.id, Number(e.target.value))}
+                    style={styles.qtyInput}
+                    disabled={updatingItems.has(item.id)}
+                  />
+                  <button
+                    onClick={() => updateQuantity(item.id, item.qty + 1)}
+                    style={styles.qtyBtn}
+                    disabled={updatingItems.has(item.id)}
+                  >
+                    +
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Price Column — Desktop ONLY (mobile already handled above) */}
+            {!isMobile && (
+              <div style={{ ...styles.priceCol, flex: '1', justifyContent: 'flex-end' }}>
+                {renderItemPrice(item)}
+              </div>
+            )}
+
+            {/* Action Column */}
+            <div
+              style={{
+                ...styles.actionCol,
+                flex: isMobile ? '0' : '0.5',
+                textAlign: 'center',
+                marginLeft: isMobile ? 'auto' : 'unset',
+                marginBottom: isMobile ? '8px' : '0',
+              }}
+            >
               <button
-                onClick={() => updateQuantity(item.id, item.qty - 1)}
-                style={styles.qtyBtn}
+                onClick={() => removeFromCart(item.id)}
+                style={{
+                  ...styles.removeBtn,
+                  fontSize: isMobile ? '15px' : '14px',
+                  marginLeft: isMobile ? '8px' : '0',
+                }}
                 disabled={updatingItems.has(item.id)}
-              >-</button>
-              <input
-                type="number"
-                min="1"
-                value={item.qty}
-                onChange={(e) => updateQuantity(item.id, Number(e.target.value))}
-                style={styles.qtyInput}
-                disabled={updatingItems.has(item.id)}
-              />
-              <button
-                onClick={() => updateQuantity(item.id, item.qty + 1)}
-                style={styles.qtyBtn}
-                disabled={updatingItems.has(item.id)}
-              >+</button>
+              >
+                🗑️
+              </button>
             </div>
           </div>
-          
-          {/* Price Column */}
-          <div style={{ ...styles.priceCol, flex: '1', justifyContent: 'flex-end' }}>
-            {renderItemPrice(item)}
-          </div>
-          
-          {/* Action Column */}
-          <div style={{ ...styles.actionCol, flex: '0.5', textAlign: 'center' }}>
-            <button
-              onClick={() => removeFromCart(item.id)}
-              style={styles.removeBtn}
-              disabled={updatingItems.has(item.id)}
-            >🗑️</button>
-          </div>
-        </div>
-      ))}
-    </div>
-    
-    <div style={styles.orderSummary}>
-      <div style={styles.summaryHeader}>
-        <h2 style={styles.summaryTitle}>Your Order</h2>
-        <span style={styles.itemCount}>({cartItems.length} Item{cartItems.length !== 1 ? 's' : ''})</span>
+        ))}
       </div>
-      <div style={styles.summaryContent}>
-        {getTotal() > 0 && getTotalDiscount() > 0 && (
-          <>
-            <div style={styles.summaryRow}>
-              <span>Original Price</span>
-              <span style={styles.originalTotal}>₹{getOriginalTotal().toLocaleString('en-IN')}</span>
-            </div>
-            <div style={styles.summaryRowDiscount}>
-              <span>Discount</span>
-              <span style={styles.discountAmount}>-₹{getTotalDiscount().toLocaleString('en-IN')}</span>
-            </div>
-          </>
-        )}
-        <div style={styles.summaryRow}>
-          <span>Subtotal</span>
-          <span>₹{getTotal().toLocaleString('en-IN')}</span>
+
+      {/* Order Summary */}
+      <div style={styles.orderSummary}>
+        <div style={styles.summaryHeader}>
+          <h2 style={styles.summaryTitle}>Your Order</h2>
+          <span style={styles.itemCount}>
+            ({cartItems.length} Item{cartItems.length !== 1 ? 's' : ''})
+          </span>
         </div>
-        <div style={styles.summaryRow}>
-          <span>Shipping</span>
-          <span>FREE</span>
-        </div>
-        <div style={styles.summaryRowTotal}>
-          <strong>Total Amount</strong>
-          <strong style={{ color: '#D4AF37' }}>₹{getTotal().toLocaleString('en-IN')}</strong>
-        </div>
-      </div>
-      
-      {/* Delivery Options */}
-      <div style={styles.deliverySection}>
-        <h3 style={styles.deliveryTitle}>Select Delivery Option</h3>
-        <div style={styles.deliveryOptions}>
-          <div
-            style={{
-              ...styles.deliveryOption,
-              ...(customerInfo.deliveryOption === 'delivery' ? styles.deliveryOptionSelected : {})
-            }}
-            onClick={() => handleDeliveryOptionChange('delivery')}
-          >
-            <div style={styles.deliveryIcon}>🚚</div>
-            <div style={styles.deliveryText}>
-              <div style={styles.deliveryLabel}>Home Delivery</div>
-              <div style={styles.deliveryDesc}>Get it delivered to your doorstep</div>
-            </div>
-            <div style={styles.radioCircle}>
-              {customerInfo.deliveryOption === 'delivery' && <div style={styles.radioInner} />}
-            </div>
+        <div style={styles.summaryContent}>
+          {getTotal() > 0 && getTotalDiscount() > 0 && (
+            <>
+              <div style={styles.summaryRow}>
+                <span>Original Price</span>
+                <span style={styles.originalTotal}>₹{getOriginalTotal().toLocaleString('en-IN')}</span>
+              </div>
+              <div style={styles.summaryRowDiscount}>
+                <span>Discount</span>
+                <span style={styles.discountAmount}>-₹{getTotalDiscount().toLocaleString('en-IN')}</span>
+              </div>
+            </>
+          )}
+          <div style={styles.summaryRow}>
+            <span>Subtotal</span>
+            <span>₹{getTotal().toLocaleString('en-IN')}</span>
           </div>
-          <div
-            style={{
-              ...styles.deliveryOption,
-              ...(customerInfo.deliveryOption === 'pickup' ? styles.deliveryOptionSelected : {})
-            }}
-            onClick={() => handleDeliveryOptionChange('pickup')}
-          >
-            <div style={styles.deliveryIcon}>🏪</div>
-            <div style={styles.deliveryText}>
-              <div style={styles.deliveryLabel}>Store Pickup</div>
-              <div style={styles.deliveryDesc}>Pick up from our store</div>
-            </div>
-            <div style={styles.radioCircle}>
-              {customerInfo.deliveryOption === 'pickup' && <div style={styles.radioInner} />}
-            </div>
+          <div style={styles.summaryRow}>
+            <span>Shipping</span>
+            <span>FREE</span>
           </div>
+         <div style={styles.summaryRowTotal}>
+           <strong>Total Amount</strong> 
+           <strong style={{ color: '#D4AF37' }}>₹{getTotal().toLocaleString('en-IN')}</strong>
+            </div>
         </div>
-      </div>
-      
-      {/* Buttons with same width */}
-      <div style={styles.summaryButtons}>
-        <button
-          onClick={() => setStep(2)}
-          style={styles.checkoutBtn}
-          disabled={cartItems.length === 0}
-        >
-          CHECKOUT
-        </button>
-        <button
-          onClick={() => navigate('/')}
-          style={styles.continueShoppingBtn}
-        >
-          ← Continue Shopping
-        </button>
+        {/* Delivery Options */}
+         <div style={styles.deliverySection}>
+           <h3 style={styles.deliveryTitle}>Select Delivery Option</h3> 
+           <div style={styles.deliveryOptions}>
+             <div style={{ ...styles.deliveryOption, ...(customerInfo.deliveryOption === 'delivery' ? styles.deliveryOptionSelected : {}) }} 
+             onClick={() => handleDeliveryOptionChange('delivery')} >
+               <div style={styles.deliveryIcon}>🚚</div> 
+               <div style={styles.deliveryText}> <div style={styles.deliveryLabel}>Home Delivery</div> 
+               <div style={styles.deliveryDesc}>Get it delivered to your doorstep</div>
+                </div> <div style={styles.radioCircle}> {customerInfo.deliveryOption === 'delivery' && <div style={styles.radioInner} />}
+                 </div> </div> <div style={{ ...styles.deliveryOption, ...(customerInfo.deliveryOption === 'pickup' ? styles.deliveryOptionSelected : {}) }} onClick={() => handleDeliveryOptionChange('pickup')} > 
+                  <div style={styles.deliveryIcon}>🏪</div>
+                   <div style={styles.deliveryText}> <div style={styles.deliveryLabel}>Store Pickup</div> <div style={styles.deliveryDesc}>Pick up from our store</div> </div> <div style={styles.radioCircle}> {customerInfo.deliveryOption === 'pickup' && <div style={styles.radioInner} />} </div> </div> </div> </div> {/* Buttons with same width */} <div style={styles.summaryButtons}> <button onClick={() => setStep(2)} style={styles.checkoutBtn} disabled={cartItems.length === 0} > CHECKOUT </button> <button onClick={() => navigate('/')} style={styles.continueShoppingBtn} > ← Continue Shopping </button> </div>
+       
       </div>
     </div>
-  </div>
-);
+  );
 
   const renderCustomerDetailsStep = () => (
     <div style={styles.formContainer}>
       <div style={styles.formContent}>
         <h2 style={styles.formMainTitle}>Fill Your Details</h2>
+        
+        {/* Display general error message */}
+        {error && (
+          <div style={styles.errorContainer}>
+            <p style={styles.errorText}>{error}</p>
+          </div>
+        )}
+        
         <form onSubmit={handlePlaceOrder}>
           {/* Two-column layout: side-by-side on desktop, stacked on mobile */}
           <div style={{
@@ -571,9 +686,15 @@ const renderCartStep = () => (
                       value={customerInfo.firstName}
                       onChange={handleInputChange}
                       placeholder="Enter your first name"
-                      style={styles.input}
+                      style={{
+                        ...styles.input,
+                        ...(fieldErrors.firstName ? styles.inputError : {})
+                      }}
                       required
                     />
+                    {fieldErrors.firstName && (
+                      <p style={styles.fieldError}>{fieldErrors.firstName}</p>
+                    )}
                   </div>
                   <div style={styles.formGroup}>
                     <label style={styles.label}>Last Name</label>
@@ -598,10 +719,16 @@ const renderCartStep = () => (
                       value={customerInfo.contactNumber}
                       onChange={handleInputChange}
                       placeholder="Enter 10-digit mobile number"
-                      style={styles.input}
+                      style={{
+                        ...styles.input,
+                        ...(fieldErrors.contactNumber ? styles.inputError : {})
+                      }}
                       maxLength="10"
                       required
                     />
+                    {fieldErrors.contactNumber && (
+                      <p style={styles.fieldError}>{fieldErrors.contactNumber}</p>
+                    )}
                   </div>
                   <div style={styles.formGroup}>
                     <label style={styles.label}>
@@ -613,10 +740,16 @@ const renderCartStep = () => (
                       value={customerInfo.whatsappNumber}
                       onChange={handleInputChange}
                       placeholder="Enter 10-digit WhatsApp number"
-                      style={styles.input}
+                      style={{
+                        ...styles.input,
+                        ...(fieldErrors.whatsappNumber ? styles.inputError : {})
+                      }}
                       maxLength="10"
                       required
                     />
+                    {fieldErrors.whatsappNumber && (
+                      <p style={styles.fieldError}>{fieldErrors.whatsappNumber}</p>
+                    )}
                   </div>
                 </div>
                 <div style={styles.checkboxGroup}>
@@ -656,9 +789,15 @@ const renderCartStep = () => (
                     value={customerInfo.address}
                     onChange={handleInputChange}
                     placeholder="Enter your (House/Flat No., Building Name)"
-                    style={styles.input}
+                    style={{
+                      ...styles.input,
+                      ...(fieldErrors.address ? styles.inputError : {})
+                    }}
                     required
                   />
+                  {fieldErrors.address && (
+                    <p style={styles.fieldError}>{fieldErrors.address}</p>
+                  )}
                 </div>
                 <div style={styles.formRow}>
                   <div style={styles.formGroup}>
@@ -671,9 +810,15 @@ const renderCartStep = () => (
                       value={customerInfo.city}
                       onChange={handleInputChange}
                       placeholder="City"
-                      style={styles.input}
+                      style={{
+                        ...styles.input,
+                        ...(fieldErrors.city ? styles.inputError : {})
+                      }}
                       required
                     />
+                    {fieldErrors.city && (
+                      <p style={styles.fieldError}>{fieldErrors.city}</p>
+                    )}
                   </div>
                   <div style={styles.formGroup}>
                     <label style={styles.label}>
@@ -685,9 +830,15 @@ const renderCartStep = () => (
                       value={customerInfo.district}
                       onChange={handleInputChange}
                       placeholder="Enter district"
-                      style={styles.input}
+                      style={{
+                        ...styles.input,
+                        ...(fieldErrors.district ? styles.inputError : {})
+                      }}
                       required
                     />
+                    {fieldErrors.district && (
+                      <p style={styles.fieldError}>{fieldErrors.district}</p>
+                    )}
                   </div>
                 </div>
                 <div style={styles.formRow}>
@@ -701,9 +852,15 @@ const renderCartStep = () => (
                       value={customerInfo.state}
                       onChange={handleInputChange}
                       placeholder="State"
-                      style={styles.input}
+                      style={{
+                        ...styles.input,
+                        ...(fieldErrors.state ? styles.inputError : {})
+                      }}
                       required
                     />
+                    {fieldErrors.state && (
+                      <p style={styles.fieldError}>{fieldErrors.state}</p>
+                    )}
                   </div>
                   <div style={styles.formGroup}>
                     <label style={styles.label}>
@@ -715,10 +872,16 @@ const renderCartStep = () => (
                       value={customerInfo.pinCode}
                       onChange={handleInputChange}
                       placeholder="PIN Code"
-                      style={styles.input}
+                      style={{
+                        ...styles.input,
+                        ...(fieldErrors.pinCode ? styles.inputError : {})
+                      }}
                       maxLength="6"
                       required
                     />
+                    {fieldErrors.pinCode && (
+                      <p style={styles.fieldError}>{fieldErrors.pinCode}</p>
+                    )}
                   </div>
                 </div>
               </div>
@@ -758,7 +921,7 @@ const renderCartStep = () => (
               }}
               disabled={submitting}
             >
-              {submitting ? "Placing Order..." : `Place Order - ₹${getTotal().toLocaleString('en-IN')}`}
+              {submitting ? "Placing Order..." : `Place Order  ₹${getTotal().toLocaleString('en-IN')}`}
             </button>
           </div>
         </form>
@@ -846,43 +1009,40 @@ const renderCartStep = () => (
   );
 
   // === RENDER ERROR MODAL ===
-const renderErrorModal = () => {
-  if (!showErrorModal) return null;
+  const renderErrorModal = () => {
+    if (!showErrorModal) return null;
 
-  return (
-    <div style={styles.modalOverlay}>
-      <div style={styles.errorModalContent}>
-        
-        {/* HEADER */}
-  <div style={styles.errorModalHeader}>
-          <span style={styles.headerTitle}>Warning!</span>
-          <button style={styles.closeBtn} onClick={() => setShowErrorModal(false)}>✖</button>
+    return (
+      <div style={styles.modalOverlay}>
+        <div style={styles.errorModalContent}>
+          
+          {/* HEADER */}
+          <div style={styles.errorModalHeader}>
+            <span style={styles.headerTitle}>Warning!</span>
+            <button style={styles.closeBtn} onClick={() => setShowErrorModal(false)}>✖</button>
+          </div>
+
+          {/* BODY */}
+          <div style={styles.errorModalBody}>
+            {/* Red Error Icon */}
+            <div style={styles.errorIcon}>✕</div>
+
+            <p style={styles.errorMessage}>
+              Please accept the Terms and Conditions
+            </p>
+
+          </div>
+
+          {/* FOOTER */}
+          <div style={styles.errorModalFooter}>
+            <button style={styles.okBtn} onClick={() => setShowErrorModal(false)}>OK</button>
+            <button style={styles.cancelBtn} onClick={() => setShowErrorModal(false)}>Cancel</button>
+          </div>
+
         </div>
-
-        {/* BODY */}
-        <div style={styles.errorModalBody}>
-          {/* Red Error Icon */}
-         <div style={styles.errorIcon}>✕</div>
-
-
-          <p style={styles.errorMessage}>
-  Please accept the Terms and Conditions
-</p>
-
-        </div>
-
-        {/* FOOTER */}
-        <div style={styles.errorModalFooter}>
-          <button style={styles.okBtn} onClick={() => setShowErrorModal(false)}>OK</button>
-          <button style={styles.cancelBtn} onClick={() => setShowErrorModal(false)}>Cancel</button>
-        </div>
-
       </div>
-    </div>
-  );
-};
-
-
+    );
+  };
 
   const renderTermsModal = () => {
     if (!showTermsModal) return null;
@@ -943,9 +1103,7 @@ const renderErrorModal = () => {
     );
   };
 
-  // Helper functions for discount
-  const getOriginalTotal = () => cartItems.reduce((sum, item) => sum + (item.originalPrice * item.qty), 0);
-  const getTotalDiscount = () => getOriginalTotal() - getTotal();
+  // Helper function for item price display
   const renderItemPrice = (item) => {
     const hasDiscount = item.discountPercentage > 0;
     return (
@@ -1015,8 +1173,7 @@ const renderErrorModal = () => {
       <Footer />
       {renderTermsModal()}
       {renderErrorModal()}
-       {renderLoginModal()} 
-       {/* Render the new centered error modal */}
+      {renderLoginModal()}
     </>
   );
 };
@@ -1024,137 +1181,135 @@ const renderErrorModal = () => {
 // ✅ Updated Styles (added error modal styles)
 const styles = {
   // ADD THESE STYLES TO YOUR EXISTING STYLES OBJECT
-// Add these styles to your existing styles object
-popupOverlay: {
-  position: 'fixed',
-  top: 0,
-  left: 0,
-  right: 0,
-  bottom: 0,
-  backgroundColor: 'rgba(0, 0, 0, 0.6)',
-  display: 'flex',
-  justifyContent: 'center',
-  alignItems: 'center',
-  zIndex: 1000,
-  padding: '20px',
-},
-popupContent: {
-  backgroundColor: 'white',
-  padding: '40px 30px',
-  borderRadius: '12px',
-  boxShadow: '0 10px 30px rgba(0, 0, 0, 0.3)',
-  textAlign: 'center',
-  maxWidth: '380px',
-  width: '100%',
-  border: '1px solid #e0e0e0',
-},
-mobilePopupContent: {
-  backgroundColor: 'white',
-  padding: '30px 20px',
-  borderRadius: '12px',
-  boxShadow: '0 10px 30px rgba(0, 0, 0, 0.3)',
-  textAlign: 'center',
-  width: '100%',
-  maxWidth: '320px',
-  border: '1px solid #e0e0e0',
-},
-popupTitle: {
-  fontSize: '22px',
-  fontWeight: 'bold',
-  marginBottom: '15px',
-  color: '#333',
-  fontFamily: 'Arial, sans-serif',
-},
-mobilePopupTitle: {
-  fontSize: '20px',
-  fontWeight: 'bold',
-  marginBottom: '12px',
-  color: '#333',
-  fontFamily: 'Arial, sans-serif',
-},
-popupMessage: {
-  fontSize: '16px',
-  color: '#666',
-  marginBottom: '30px',
-  lineHeight: '1.5',
-  fontFamily: 'Arial, sans-serif',
-},
-mobilePopupMessage: {
-  fontSize: '14px',
-  color: '#666',
-  marginBottom: '25px',
-  lineHeight: '1.4',
-  fontFamily: 'Arial, sans-serif',
-},
-popupButtons: {
-  display: 'flex',
-  flexDirection: 'column',
-  gap: '12px',
-  justifyContent: 'center',
-},
-mobilePopupButtons: {
-  display: 'flex',
-  flexDirection: 'column',
-  gap: '10px',
-  justifyContent: 'center',
-},
-loginButton: {
-  padding: '14px 24px',
-  backgroundColor: 'rgb(212, 175, 55)',
-  color: 'white',
-  border: 'none',
-  borderRadius: '6px',
-  cursor: 'pointer',
-  fontWeight: '600',
-  fontSize: '15px',
-  width: '100%',
-  fontFamily: 'Arial, sans-serif',
-  letterSpacing: '0.5px',
-},
-mobileLoginButton: {
-  padding: '12px 20px',
-  backgroundColor: 'rgb(212, 175, 55)',
-  color: 'white',
-  border: 'none',
-  borderRadius: '6px',
-  cursor: 'pointer',
-  fontWeight: '600',
-  fontSize: '14px',
-  width: '100%',
-  fontFamily: 'Arial, sans-serif',
-},
-cancelButton: {
-  padding: '14px 24px',
-  backgroundColor: 'transparent',
-  color: '#666',
-  border: '1px solid #ddd',
-  borderRadius: '6px',
-  cursor: 'pointer',
-  fontWeight: '600',
-  fontSize: '15px',
-  width: '100%',
-  fontFamily: 'Arial, sans-serif',
-  letterSpacing: '0.5px',
-},
-mobileCancelButton: {
-  padding: '12px 20px',
-  backgroundColor: 'transparent',
-  color: '#666',
-  border: '1px solid #ddd',
-  borderRadius: '6px',
-  cursor: 'pointer',
-  fontWeight: '600',
-  fontSize: '14px',
-  width: '100%',
-  fontFamily: 'Arial, sans-serif',
-},
+  popupOverlay: {
+    position: 'fixed',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0, 0, 0, 0.6)',
+    display: 'flex',
+    justifyContent: 'center',
+    alignItems: 'center',
+    zIndex: 1000,
+    padding: '20px',
+  },
+  popupContent: {
+    backgroundColor: 'white',
+    padding: '40px 30px',
+    borderRadius: '12px',
+    boxShadow: '0 10px 30px rgba(0, 0, 0, 0.3)',
+    textAlign: 'center',
+    maxWidth: '380px',
+    width: '100%',
+    border: '1px solid #e0e0e0',
+  },
+  mobilePopupContent: {
+    backgroundColor: 'white',
+    padding: '30px 20px',
+    borderRadius: '12px',
+    boxShadow: '0 10px 30px rgba(0, 0, 0, 0.3)',
+    textAlign: 'center',
+    width: '100%',
+    maxWidth: '320px',
+    border: '1px solid #e0e0e0',
+  },
+  popupTitle: {
+    fontSize: '22px',
+    fontWeight: 'bold',
+    marginBottom: '15px',
+    color: '#333',
+    fontFamily: 'Arial, sans-serif',
+  },
+  mobilePopupTitle: {
+    fontSize: '20px',
+    fontWeight: 'bold',
+    marginBottom: '12px',
+    color: '#333',
+    fontFamily: 'Arial, sans-serif',
+  },
+  popupMessage: {
+    fontSize: '16px',
+    color: '#666',
+    marginBottom: '30px',
+    lineHeight: '1.5',
+    fontFamily: 'Arial, sans-serif',
+  },
+  mobilePopupMessage: {
+    fontSize: '14px',
+    color: '#666',
+    marginBottom: '25px',
+    lineHeight: '1.4',
+    fontFamily: 'Arial, sans-serif',
+  },
+  popupButtons: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '12px',
+    justifyContent: 'center',
+  },
+  mobilePopupButtons: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '10px',
+    justifyContent: 'center',
+  },
+  loginButton: {
+    padding: '14px 24px',
+    backgroundColor: 'rgb(212, 175, 55)',
+    color: 'white',
+    border: 'none',
+    borderRadius: '6px',
+    cursor: 'pointer',
+    fontWeight: '600',
+    fontSize: '15px',
+    width: '100%',
+    fontFamily: 'Arial, sans-serif',
+    letterSpacing: '0.5px',
+  },
+  mobileLoginButton: {
+    padding: '12px 20px',
+    backgroundColor: 'rgb(212, 175, 55)',
+    color: 'white',
+    border: 'none',
+    borderRadius: '6px',
+    cursor: 'pointer',
+    fontWeight: '600',
+    fontSize: '14px',
+    width: '100%',
+    fontFamily: 'Arial, sans-serif',
+  },
+  cancelButton: {
+    padding: '14px 24px',
+    backgroundColor: 'transparent',
+    color: '#666',
+    border: '1px solid #ddd',
+    borderRadius: '6px',
+    cursor: 'pointer',
+    fontWeight: '600',
+    fontSize: '15px',
+    width: '100%',
+    fontFamily: 'Arial, sans-serif',
+    letterSpacing: '0.5px',
+  },
+  mobileCancelButton: {
+    padding: '12px 20px',
+    backgroundColor: 'transparent',
+    color: '#666',
+    border: '1px solid #ddd',
+    borderRadius: '6px',
+    cursor: 'pointer',
+    fontWeight: '600',
+    fontSize: '14px',
+    width: '100%',
+    fontFamily: 'Arial, sans-serif',
+  },
   twoColumnLayout: {
     display: 'flex',
     gap: '25px',
     marginBottom: '20px',
     width: '100%',
     boxSizing: 'border-box',
-    // 👇 Responsive: Stack columns vertically on mobile
   },
   column: {
     flex: 1,
@@ -1189,20 +1344,33 @@ mobileCancelButton: {
     fontSize: '18px',
     color: '#666',
   },
+  // Error styles
   errorContainer: {
     textAlign: 'center',
-    padding: '20px',
-    backgroundColor: '#fff',
+    padding: '12px 20px',
+    backgroundColor: '#fff5f5',
     borderRadius: '8px',
     boxShadow: '0 2px 8px rgba(0,0,0,0.06)',
-    maxWidth: '500px',
+    maxWidth: '800px',
     margin: '0 auto 20px',
     boxSizing: 'border-box',
+    border: '1px solid #feb2b2',
   },
   errorText: {
-    fontSize: '16px',
-    color: '#f44336',
+    fontSize: '14px',
+    color: '#c53030',
     margin: 0,
+    fontWeight: '500',
+  },
+  fieldError: {
+    fontSize: '12px',
+    color: '#c53030',
+    margin: '4px 0 0 0',
+    fontWeight: '500',
+  },
+  inputError: {
+    borderColor: '#fc8181',
+    backgroundColor: '#fff5f5',
   },
   content: {
     display: "flex",
@@ -1212,10 +1380,8 @@ mobileCancelButton: {
     marginBottom: "30px",
     width: '100%',
     boxSizing: 'border-box',
-    // ALWAYS horizontal layout - same row for both desktop and mobile
     flexDirection: 'row',
   },
-  // Add this to your styles object
   summaryButtons: {
     display: 'flex',
     flexDirection: 'column',
@@ -1223,7 +1389,6 @@ mobileCancelButton: {
     width: '100%',
     marginTop: '15px',
   },
-  // Progress Steps Styles
   progressSteps: {
     display: 'flex',
     alignItems: 'center',
@@ -1294,9 +1459,9 @@ mobileCancelButton: {
     gap: '10px',
     width: '100%',
     boxSizing: 'border-box',
-    flexDirection: 'row', // Always horizontal
+    flexDirection: 'row',
     '@media (max-width: 480px)': {
-      flexDirection: 'column', // Stack only on very small screens
+      flexDirection: 'column',
     }
   },
   deliveryOption: {
@@ -1550,7 +1715,6 @@ mobileCancelButton: {
     boxSizing: 'border-box',
     wordBreak: 'break-word',
     overflow: 'hidden',
-    // Add responsive padding for mobile
     '@media (max-width: 768px)': {
       padding: '20px 15px',
     }
@@ -1564,7 +1728,7 @@ mobileCancelButton: {
   },
   confirmationContinueBtn: {
     padding: '12px 30px',
-    backgroundColor: '#4CAF50', // Green color
+    backgroundColor: '#4CAF50',
     color: '#fff',
     border: 'none',
     borderRadius: '6px',
@@ -1575,7 +1739,7 @@ mobileCancelButton: {
     textAlign: 'center',
     minWidth: '200px',
     '&:hover': {
-      backgroundColor: '#45a049', // Darker green on hover
+      backgroundColor: '#45a049',
     },
     '@media (max-width: 768px)': {
       padding: '10px 25px',
@@ -1592,7 +1756,6 @@ mobileCancelButton: {
     boxShadow: "0 2px 10px rgba(0,0,0,0.06)",
     boxSizing: 'border-box',
     width: '100%',
-    // Mobile: Adjust sizing for smaller screens but keep in same row
     '@media (max-width: 768px)': {
       flex: "1.5",
       padding: "12px",
@@ -1608,7 +1771,7 @@ mobileCancelButton: {
     fontWeight: "600",
     color: "#222",
     '@media (max-width: 768px)': {
-      display: "none", // Hide header on mobile to save space
+      display: "none",
     }
   },
   headerCol: {
@@ -1622,7 +1785,6 @@ mobileCancelButton: {
     borderBottom: "1px solid #f0e8d5",
     flexWrap: 'wrap',
     gap: '8px',
-    // Mobile: Stack items vertically for better readability
     '@media (max-width: 768px)': {
       flexDirection: 'column',
       alignItems: 'flex-start',
@@ -1825,13 +1987,11 @@ mobileCancelButton: {
     boxShadow: "0 2px 10px rgba(0,0,0,0.06)",
     boxSizing: 'border-box',
     width: '100%',
-    // Mobile: Adjust sizing for smaller screens but keep in same row
     '@media (max-width: 768px)': {
       flex: "1",
       padding: "12px",
       minWidth: "200px",
     },
-    // Desktop: Sticky behavior
     '@media (min-width: 1024px)': {
       position: 'sticky',
       top: '20px',
@@ -1892,8 +2052,8 @@ mobileCancelButton: {
     flex: 1,
     maxWidth: '220px',
     '@media (max-width: 768px)': {
-      fontSize: '13px', // Decrease font size for mobile
-      padding: '10px 16px', // Slightly reduce padding for mobile
+      fontSize: '13px',
+      padding: '10px 16px',
     }
   },
   emptyCart: {
@@ -2014,115 +2174,95 @@ mobileCancelButton: {
     border: '1px solid #eee',
     boxSizing: 'border-box',
   },
-
-errorModalContent: {
-  width: "420px",
-  backgroundColor: "#fff",
-  borderRadius: "14px",
-  overflow: "hidden",
-  boxShadow: "0 10px 25px rgba(0,0,0,0.25)",
-  border: "1px solid #e0e0e0",
-},
-
-errorModalHeader: {
-  background: "linear-gradient(to bottom, #ffb8b8, #ff6b6b)",
-  padding: "12px 18px",
-  display: "flex",
-  justifyContent: "space-between",
-  alignItems: "center",
-  color: "#ffffff",
-  fontWeight: 700,
-  fontSize: "17px",
-  letterSpacing: "0.3px",
-  borderBottom: "1px solid #e55a5a",
-},
-
-headerTitle: {
-  margin: 0,
-},
-
-closeBtn: {
-  background: "transparent",
-  border: "none",
-  fontSize: "18px",
-  color: "#fff",
-  cursor: "pointer",
-  transition: "opacity 0.2s",
-},
-closeBtnHover: {
-  opacity: 0.7,
-},
-
-errorModalBody: {
-  display: "flex",
-  alignItems: "center",
-  gap: "18px",
-  padding: "22px 20px",
-  justifyContent: "center",
-  textAlign: "center",
-},
-
-errorIcon: {
-  width: "42px",
-  height: "42px",
-  backgroundColor: "#ff4b4b",
-  borderRadius: "50%",
-  color: "#fff",
-  fontSize: "20px",
-  display: "flex",
-  justifyContent: "center",
-  alignItems: "center",
-  boxShadow: "0 3px 8px rgba(255, 75, 75, 0.4)",
-},
-
-errorMessage: {
-  fontSize: "16px",
-  color: "#333",
-  fontWeight: 500,
-  margin: 0,
-  lineHeight: "1.5",
-},
-
-errorModalFooter: {
-  padding: "16px",
-  display: "flex",
-  justifyContent: "center",
-  gap: "15px",
-  backgroundColor: "#f7f7f7",
-  borderTop: "1px solid #e6e6e6",
-},
-
-okBtn: {
-  padding: "8px 28px",
-  backgroundColor: "#ff4b4b",
-  color: "#fff",
-  border: "1px solid #d63434",
-  borderRadius: "6px",
-  cursor: "pointer",
-  fontSize: "15px",
-  fontWeight: "600",
-  transition: "0.2s",
-  boxShadow: "0px 3px 10px rgba(255, 75, 75, 0.3)",
-},
-okBtnHover: {
-  backgroundColor: "#d63434",
-},
-
-cancelBtn: {
-  padding: "8px 28px",
-  backgroundColor: "#6c757d",
-  color: "#fff",
-  border: "1px solid #545b62",
-  borderRadius: "6px",
-  cursor: "pointer",
-  fontSize: "15px",
-  fontWeight: "600",
-  transition: "0.2s",
-},
-cancelBtnHover: {
-  backgroundColor: "#545b62",
-},
-
+  errorModalContent: {
+    width: "420px",
+    backgroundColor: "#fff",
+    borderRadius: "14px",
+    overflow: "hidden",
+    boxShadow: "0 10px 25px rgba(0,0,0,0.25)",
+    border: "1px solid #e0e0e0",
+  },
+  errorModalHeader: {
+    background: "linear-gradient(to bottom, #ffb8b8, #ff6b6b)",
+    padding: "12px 18px",
+    display: "flex",
+    justifyContent: "space-between",
+    alignItems: "center",
+    color: "#ffffff",
+    fontWeight: 700,
+    fontSize: "17px",
+    letterSpacing: "0.3px",
+    borderBottom: "1px solid #e55a5a",
+  },
+  headerTitle: {
+    margin: 0,
+  },
+  closeBtn: {
+    background: "transparent",
+    border: "none",
+    fontSize: "18px",
+    color: "#fff",
+    cursor: "pointer",
+    transition: "opacity 0.2s",
+  },
+  errorModalBody: {
+    display: "flex",
+    alignItems: "center",
+    gap: "18px",
+    padding: "22px 20px",
+    justifyContent: "center",
+    textAlign: "center",
+  },
+  errorIcon: {
+    width: "42px",
+    height: "42px",
+    backgroundColor: "#ff4b4b",
+    borderRadius: "50%",
+    color: "#fff",
+    fontSize: "20px",
+    display: "flex",
+    justifyContent: "center",
+    alignItems: "center",
+    boxShadow: "0 3px 8px rgba(255, 75, 75, 0.4)",
+  },
+  errorMessage: {
+    fontSize: "16px",
+    color: "#333",
+    fontWeight: 500,
+    margin: 0,
+    lineHeight: "1.5",
+  },
+  errorModalFooter: {
+    padding: "16px",
+    display: "flex",
+    justifyContent: "center",
+    gap: "15px",
+    backgroundColor: "#f7f7f7",
+    borderTop: "1px solid #e6e6e6",
+  },
+  okBtn: {
+    padding: "8px 28px",
+    backgroundColor: "#ff4b4b",
+    color: "#fff",
+    border: "1px solid #d63434",
+    borderRadius: "6px",
+    cursor: "pointer",
+    fontSize: "15px",
+    fontWeight: "600",
+    transition: "0.2s",
+    boxShadow: "0px 3px 10px rgba(255, 75, 75, 0.3)",
+  },
+  cancelBtn: {
+    padding: "8px 28px",
+    backgroundColor: "#6c757d",
+    color: "#fff",
+    border: "1px solid #545b62",
+    borderRadius: "6px",
+    cursor: "pointer",
+    fontSize: "15px",
+    fontWeight: "600",
+    transition: "0.2s",
+  },
 };
 
 export default Checkout;
