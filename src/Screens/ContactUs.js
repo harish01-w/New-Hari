@@ -18,7 +18,7 @@ const ContactUs = () => {
   const [sameNumber, setSameNumber] = useState(false);
   const [loading, setLoading] = useState(false);
   const [modal, setModal] = useState({ show: false, message: '', type: '' }); // 👈 Modal state
-  
+  const [contactError, setContactError] = useState('');
   // Detect mobile view (< 768px)
   const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
 
@@ -30,17 +30,28 @@ const ContactUs = () => {
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
-  // Handle form input changes
   const handleInputChange = (e) => {
-    const { name, value } = e.target;
-    setFormData(prev => ({
-      ...prev,
-      [name]: value
-    }));
-    if (sameNumber && name === 'contactNumber') {
-      setFormData(prev => ({ ...prev, whatsappNumber: value }));
+  const { name, value } = e.target;
+  
+  // Validate contact number if it's the contactNumber field
+  if (name === 'contactNumber') {
+    const trimmedValue = value.trim();
+    if (trimmedValue && trimmedValue.length !== 10) {
+      setContactError('Number must be exactly 10 digits.');
+    } else {
+      setContactError('');
     }
-  };
+  }
+
+  setFormData(prev => ({
+    ...prev,
+    [name]: value
+  }));
+  
+  if (sameNumber && name === 'contactNumber') {
+    setFormData(prev => ({ ...prev, whatsappNumber: value }));
+  }
+};
 
   const handleSameNumberChange = (e) => {
     const isChecked = e.target.checked;
@@ -53,54 +64,61 @@ const ContactUs = () => {
   };
 
   const handleSubmit = async (e) => {
-    e.preventDefault();
-    if (!formData.name?.trim() || !formData.email?.trim() || !formData.contactNumber?.trim() || !formData.message?.trim()) {
-      showNotification('Please fill in all required fields', 'error');
-      return;
-    }
-    if (!formData.whatsappNumber?.trim()) {
-      showNotification('Please provide WhatsApp number', 'error');
-      return;
-    }
+  e.preventDefault();
 
-    try {
-      setLoading(true);
-      const contactData = {
-        FullName: formData.name.trim(),
-        Email: formData.email.trim(),
-        ContactNumber: formData.contactNumber.trim(),
-        WhatsAppNumber: formData.whatsappNumber.trim(),
-        Message: formData.message.trim(),
-        CompanyId: "1"
-      };
+  // Check for contact number error first
+  if (contactError) {
+    showNotification('Please fix the contact number error.', 'error');
+    return;
+  }
 
-      const response = await axios.post(
-        `${API_BASE_URL}api/Category/SendContactEmail`,
-        new URLSearchParams(contactData),
-        {
-          headers: { 'Content-Type': 'application/x-www-form-urlencoded' }
-        }
-      );
+  if (!formData.name?.trim() || !formData.email?.trim() || !formData.contactNumber?.trim() || !formData.message?.trim()) {
+    showNotification('Please fill in all required fields', 'error');
+    return;
+  }
+  if (!formData.whatsappNumber?.trim()) {
+    showNotification('Please provide WhatsApp number', 'error');
+    return;
+  }
 
-      if (response.data.statusCode === 200) {
-        showNotification("Your message sent successfully!", 'success'); // 👈 This will trigger modal
-        setFormData({ name: "", email: "", contactNumber: "", whatsappNumber: "", message: "" });
-        setSameNumber(false);
-      } else {
-        showNotification(response.data.statusDesc || 'Failed to send message.', 'error');
+  try {
+    setLoading(true);
+    const contactData = {
+      FullName: formData.name.trim(),
+      Email: formData.email.trim(),
+      ContactNumber: formData.contactNumber.trim(),
+      WhatsAppNumber: formData.whatsappNumber.trim(),
+      Message: formData.message.trim(),
+      CompanyId: "1"
+    };
+
+    const response = await axios.post(
+      `${API_BASE_URL}api/Category/SendContactEmail`,
+      new URLSearchParams(contactData),
+      {
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' }
       }
+    );
 
-    } catch (error) {
-      console.error('Error:', error);
-      const msg = error.response?.data?.statusDesc || 
-                  error.response?.data?.StatusDesc || 
-                  error.message || 
-                  'Failed to send message. Please try again.';
-      showNotification(msg, 'error');
-    } finally {
-      setLoading(false);
+    if (response.data.statusCode === 200) {
+      showNotification("Your message sent successfully!", 'success');
+      setFormData({ name: "", email: "", contactNumber: "", whatsappNumber: "", message: "" });
+      setSameNumber(false);
+    } else {
+      showNotification(response.data.statusDesc || 'Failed to send message.', 'error');
     }
-  };
+
+  } catch (error) {
+    console.error('Error:', error);
+    const msg = error.response?.data?.statusDesc || 
+                error.response?.data?.StatusDesc || 
+                error.message || 
+                'Failed to send message. Please try again.';
+    showNotification(msg, 'error');
+  } finally {
+    setLoading(false);
+  }
+};
 
   // Show modal popup instead of notification bar
   const showNotification = (message, type) => {
@@ -261,19 +279,25 @@ const ContactUs = () => {
                   {/* Contact & WhatsApp */}
                   <div style={{ display: 'grid', gridTemplateColumns: formRowColumns, gap: '12px' }}>
                     <div style={styles.formGroup}>
-                      <label style={styles.label}>
-                        <FiPhone style={styles.inputIcon} /> Contact Number *
-                      </label>
-                      <input
-                        type="tel"
-                        name="contactNumber"
-                        value={formData.contactNumber}
-                        onChange={handleInputChange}
-                        style={styles.input}
-                        placeholder="Enter your contact number"
-                        required
-                      />
-                    </div>
+  <label style={styles.label}>
+    <FiPhone style={styles.inputIcon} /> Contact Number *
+  </label>
+  <input
+    type="tel"
+    name="contactNumber"
+    value={formData.contactNumber}
+    onChange={handleInputChange}
+    style={{
+      ...styles.input,
+      borderColor: contactError ? '#F44336' : '#e0e0e0'
+    }}
+    placeholder="Enter your contact number"
+    required
+  />
+  {contactError && (
+    <span style={styles.errorMessage}>{contactError}</span>
+  )}
+</div>
                     <div style={styles.formGroup}>
                       <label style={styles.label}>
                         <FiMessageSquare style={styles.inputIcon} /> WhatsApp Number *
@@ -459,6 +483,12 @@ const styles = {
     maxWidth: '500px',
     minHeight: '450px',
   },
+  errorMessage: {
+  fontSize: '12px',
+  color: '#F44336',
+  marginTop: '4px',
+  textAlign: 'left',
+},
   formTitle: {
     fontSize: '22px',
     fontWeight: '600',
