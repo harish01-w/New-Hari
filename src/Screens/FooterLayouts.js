@@ -96,7 +96,7 @@ const Footer = () => {
           </div>
           <div style={contactItem}>
             <FiMail style={contactIcon} />
-            <span style={contactText}>harisilks@yahhoo.co.in</span>
+            <span style={contactText}>harisilks@yahoo.co.in</span>
           </div>
           <div style={contactItem}>
             <FiClock style={contactIcon} />
@@ -131,7 +131,7 @@ const Footer = () => {
 
       <div style={bottomBar}>
         <p style={copyright}>
-          © {new Date().getFullYear()} Hari Silk Emporium. All rights reserved.
+          © {new Date().getFullYear()} Hari Silk. All rights reserved.
         </p>
         <p style={developer}>
           Designed with elegance • Developed by <a href="https://vivifysoft.in" target="_blank" rel="noreferrer" style={devLink}>VivifySoft</a>
