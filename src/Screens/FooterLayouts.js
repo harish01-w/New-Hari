@@ -110,7 +110,7 @@ const Footer = () => {
             <FaWhatsapp style={{...contactIcon, color: '#f1fd0eff'}} />
             <div style={whatsappContainer}>
               <div style={whatsappNumber} onClick={handleWhatsApp1}>
-                <span style={whatsappText}>+91 94432 23582 / +91 94875 26953</span>
+                <span style={whatsappText}>+91 9443223582 / +91 9487526953</span>
                 {/* <span style={whatsappLabel}>(Click to chat)</span> */}
               </div>
               {/* <div style={whatsappNumber} onClick={handleWhatsApp2}>
