@@ -357,17 +357,14 @@ const Header = () => {
 
   // Handle login button click
   const handleLoginButtonClick = async (e) => {
-    e.preventDefault();
-    console.log('Login button clicked');
-    
-    const authSuccess = await checkAuth();
-    if (authSuccess) {
-      navigate('http://harisilks.com/erp/');
-    } else {
-      navigate('http://harisilks.com/erp/');
-    }
-    closeMobileMenu();
-  };
+  e.preventDefault();
+  console.log('Login button clicked');
+  
+  const authSuccess = await checkAuth();
+  // Open in new tab
+  window.open('http://harisilks.com/erp/', '_blank');
+  closeMobileMenu();
+};
 
   // Handle login from popup
   const handleLogin = () => {
