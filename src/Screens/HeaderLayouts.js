@@ -362,9 +362,9 @@ const Header = () => {
     
     const authSuccess = await checkAuth();
     if (authSuccess) {
-      navigate('http://harisilks.com/ERP/Login');
+      navigate('http://harisilks.com/erp/');
     } else {
-      navigate('http://harisilks.com/ERP/Login');
+      navigate('http://harisilks.com/erp/');
     }
     closeMobileMenu();
   };
