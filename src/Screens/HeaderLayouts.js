@@ -362,7 +362,7 @@ const Header = () => {
   
   const authSuccess = await checkAuth();
   // Open in new tab
-  window.open('http://harisilks.com/erp/', '_blank');
+  window.open('http://harisilks-erp.in/login', '_blank');
   closeMobileMenu();
 };
 
