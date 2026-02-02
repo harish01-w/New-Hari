@@ -1,7 +1,19 @@
 // src/Screens/HeaderLayouts.js
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { FiMenu, FiX, FiShoppingBag, FiSearch, FiUser, FiHeart, FiChevronRight, FiMoreVertical } from "react-icons/fi";
+import { 
+  FiMenu, 
+  FiX, 
+  FiShoppingBag, 
+  FiSearch, 
+  FiUser, 
+  FiHeart, 
+  FiChevronRight, 
+  FiMoreVertical, 
+  FiExternalLink,
+  FiLock,
+  FiDatabase
+} from "react-icons/fi";
 import localforage from "localforage";
 import harisilkLogo from "../assets/Harisilklogo.png";
 
@@ -11,6 +23,8 @@ const Header = () => {
   const [popupMessage, setPopupMessage] = useState("");
   const [cartCount, setCartCount] = useState(0);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [showLoginDropdown, setShowLoginDropdown] = useState(false);
+  const loginDropdownRef = useRef(null);
 
   // Check authentication status
   useEffect(() => {
@@ -19,6 +33,20 @@ const Header = () => {
       setIsLoggedIn(!!token);
     };
     checkAuthStatus();
+  }, []);
+
+  // Close dropdown when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (loginDropdownRef.current && !loginDropdownRef.current.contains(event.target)) {
+        setShowLoginDropdown(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
   }, []);
 
   // Inject mobile CSS
@@ -146,13 +174,72 @@ const Header = () => {
 
         .compact-dropdown ul li a,
         .two-column-dropdown ul li a {
-          font-size: 0.60rem !important; /* Same font size as desktop */
+          font-size: 0.60rem !important;
           text-transform: capitalize !important;
           font-weight: 500 !important;
           font-family: 'Playfair Display', serif !important;
         }
 
-        /* Mobile Login Button Styles */
+        /* Mobile Login Dropdown Styles */
+        .mobile-login-dropdown {
+          position: relative;
+        }
+
+        .mobile-login-dropdown-menu {
+          position: absolute;
+          top: 100%;
+          left: 0;
+          background: #fff;
+          box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+          z-index: 1002;
+          min-width: 180px;
+          border-radius: 4px;
+          overflow: hidden;
+          border: 1px solid #eee;
+          margin-top: 0.5rem;
+        }
+
+        .mobile-login-dropdown-item {
+          display: flex;
+          align-items: center;
+          gap: 0.75rem;
+          padding: 0.75rem 1rem;
+          text-decoration: none;
+          color: #1a1a1a;
+          font-size: 0.8rem;
+          font-weight: 500;
+          transition: background-color 0.2s;
+          border-bottom: 1px solid #f5f5f5;
+          background: none;
+          border: none;
+          width: 100%;
+          text-align: left;
+          cursor: pointer;
+          font-family: 'Playfair Display', serif;
+        }
+
+        .mobile-login-dropdown-item:last-child {
+          border-bottom: none;
+        }
+
+        .mobile-login-dropdown-item:hover {
+          background-color: #f9f9f9;
+        }
+
+        .mobile-login-dropdown-icon {
+          font-size: 0.9rem;
+          min-width: 16px;
+        }
+
+        /* FIX: Mobile external link icon */
+        .mobile-external-link-icon {
+          margin-left: auto;
+          opacity: 0.7;
+          color: #666;
+          font-size: 0.9rem;
+          flex-shrink: 0;
+        }
+
         .mobile-login-button {
           display: flex !important;
           background: none;
@@ -161,7 +248,7 @@ const Header = () => {
           font-size: 0.6rem;
           font-weight: 600;
           text-transform: uppercase;
-          letterSpacing: 0.5px;
+          letter-spacing: 0.5px;
           padding: 0.3rem 0.6rem;
           border-radius: 4px;
           cursor: pointer;
@@ -187,6 +274,16 @@ const Header = () => {
         .mobile-login-container {
           display: flex;
           align-items: center;
+          position: relative;
+        }
+
+        /* Icon colors for mobile */
+        .admin-icon {
+          color: #3498db !important;
+        }
+
+        .erp-icon {
+          color: #2ecc71 !important;
         }
       }
 
@@ -201,6 +298,10 @@ const Header = () => {
         }
         
         .mobile-login-button {
+          display: none !important;
+        }
+        
+        .mobile-login-dropdown {
           display: none !important;
         }
         
@@ -235,6 +336,89 @@ const Header = () => {
         .kanchipuram-dropdown-content::-webkit-scrollbar-thumb:hover {
           background: #555;
         }
+
+        /* Desktop Login Dropdown */
+        .login-dropdown-container {
+          position: relative;
+          display: inline-block;
+        }
+
+        .login-dropdown-menu {
+          position: absolute;
+          top: 100%;
+          right: 0;
+          background: #fff;
+          box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+          z-index: 1002;
+          min-width: 200px;
+          border-radius: 4px;
+          overflow: hidden;
+          border: 1px solid #eee;
+          margin-top: 0.5rem;
+        }
+
+        .login-dropdown-item {
+          display: flex;
+          align-items: center;
+          gap: 0.75rem;
+          padding: 0.75rem 1rem;
+          text-decoration: none;
+          color: #1a1a1a;
+          font-size: 0.8rem;
+          font-weight: 500;
+          transition: background-color 0.2s;
+          border-bottom: 1px solid #f5f5f5;
+          background: none;
+          border: none;
+          width: 100%;
+          text-align: left;
+          cursor: pointer;
+          font-family: 'Playfair Display', serif;
+        }
+
+        .login-dropdown-item:last-child {
+          border-bottom: none;
+        }
+
+        .login-dropdown-item:hover {
+          background-color: #f9f9f9;
+        }
+
+        .login-dropdown-icon {
+          font-size: 0.9rem;
+          min-width: 16px;
+        }
+
+        /* FIX: Desktop external link icon */
+        .external-link-icon {
+          margin-left: auto;
+          opacity: 0.7;
+          color: #666;
+          font-size: 0.9rem;
+          flex-shrink: 0;
+        }
+
+        /* Icon colors for desktop */
+        .admin-icon {
+          color: #3498db !important;
+        }
+
+        .erp-icon {
+          color: #2ecc71 !important;
+        }
+
+        /* Hover effects for icons */
+        .login-dropdown-item:hover .admin-icon {
+          color: #2980b9 !important;
+        }
+
+        .login-dropdown-item:hover .erp-icon {
+          color: #27ae60 !important;
+        }
+
+        .login-dropdown-item:hover .external-link-icon {
+          opacity: 1;
+        }
       }
     `;
 
@@ -252,9 +436,7 @@ const Header = () => {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isMobileIconsOpen, setIsMobileIconsOpen] = useState(false);
   const [isKanchipuramOpen, setIsKanchipuramOpen] = useState(false);
-  const [isSareesOpen, setIsSareesOpen] = useState(false);
-  const [isSalwarOpen, setIsSalwarOpen] = useState(false);
-  const [isRasaOpen, setIsRasaOpen] = useState(false);
+  const [isMobileLoginOpen, setIsMobileLoginOpen] = useState(false);
 
   // Fetch cart count function
   const fetchCartCount = async () => {
@@ -355,16 +537,33 @@ const Header = () => {
     closeMobileMenu();
   };
 
-  // Handle login button click
-  const handleLoginButtonClick = async (e) => {
-  e.preventDefault();
-  console.log('Login button clicked');
-  
-  const authSuccess = await checkAuth();
-  // Open in new tab
-  window.open('http://harisilks-erp.in/login', '_blank');
-  closeMobileMenu();
-};
+  // Handle login dropdown toggle (desktop)
+  const handleLoginDropdownToggle = (e) => {
+    e.stopPropagation();
+    setShowLoginDropdown(!showLoginDropdown);
+  };
+
+  // Handle mobile login dropdown toggle
+  const handleMobileLoginDropdownToggle = (e) => {
+    e.stopPropagation();
+    setIsMobileLoginOpen(!isMobileLoginOpen);
+  };
+
+  // Handle admin login
+  const handleAdminLogin = () => {
+    window.open('http://harisilks.com/#/adminlogin', '_blank');
+    setShowLoginDropdown(false);
+    setIsMobileLoginOpen(false);
+    closeMobileMenu();
+  };
+
+  // Handle ERP login - opens in new tab
+  const handleERPLogin = () => {
+    window.open('http://harisilks-erp.in/login', '_blank');
+    setShowLoginDropdown(false);
+    setIsMobileLoginOpen(false);
+    closeMobileMenu();
+  };
 
   // Handle login from popup
   const handleLogin = () => {
@@ -380,9 +579,8 @@ const Header = () => {
 
   const closeAllDropdowns = () => {
     setIsKanchipuramOpen(false);
-    setIsSareesOpen(false);
-    setIsSalwarOpen(false);
-    setIsRasaOpen(false);
+    setShowLoginDropdown(false);
+    setIsMobileLoginOpen(false);
   };
 
   const toggleMobileMenu = () => {
@@ -411,10 +609,8 @@ const Header = () => {
   const handleKanchipuramToggle = (e) => {
     e.preventDefault();
     if (window.innerWidth <= 768) {
-      // On mobile, show dropdown and hide other navigation items
       setIsKanchipuramOpen(!isKanchipuramOpen);
     } else {
-      // On desktop, just toggle the dropdown
       setIsKanchipuramOpen(!isKanchipuramOpen);
     }
   };
@@ -438,24 +634,6 @@ const Header = () => {
     
     return () => clearInterval(interval);
   }, []);
-
-  const toggleMobileDropdown = (setter, isOpen) => {
-    if (window.innerWidth <= 768) {
-      setter(!isOpen);
-    }
-  };
-
-  const navLinkStyle = {
-    color: '#1a1a1a',
-    fontSize: '0.55rem',
-    fontWeight: '900',
-    textTransform: 'uppercase',
-    letterSpacing: '1px',
-    fontFamily: "'Playfair Display', serif",
-    textDecoration: 'none',
-    padding: '0.5rem 0.8rem',
-    transition: 'color 0.2s',
-  };
 
   return (
     <header style={headerStyle}>
@@ -513,14 +691,36 @@ const Header = () => {
           </div>
         </Link>
         
-        {/* Mobile Login Button - Visible only on mobile */}
+        {/* Mobile Login Button with Dropdown - Visible only on mobile */}
         <div className="mobile-login-container">
-          <button
-            className="mobile-login-button"
-            onClick={handleLoginButtonClick}
-          >
-            {isLoggedIn ? 'LOGIN' : 'LOGIN'}
-          </button>
+          <div className="mobile-login-dropdown">
+            <button
+              className="mobile-login-button"
+              onClick={handleMobileLoginDropdownToggle}
+            >
+              {isLoggedIn ? 'LOGIN' : 'LOGIN'}
+            </button>
+            
+            {isMobileLoginOpen && (
+              <div className="mobile-login-dropdown-menu">
+                <button 
+                  className="mobile-login-dropdown-item"
+                  onClick={handleAdminLogin}
+                >
+                  <FiLock className="mobile-login-dropdown-icon admin-icon" />
+                  Admin Login
+                </button>
+                <button 
+                  className="mobile-login-dropdown-item"
+                  onClick={handleERPLogin}
+                >
+                  <FiDatabase className="mobile-login-dropdown-icon erp-icon" />
+                  ERP Login
+                  <FiExternalLink className="mobile-external-link-icon" />
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
@@ -560,10 +760,8 @@ const Header = () => {
       {/* Navigation */}
       <nav className={`nav ${isMobileMenuOpen ? 'nav-open' : ''}`} style={navStyle}>
         <ul style={navListStyle}>
-          {/* Show other nav items only if Kanchipuram dropdown is NOT open (on mobile) or always show (on desktop) */}
           {(window.innerWidth > 768 || !isKanchipuramOpen) && (
             <>
-              {/* HOME */}
               <li>
                 <button
                   style={navItemButtonStyle}
@@ -576,7 +774,6 @@ const Header = () => {
                 </button>
               </li>
 
-              {/* ALL COLLECTION */}
               <li>
                 <button
                   style={navItemButtonStyle}
@@ -589,7 +786,6 @@ const Header = () => {
                 </button>
               </li>
 
-              {/* NEW ARRIVALS */}
               <li>
                 <button
                   style={navItemButtonStyle}
@@ -602,7 +798,6 @@ const Header = () => {
                 </button>
               </li>
 
-              {/* ABOUT US */}
               <li>
                 <button
                   style={navItemButtonStyle}
@@ -678,12 +873,36 @@ const Header = () => {
       <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
         {/* Desktop Icons - Hidden on mobile */}
         <div className="top-right-icons" style={topRightIcons}>
-          <button 
-            style={loginHeaderButton}
-            onClick={handleLoginButtonClick}
-          >
-            {isLoggedIn ? 'LOGIN' : 'LOGIN'}
-          </button>
+          {/* Desktop Login Dropdown Container */}
+          <div className="login-dropdown-container" ref={loginDropdownRef}>
+            <button 
+              style={loginHeaderButton}
+              onClick={handleLoginDropdownToggle}
+            >
+              {isLoggedIn ? 'LOGIN' : 'LOGIN'}
+            </button>
+            
+            {showLoginDropdown && (
+              <div className="login-dropdown-menu">
+                <button 
+                  className="login-dropdown-item"
+                  onClick={handleAdminLogin}
+                >
+                  <FiLock className="login-dropdown-icon admin-icon" />
+                  Admin Login
+                </button>
+                <button 
+                  className="login-dropdown-item"
+                  onClick={handleERPLogin}
+                >
+                  <FiDatabase className="login-dropdown-icon erp-icon" />
+                  ERP Login
+                  <FiExternalLink className="external-link-icon" />
+                </button>
+              </div>
+            )}
+          </div>
+          
           <Link to="/search" style={iconButton} onClick={closeMobileMenu}>
             <FiSearch size={20} />
           </Link>
@@ -909,19 +1128,17 @@ const compactDropdown = {
   padding: '0.5rem',
 };
 
-// New style for kanchipuram dropdown content with scroll
 const kanchipuramDropdownContent = {
   maxHeight: '350px',
   overflowY: 'auto',
   paddingRight: '10px',
 };
 
-// Updated dropdown menu item style - smaller font size to match navigation
 const dropdownMenuItem = {
   color: '#1a1a1a',
   textDecoration: 'none',
   padding: '0.4rem 0',
-  fontSize: '0.60rem', // Same font size for both desktop and mobile
+  fontSize: '0.60rem',
   fontWeight: '500',
   textTransform: 'none',
   letterSpacing: '0.4px',
