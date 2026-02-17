@@ -5,18 +5,16 @@ import Footer from '../Screens/FooterLayouts';
 import axios from "axios";
 import API_BASE_URL from "./apiConfig"; 
 import localforage from "localforage";
-import { FiEye, FiShoppingBag, FiHeart, FiArrowLeft, FiCheck, FiX } from "react-icons/fi";
+import { FiEye, FiShoppingBag, FiHeart, FiArrowLeft, FiCheck } from "react-icons/fi";
 
 const ProductDetail = () => {
   const { id } = useParams();
   const navigate = useNavigate();
-  const [wishlist, setWishlist] = useState([]);
   const [product, setProduct] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [selectedImage, setSelectedImage] = useState("");
   const [wishlistLoading, setWishlistLoading] = useState(false);
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [openSection, setOpenSection] = useState(null);
   const [modal, setModal] = useState({ 
     show: false, 
@@ -27,7 +25,6 @@ const ProductDetail = () => {
     duration: 1000 
   });
   const [wishlistItems, setWishlistItems] = useState([]);
-  const [wishlistLoadingState, setWishlistLoadingState] = useState(false);
   const [addToCartLoading, setAddToCartLoading] = useState(false);
    const [buyNowLoading, setBuyNowLoading] = useState({});
 
@@ -36,24 +33,9 @@ const ProductDetail = () => {
     return "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300' viewBox='0 0 300 300'%3E%3Crect width='300' height='300' fill='%23f5f5f5'/%3E%3Cpath d='M150 100L120 150L150 200L180 150L150 100Z' fill='%23ddd'/%3E%3Ctext x='150' y='250' text-anchor='middle' font-family='Arial' font-size='12' fill='%23999'%3ENo Image%3C/text%3E%3C/svg%3E";
   };
 
-  // Check authentication status and fetch wishlist
-  useEffect(() => {
-    const checkAuthAndFetchWishlist = async () => {
-      const token = await localforage.getItem("jwtToken");
-      const isAuthenticated = !!token;
-      setIsLoggedIn(isAuthenticated);
-
-      if (isAuthenticated) {
-        await fetchWishlistItems();
-      }
-    };
-    checkAuthAndFetchWishlist();
-  }, []);
-
   // Fetch wishlist items from API
   const fetchWishlistItems = async () => {
     try {
-      setWishlistLoadingState(true);
       const customerId = await getCustomerIdFromToken();
       const token = await getAuthToken();
       const companyId = getCompanyId();
@@ -84,10 +66,21 @@ const ProductDetail = () => {
       }
     } catch (error) {
       console.error('Error fetching wishlist:', error);
-    } finally {
-      setWishlistLoadingState(false);
     }
   };
+
+  // Check authentication status and fetch wishlist
+  useEffect(() => {
+    const checkAuthAndFetchWishlist = async () => {
+      const token = await localforage.getItem("jwtToken");
+
+      if (token) {
+        await fetchWishlistItems();
+      }
+    };
+    checkAuthAndFetchWishlist();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Check if product is in wishlist
   const isProductInWishlist = (productId) => {
@@ -194,42 +187,47 @@ const ProductDetail = () => {
             .filter(img => img)),
         };
 
-        // Map related products with proper discount handling
+        // Don't redirect if price is 0 - just don't show the price
+        // Product details and images will still be visible
+
+        // Map related products with proper discount handling - don't filter by price
         const related = Array.isArray(data.relatedProducts)
-          ? data.relatedProducts.map((item) => {
-              const relatedOriginalPrice = parseFloat(item.price || 0);
-              const relatedDiscountPercentage = parseFloat(item.discount || 0);
-              const relatedDiscountAmount = parseFloat(item.discountAmmt || 0);
-              
-              let relatedFinalPrice = relatedOriginalPrice;
-              let relatedCalculatedDiscountAmount = relatedDiscountAmount;
-              let relatedCalculatedDiscountPercentage = relatedDiscountPercentage;
+          ? data.relatedProducts
+              // Don't filter by price - show all related products
+              .map((item) => {
+                const relatedOriginalPrice = parseFloat(item.price || 0);
+                const relatedDiscountPercentage = parseFloat(item.discount || 0);
+                const relatedDiscountAmount = parseFloat(item.discountAmmt || 0);
+                
+                let relatedFinalPrice = relatedOriginalPrice;
+                let relatedCalculatedDiscountAmount = relatedDiscountAmount;
+                let relatedCalculatedDiscountPercentage = relatedDiscountPercentage;
 
-              // Calculate discounts for related products
-              if (relatedDiscountPercentage > 0 && relatedDiscountAmount === 0) {
-                relatedCalculatedDiscountAmount = (relatedOriginalPrice * relatedDiscountPercentage) / 100;
-              }
-              
-              if (relatedDiscountAmount > 0 && relatedDiscountPercentage === 0) {
-                relatedCalculatedDiscountPercentage = (relatedDiscountAmount / relatedOriginalPrice) * 100;
-              }
+                // Calculate discounts for related products
+                if (relatedDiscountPercentage > 0 && relatedDiscountAmount === 0) {
+                  relatedCalculatedDiscountAmount = (relatedOriginalPrice * relatedDiscountPercentage) / 100;
+                }
+                
+                if (relatedDiscountAmount > 0 && relatedDiscountPercentage === 0) {
+                  relatedCalculatedDiscountPercentage = (relatedDiscountAmount / relatedOriginalPrice) * 100;
+                }
 
-              if (relatedCalculatedDiscountAmount > 0) {
-                relatedFinalPrice = relatedOriginalPrice - relatedCalculatedDiscountAmount;
-              }
+                if (relatedCalculatedDiscountAmount > 0) {
+                  relatedFinalPrice = relatedOriginalPrice - relatedCalculatedDiscountAmount;
+                }
 
-              return {
-                id: item.id,
-                name: item.prodName || "Related Product",
-                price: relatedOriginalPrice,
-                discountPrice: relatedFinalPrice,
-                discountPercentage: Math.round(relatedCalculatedDiscountPercentage),
-                discountAmount: relatedCalculatedDiscountAmount,
-                image: (item.imagePath || "")
-                  .split(",")[0]
-                  ?.trim() || getFallbackImage(),
-              };
-            })
+                return {
+                  id: item.id,
+                  name: item.prodName || "Related Product",
+                  price: relatedOriginalPrice,
+                  discountPrice: relatedFinalPrice,
+                  discountPercentage: Math.round(relatedCalculatedDiscountPercentage),
+                  discountAmount: relatedCalculatedDiscountAmount,
+                  image: (item.imagePath || "")
+                    .split(",")[0]
+                    ?.trim() || getFallbackImage(),
+                };
+              })
           : [];
 
         setProduct({ ...mainProduct, related });
@@ -696,6 +694,11 @@ const ProductDetail = () => {
 
   // Helper function to format price with discount display
   const renderPrice = (price, discountPrice, discountPercentage, discountAmount) => {
+    // Don't render anything if price is 0
+    if (price <= 0) {
+      return null;
+    }
+    
     const hasDiscount = discountPrice < price && discountPrice > 0;
     
     return (
@@ -802,17 +805,20 @@ const ProductDetail = () => {
             {renderPrice(item.price, item.discountPrice, item.discountPercentage, item.discountAmount)}
           </div>
           
-         <button 
-  style={styles.relatedBuyBtn}
-  onClick={(e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    handleQuickBuyNow(item.id, item.name);
-  }}
-  disabled={buyNowLoading[item.id]}
->
-  {buyNowLoading[item.id] ? 'PROCESSING...' : 'BUY NOW'}
-</button>
+          {/* Only show Buy Now button if price > 0 */}
+          {item.price > 0 && (
+            <button 
+              style={styles.relatedBuyBtn}
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                handleQuickBuyNow(item.id, item.name);
+              }}
+              disabled={buyNowLoading[item.id]}
+            >
+              {buyNowLoading[item.id] ? 'PROCESSING...' : 'BUY NOW'}
+            </button>
+          )}
         </div>
       </div>
     );
@@ -908,32 +914,34 @@ const ProductDetail = () => {
 
                   <p style={styles.description}>{product.description}</p>
 
-                  {/* Buttons */}
-                  <div style={styles.buttonGroup}>
-                    <button 
-  onClick={handleBuyNow} 
-  style={{
-    ...styles.buyNowBtn,
-    opacity: buyNowLoading[id] ? 0.7 : 1,
-    cursor: buyNowLoading[id] ? 'not-allowed' : 'pointer'
-  }}
-  disabled={buyNowLoading[id]}
->
-  {buyNowLoading[id] ? 'PROCESSING...' : 'BUY NOW'}
-</button>
-                    
-                    <button 
-                      onClick={addToCart} 
-                      style={{
-                        ...styles.addToCartBtn,
-                        opacity: addToCartLoading ? 0.7 : 1,
-                        cursor: addToCartLoading ? 'not-allowed' : 'pointer'
-                      }}
-                      disabled={addToCartLoading}
-                    >
-                      {addToCartLoading ? 'ADDING...' : 'ADD TO CART'}
-                    </button>
-                  </div>
+                  {/* Buttons - Only show if price > 0 */}
+                  {product.price > 0 && (
+                    <div style={styles.buttonGroup}>
+                      <button 
+    onClick={handleBuyNow} 
+    style={{
+      ...styles.buyNowBtn,
+      opacity: buyNowLoading[id] ? 0.7 : 1,
+      cursor: buyNowLoading[id] ? 'not-allowed' : 'pointer'
+    }}
+    disabled={buyNowLoading[id]}
+  >
+    {buyNowLoading[id] ? 'PROCESSING...' : 'BUY NOW'}
+  </button>
+                      
+                      <button 
+                        onClick={addToCart} 
+                        style={{
+                          ...styles.addToCartBtn,
+                          opacity: addToCartLoading ? 0.7 : 1,
+                          cursor: addToCartLoading ? 'not-allowed' : 'pointer'
+                        }}
+                        disabled={addToCartLoading}
+                      >
+                        {addToCartLoading ? 'ADDING...' : 'ADD TO CART'}
+                      </button>
+                    </div>
+                  )}
 
                   <div style={styles.wishlistSection}>
                     <button 

@@ -25,7 +25,6 @@ const KanchipuramPattuSarees = () => {
   const [error, setError] = useState(null);
   const [wishlistLoading, setWishlistLoading] = useState(null);
   const [wishlist, setWishlist] = useState([]);
-  const [clickedWishlistProducts, setClickedWishlistProducts] = useState(new Set());
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
   
@@ -143,10 +142,6 @@ const KanchipuramPattuSarees = () => {
 
   const isProductInWishlist = (productId) => {
     return wishlist.some(item => item.productId === productId && item.isActive);
-  };
-
-  const isProductClicked = (productId) => {
-    return clickedWishlistProducts.has(productId);
   };
 
   const addToWishlist = async (productId) => {
@@ -358,7 +353,9 @@ const KanchipuramPattuSarees = () => {
 
         const apiProducts = Array.isArray(response.data?.data) ? response.data.data : [];
 
-        const mappedProducts = apiProducts.map((item, index) => {
+        const mappedProducts = apiProducts
+          // Don't filter by price - show all products
+          .map((item, index) => {
           const images = (item.imagePath || "")
             .split(",")
             .map(img => img.trim())
@@ -584,19 +581,6 @@ const KanchipuramPattuSarees = () => {
     (currentPage - 1) * itemsPerPage,
     currentPage * itemsPerPage
   );
-
-  const addToCart = (product) => {
-    setCart(prev => {
-      const existing = prev.find(item => item.id === product.id);
-      if (existing) {
-        return prev.map(item =>
-          item.id === product.id ? { ...item, qty: item.qty + 1 } : item
-        );
-      }
-      return [...prev, { ...product, qty: 1 }];
-    });
-    setIsCartOpen(true);
-  };
 
   const updateQty = (id, qty) => {
     if (qty < 1) return;
@@ -922,7 +906,6 @@ const KanchipuramPattuSarees = () => {
             <div style={isMobile ? mobileProductGrid : productGrid}>
               {paginatedProducts.map((product) => {
                 const isInWishlist = isProductInWishlist(product.id);
-                const isClicked = isProductClicked(product.id);
                 const isHovered = hoveredCard === product.id;
                 
                 return (
@@ -947,7 +930,7 @@ const KanchipuramPattuSarees = () => {
                           }}
                         />
                         
-                        {isInWishlist && !isClicked && !isHovered && (
+                        {isInWishlist && !isHovered && (
                           <div style={isMobile ? mobileWishlistHeartIcon : wishlistHeartIcon}>
                             <FiHeart size={isMobile ? 16 : 18} color="#e74c3c" fill="#e74c3c" />
                           </div>
@@ -999,19 +982,21 @@ const KanchipuramPattuSarees = () => {
                       </div>
                       <div style={isMobile ? mobileProductInfo : productInfo}>
                         <h4 style={isMobile ? mobileProductName : productName}>{product.name}</h4>
-                        <div style={isMobile ? mobilePriceWrapper : priceWrapper}>
-                          <span style={isMobile ? mobileProductPrice : productPrice}>₹{parseInt(product.price).toLocaleString('en-IN')}</span>
-                          {product.originalPrice && (
-                            <>
-                              <span style={isMobile ? mobileOriginalPrice : originalPrice}>₹{parseInt(product.originalPrice).toLocaleString('en-IN')}</span>
-                              {product.discount && (
-                                <div style={isMobile ? mobileDiscountBadgeSmall : discountBadgeSmall}>
-                                  {product.discount}
-                                </div>
-                              )}
-                            </>
-                          )}
-                        </div>
+                        {parseInt(product.price) > 0 && (
+                          <div style={isMobile ? mobilePriceWrapper : priceWrapper}>
+                            <span style={isMobile ? mobileProductPrice : productPrice}>₹{parseInt(product.price).toLocaleString('en-IN')}</span>
+                            {product.originalPrice && (
+                              <>
+                                <span style={isMobile ? mobileOriginalPrice : originalPrice}>₹{parseInt(product.originalPrice).toLocaleString('en-IN')}</span>
+                                {product.discount && (
+                                  <div style={isMobile ? mobileDiscountBadgeSmall : discountBadgeSmall}>
+                                    {product.discount}
+                                  </div>
+                                )}
+                              </>
+                            )}
+                          </div>
+                        )}
                       
                       {/* Show product color badge */}
 

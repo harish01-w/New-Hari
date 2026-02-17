@@ -1,4 +1,3 @@
-// src/Screens/HeaderLayouts.js
 import React, { useState, useEffect, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { 
@@ -16,6 +15,7 @@ import {
 } from "react-icons/fi";
 import localforage from "localforage";
 import harisilkLogo from "../assets/Harisilklogo.png";
+import API_BASE_URL from "./apiConfig";
 
 const Header = () => {
   const navigate = useNavigate();
@@ -24,7 +24,11 @@ const Header = () => {
   const [cartCount, setCartCount] = useState(0);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [showLoginDropdown, setShowLoginDropdown] = useState(false);
+  const [categories, setCategories] = useState([]);
   const loginDropdownRef = useRef(null);
+
+  // Remove the useEffect that fetches categories on page load
+  // Categories will be fetched when Kanchipuram dropdown is opened
 
   // Check authentication status
   useEffect(() => {
@@ -437,6 +441,32 @@ const Header = () => {
   const [isMobileIconsOpen, setIsMobileIconsOpen] = useState(false);
   const [isKanchipuramOpen, setIsKanchipuramOpen] = useState(false);
   const [isMobileLoginOpen, setIsMobileLoginOpen] = useState(false);
+  const [categoriesFetched, setCategoriesFetched] = useState(false);
+
+  // Fetch categories with subcategories from API - called when dropdown opens
+  const fetchCategories = async () => {
+    if (categoriesFetched) return; // Don't fetch if already fetched
+    
+    try {
+      const response = await fetch(`${API_BASE_URL}api/Category/GetCategoriesWithSubCategories`);
+      if (response.ok) {
+        const data = await response.json();
+        console.log('API Response:', data); // Debug log
+        
+        // Handle both lowercase and uppercase property names
+        const statusCode = data.statusCode || data.StatusCode;
+        const responseData = data.data || data.Data;
+        
+        if (statusCode === 200 && Array.isArray(responseData)) {
+          console.log('Categories with subcategories fetched:', responseData);
+          setCategories(responseData);
+          setCategoriesFetched(true);
+        }
+      }
+    } catch (error) {
+      console.error('Error fetching categories:', error);
+    }
+  };
 
   // Fetch cart count function
   const fetchCartCount = async () => {
@@ -448,7 +478,7 @@ const Header = () => {
         return;
       }
 
-      const response = await fetch(`${process.env.REACT_APP_DEVURL || ''}api/Category/GetCustomerCartDetails?customerId=${customerId}`);
+      const response = await fetch(`${API_BASE_URL}api/Category/GetCustomerCartDetails?customerId=${customerId}`);
       
       if (response.ok) {
         const data = await response.json();
@@ -605,13 +635,15 @@ const Header = () => {
     closeAllDropdowns();
   };
 
-  // Handle Kanchipuram dropdown toggle
+  // Handle Kanchipuram dropdown toggle - fetch categories when opened
   const handleKanchipuramToggle = (e) => {
     e.preventDefault();
-    if (window.innerWidth <= 768) {
-      setIsKanchipuramOpen(!isKanchipuramOpen);
-    } else {
-      setIsKanchipuramOpen(!isKanchipuramOpen);
+    const newState = !isKanchipuramOpen;
+    setIsKanchipuramOpen(newState);
+    
+    // Fetch categories when opening the dropdown
+    if (newState) {
+      fetchCategories();
     }
   };
 
@@ -779,7 +811,7 @@ const Header = () => {
                   style={navItemButtonStyle}
                   onClick={() => {
                     closeMobileMenu();
-                    navigate('/ViewAllProducts?categoryId=20');
+                    navigate('/ViewAllProducts?categoryId=22');
                   }}
                 >
                   ALL COLLECTION
@@ -797,7 +829,168 @@ const Header = () => {
                   NEW ARRIVALS
                 </button>
               </li>
+{/* Kanchipuram Silk Dropdown */}
+          <li
+            className={`kanchipuram-dropdown ${isKanchipuramOpen ? 'active' : ''}`}
+            style={dropdownContainer}
+            onMouseEnter={() => {
+              if (window.innerWidth > 768) {
+                setIsKanchipuramOpen(true);
+                fetchCategories();
+              }
+            }}
+            onMouseLeave={() => window.innerWidth > 768 && setIsKanchipuramOpen(false)}
+          >
+            <button
+              style={dropdownButton}
+              onClick={handleKanchipuramToggle}
+            >
+              KANCHIPURAM SILK <FiChevronRight size={12} style={{fontWeight:"bold", marginLeft: "4px" }} />
+            </button>
+            {isKanchipuramOpen && (
+              <div style={compactDropdown} className="compact-dropdown">
+                <div className="kanchipuram-dropdown-content" style={kanchipuramDropdownContent}>
+                  <ul style={compactList}>
+                    {/* View All Section - Simple text, no button */}
+                    <li style={{ marginBottom: '0.8rem' }}>
+                      <Link 
+                        to="/ViewAllProducts?categoryId=22" 
+                        onClick={closeMobileMenu} 
+                        style={{
+                          color: '#1a1a1a',
+                          padding: '0.5rem 0.8rem',
+                          fontWeight: '600',
+                          fontSize: '0.65rem',
+                          textTransform: 'none',
+                          display: 'block',
+                          textDecoration: 'none',
+                          transition: 'color 0.2s'
+                        }}
+                        onMouseEnter={(e) => {
+                          e.target.style.color = '#D4AF37';
+                        }}
+                        onMouseLeave={(e) => {
+                          e.target.style.color = '#1a1a1a';
+                        }}
+                      >
+                        View All Kanchi Silk
+                      </Link>
+                    </li>
 
+                    {/* Categories listed vertically */}
+                    {categories.map((category) => {
+                      const categoryId = category.id || category.ID;
+                      const categoryName = category.categoryName || category.CategoryName;
+                      const subCategories = category.subCategories || category.SubCategories || [];
+                      const hasSubCategories = subCategories && subCategories.length > 0;
+                      
+                      return (
+                        <li 
+                          key={categoryId} 
+                          style={{ 
+                            position: 'relative',
+                            marginBottom: '0.3rem'
+                          }}
+                          onMouseEnter={(e) => {
+                            if (hasSubCategories) {
+                              const subMenu = e.currentTarget.querySelector('.subcategory-menu');
+                              if (subMenu) subMenu.style.display = 'block';
+                            }
+                          }}
+                          onMouseLeave={(e) => {
+                            if (hasSubCategories) {
+                              const subMenu = e.currentTarget.querySelector('.subcategory-menu');
+                              if (subMenu) subMenu.style.display = 'none';
+                            }
+                          }}
+                        >
+                          <Link 
+                            to={`/ViewAllProducts?categoryId=${categoryId}`}
+                            onClick={closeMobileMenu} 
+                            style={{
+                              ...dropdownMenuItem,
+                              backgroundColor: '#D4AF37',
+                              color: '#fff',
+                              padding: '0.6rem 0.8rem',
+                              fontWeight: '700',
+                              borderRadius: '4px',
+                              fontSize: '0.60rem',
+                              textTransform: 'uppercase',
+                              letterSpacing: '0.5px',
+                              display: 'flex',
+                              justifyContent: 'space-between',
+                              alignItems: 'center'
+                            }}
+                          >
+                            <span>{categoryName}</span>
+                            {hasSubCategories && (
+                              <FiChevronRight size={14} style={{ marginLeft: '0.5rem' }} />
+                            )}
+                          </Link>
+                          
+                          {/* Subcategories - Display on hover to the right side */}
+                          {hasSubCategories && (
+                            <div 
+                              className="subcategory-menu"
+                              style={{
+                                display: 'none',
+                                position: 'absolute',
+                                left: '100%',
+                                top: 0,
+                                backgroundColor: '#fff',
+                                boxShadow: '0 4px 12px rgba(0,0,0,0.15)',
+                                borderRadius: '4px',
+                                minWidth: '200px',
+                                padding: '0.5rem',
+                                marginLeft: '0.5rem',
+                                zIndex: 1002,
+                                border: '1px solid #eee'
+                              }}
+                            >
+                              <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+                                {subCategories.map((subCategory) => {
+                                  const subCategoryId = subCategory.id || subCategory.Id;
+                                  const subCategoryName = subCategory.subCategoryName || subCategory.SubCategoryName;
+                                  
+                                  return (
+                                    <li key={subCategoryId}>
+                                      <Link 
+                                        to={`/ViewAllProducts?categoryId=${categoryId}&subCategoryId=${subCategoryId}`}
+                                        onClick={closeMobileMenu} 
+                                        style={{
+                                          ...dropdownMenuItem,
+                                          fontSize: '0.55rem',
+                                          color: '#555',
+                                          padding: '0.5rem 0.8rem',
+                                          display: 'block',
+                                          transition: 'all 0.2s ease',
+                                          borderRadius: '3px'
+                                        }}
+                                        onMouseEnter={(e) => {
+                                          e.target.style.backgroundColor = '#f9f9f9';
+                                          e.target.style.color = '#D4AF37';
+                                        }}
+                                        onMouseLeave={(e) => {
+                                          e.target.style.backgroundColor = 'transparent';
+                                          e.target.style.color = '#555';
+                                        }}
+                                      >
+                                        {subCategoryName}
+                                      </Link>
+                                    </li>
+                                  );
+                                })}
+                              </ul>
+                            </div>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              </div>
+            )}
+          </li>
               <li>
                 <button
                   style={navItemButtonStyle}
@@ -824,48 +1017,7 @@ const Header = () => {
             </>
           )}
           
-          {/* Kanchipuram Silk Dropdown */}
-          <li
-            className={`kanchipuram-dropdown ${isKanchipuramOpen ? 'active' : ''}`}
-            style={dropdownContainer}
-            onMouseEnter={() => window.innerWidth > 768 && setIsKanchipuramOpen(true)}
-            onMouseLeave={() => window.innerWidth > 768 && setIsKanchipuramOpen(false)}
-          >
-            <button
-              style={dropdownButton}
-              onClick={handleKanchipuramToggle}
-            >
-              KANCHIPURAM SILK <FiChevronRight size={12} style={{fontWeight:"bold", marginLeft: "4px" }} />
-            </button>
-            {isKanchipuramOpen && (
-              <div style={compactDropdown} className="compact-dropdown">
-                <div className="kanchipuram-dropdown-content" style={kanchipuramDropdownContent}>
-                  <ul style={compactList}>
-                    <li>
-                      <Link 
-                        to="/ViewAllProducts?categoryId=22" 
-                        onClick={closeMobileMenu} 
-                        style={dropdownMenuItem}
-                      >
-                        View All Kanchi Silk
-                      </Link>
-                    </li>
-                    <li><Link to="/kanchipuram-silk/new-arrivals" onClick={closeMobileMenu} style={dropdownMenuItem}>New Arrivals</Link></li>
-                    <li><Link to="/kanchipuram-silk/rangh-korvai" onClick={closeMobileMenu} style={dropdownMenuItem}>Rangh – Korvai</Link></li>
-                    <li><Link to="/kanchipuram-silk/reka-checks" onClick={closeMobileMenu} style={dropdownMenuItem}>Reka – Checks</Link></li>
-                    <li><Link to="/kanchipuram-silk/rajata-silvers" onClick={closeMobileMenu} style={dropdownMenuItem}>Rajata – Silvers</Link></li>
-                    <li><Link to="/kanchipuram-silk/arka-brocade" onClick={closeMobileMenu} style={dropdownMenuItem}>Arka – Brocade</Link></li>
-                    <li><Link to="/kanchipuram-silk/eka-borderless" onClick={closeMobileMenu} style={dropdownMenuItem}>Eka – Borderless</Link></li>
-                    <li><Link to="/kanchipuram-silk/srih-threadwork" onClick={closeMobileMenu} style={dropdownMenuItem}>Srih – Threadwork</Link></li>
-                    <li><Link to="/kanchipuram-silk/ritih-traditional" onClick={closeMobileMenu} style={dropdownMenuItem}>Ritih – Traditional</Link></li>
-                    <li><Link to="/kanchipuram-silk/mudra-magic" onClick={closeMobileMenu} style={dropdownMenuItem}>Mudra – Magic Of...</Link></li>
-                    <li><Link to="/kanchipuram-silk/kriya-contempo" onClick={closeMobileMenu} style={dropdownMenuItem}>Kriya – Contempo...</Link></li>
-                    <li><Link to="/kanchipuram-silk/vavah-fusion" onClick={closeMobileMenu} style={dropdownMenuItem}>Vavah – Fusion Ka...</Link></li>
-                  </ul>
-                </div>
-              </div>
-            )}
-          </li>
+          
         </ul>
       </nav>
 
@@ -1120,8 +1272,8 @@ const compactDropdown = {
   backgroundColor: '#fff',
   boxShadow: '0 4px 12px rgba(0,0,0,0.1)',
   zIndex: 1001,
-  minWidth: '200px',
-  maxWidth: '250px',
+  minWidth: '250px',
+  maxWidth: '300px',
   borderRadius: '0',
   overflow: 'hidden',
   border: '1px solid #eee',
@@ -1129,7 +1281,7 @@ const compactDropdown = {
 };
 
 const kanchipuramDropdownContent = {
-  maxHeight: '350px',
+  maxHeight: '500px',
   overflowY: 'auto',
   paddingRight: '10px',
 };

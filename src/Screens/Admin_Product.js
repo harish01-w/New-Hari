@@ -14,10 +14,15 @@ const AdminProduct = () => {
   const [newImages, setNewImages] = useState([]); // For new image files
   const [expiryDate, setExpiryDate] = useState("");
   const dropdownToggleRef = useRef(null);
+  const subCategoryDropdownRef = useRef(null);
   const [categories, setCategories] = useState([]);
+  const [subCategories, setSubCategories] = useState([]);
   const [selectedCategory, setSelectedCategory] = useState("");
+  const [selectedSubCategory, setSelectedSubCategory] = useState("");
   const [isCategoryOpen, setIsCategoryOpen] = useState(false);
+  const [isSubCategoryOpen, setIsSubCategoryOpen] = useState(false);
   const [categorySearch, setCategorySearch] = useState("");
+  const [subCategorySearch, setSubCategorySearch] = useState("");
   const [products, setProducts] = useState([]);
   const [editId, setEditId] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -70,6 +75,7 @@ const AdminProduct = () => {
           .map(cat => ({
             id: cat.id || cat.categoryId,
             name: cat.name || cat.categoryName,
+            subCategoryName: cat.subCategoryName || null,
           }))
           .filter(cat => cat.id && cat.name);
 
@@ -80,6 +86,49 @@ const AdminProduct = () => {
     };
     fetchCategories();
   }, []);
+
+  // Fetch subcategories when category is selected
+  useEffect(() => {
+    const fetchSubCategories = async () => {
+      if (selectedCategory) {
+        try {
+          const token = await localforage.getItem("jwtToken");
+          if (!token) return;
+
+          const response = await axios.get(
+            `${API_BASE_URL}api/Category/GetSubCategoriesByCategory?categoryId=${selectedCategory}`,
+            {
+              headers: { Authorization: `Bearer ${token}` },
+            }
+          );
+
+          if (response.data?.statusCode === 200 && Array.isArray(response.data.data)) {
+            const subCatsData = response.data.data.map(sc => ({
+              id: sc.id,
+              name: sc.subCategoryName
+            }));
+            setSubCategories(subCatsData);
+            console.log('Subcategories loaded:', subCatsData); // Debug log
+          } else {
+            setSubCategories([]);
+          }
+        } catch (err) {
+          console.error('Error fetching subcategories:', err);
+          // If 404 (no subcategories found), just set empty array
+          if (err.response?.status === 404) {
+            setSubCategories([]);
+          } else {
+            setSubCategories([]);
+          }
+        }
+      } else {
+        setSubCategories([]);
+        setSelectedSubCategory("");
+      }
+    };
+
+    fetchSubCategories();
+  }, [selectedCategory]);
 
   // Fetch products
   useEffect(() => {
@@ -154,9 +203,12 @@ const handleAddProduct = async () => {
     formData.append("CategoryID", selectedCategory);
     formData.append("ProdName", productName.trim());
     formData.append("Price", price);
-
-    // ✅ CRITICAL: Send DISCOUNT PERCENTAGE (not DiscountPrice!)
     formData.append("Discount", discountValue.toString());
+    
+    // Add SubCategoryID if selected
+    if (selectedSubCategory) {
+      formData.append("SubCategoryID", selectedSubCategory);
+    }
 
     // For editing or adding
     formData.append("ID", editId || 0);
@@ -181,6 +233,7 @@ const handleAddProduct = async () => {
       price,
       discount: discountValue,
       category: selectedCategory,
+      subCategoryID: selectedSubCategory,
       existingImages: existingImages.length,
       newImages: newImages.length,
     });
@@ -247,37 +300,34 @@ const handleEdit = async (id) => {
       }
 
       // ✅ Set form fields
-      setEditId(id); // Crucial: enables "Update" mode
+      setEditId(id);
       setProductName(product.prodName || "");
       setProductPrice(product.price?.toString() || "");
-      setSelectedCategory(product.categoryID?.toString() || ""); // Store category ID
+      setSelectedCategory(product.categoryID?.toString() || "");
+      setSelectedSubCategory(product.subCategoryID?.toString() || ""); // Load subcategory ID
 
-      // ✅ Calculate discount percentage from price & discountAmnt (if available)
+      // ✅ Calculate discount percentage
       let discountPercent = "0";
       if (product.discountAmnt !== null && product.price > 0) {
-        // If API provides discountAmnt (absolute discount)
         discountPercent = (((product.discountAmnt) / product.price) * 100).toFixed(1);
       } else if (product.discount !== null && product.price > 0) {
-        // If API provides discount as percentage (less common)
         discountPercent = product.discount.toString();
       }
       setDiscount(discountPercent);
 
-      // ✅ Handle existing images: split comma-separated URLs and clean
+      // ✅ Handle existing images
       const rawImagePath = product.imagePath?.trim() || "";
       let imageUrls = [];
       if (rawImagePath) {
-        // Split by comma, trim each, and filter out empty strings
         imageUrls = rawImagePath
           .split(',')
           .map(url => url.trim())
           .filter(url => url !== "");
       }
-      setExistingImages(imageUrls); // Store clean URLs
-      setNewImages([]);             // Clear new file uploads
-      setPreviewUrls([]);           // Clear preview blobs
+      setExistingImages(imageUrls);
+      setNewImages([]);
+      setPreviewUrls([]);
 
-      // Optional: Scroll to form
       document.querySelector('form')?.scrollIntoView({ behavior: 'smooth' });
     } else {
       throw new Error(response.data?.statusDesc || "Failed to load product");
@@ -401,6 +451,7 @@ const handleRemoveImage = (index, type) => {
     setExpiryDate("");
     setEditId(null);
     setSelectedCategory("");
+    setSelectedSubCategory("");
     setPreviewUrls([]);
     setIsLoading(false);
     const fileInput = document.querySelector('input[type="file"]');
@@ -409,6 +460,10 @@ const handleRemoveImage = (index, type) => {
 
   const filteredCategories = categories.filter(cat =>
     cat.name.toLowerCase().includes(categorySearch.toLowerCase())
+  );
+
+  const filteredSubCategories = subCategories.filter(subCat =>
+    subCat.name.toLowerCase().includes(subCategorySearch.toLowerCase())
   );
 
   // ===== STYLES =====
@@ -868,6 +923,86 @@ useEffect(() => {
               </div>
             </div>
 
+            {/* Sub Category */}
+            <div style={styles.filterGroup}>
+              <label style={styles.filterLabel}>Sub Category</label>
+              <div style={styles.dropdown}>
+                <div
+                  ref={subCategoryDropdownRef}
+                  style={{
+                    ...styles.dropdownToggle,
+                    opacity: !selectedCategory || subCategories.length === 0 ? 0.5 : 1,
+                    cursor: !selectedCategory || subCategories.length === 0 ? 'not-allowed' : 'pointer'
+                  }}
+                  onClick={() => {
+                    if (selectedCategory && subCategories.length > 0) {
+                      setIsSubCategoryOpen(!isSubCategoryOpen);
+                    }
+                  }}
+                >
+                  <span>
+                    {!selectedCategory 
+                      ? "Select category first"
+                      : subCategories.length === 0
+                      ? "No subcategories"
+                      : selectedSubCategory 
+                        ? subCategories.find(sc => sc.id.toString() === selectedSubCategory)?.name || "Select Sub Category"
+                        : "Select Sub Category"}
+                  </span>
+                  <span>▼</span>
+                </div>
+
+                {isSubCategoryOpen && subCategories.length > 0 && (
+                  <DropdownPortal isOpen={isSubCategoryOpen} targetRef={subCategoryDropdownRef}>
+                    <div style={{
+                      ...styles.dropdownMenu,
+                      position: 'static',
+                      margin: 0,
+                      boxShadow: "0 4px 12px rgba(0,0,0,0.15)",
+                      borderRadius: "8px",
+                      border: "1px solid rgba(212, 175, 55, 0.3)",
+                    }}>
+                      <input
+                        type="text"
+                        placeholder="Search subcategories..."
+                        style={styles.dropdownSearch}
+                        value={subCategorySearch}
+                        onChange={(e) => setSubCategorySearch(e.target.value)}
+                        autoFocus
+                      />
+                      <div>
+                        {filteredSubCategories.length === 0 ? (
+                          <div style={{ padding: "12px", color: "#999", textAlign: "center" }}>
+                            No subcategories found
+                          </div>
+                        ) : (
+                          filteredSubCategories.map((subCat) => (
+                            <div
+                              key={subCat.id}
+                              style={{
+                                ...styles.dropdownItem,
+                                backgroundColor:
+                                  selectedSubCategory === subCat.id.toString()
+                                    ? "#fdf6e3"
+                                    : "white",
+                              }}
+                              onClick={() => {
+                                setSelectedSubCategory(subCat.id.toString());
+                                setIsSubCategoryOpen(false);
+                                setSubCategorySearch("");
+                              }}
+                            >
+                              {subCat.name}
+                            </div>
+                          ))
+                        )}
+                      </div>
+                    </div>
+                  </DropdownPortal>
+                )}
+              </div>
+            </div>
+
             {/* Product Name */}
             <div style={styles.filterGroup}>
               <label style={styles.filterLabel}>Product Name</label>
@@ -1079,6 +1214,7 @@ useEffect(() => {
                 <th style={styles.th}>S.No</th>
                 <th style={styles.th}>Product No</th>
                 <th style={styles.th}>Category</th>
+                <th style={styles.th}>Sub Category</th>
                 <th style={styles.th}>Product Name</th>
                 <th style={styles.th}>Price (₹)</th>
                 <th style={styles.th}>Discount (%)</th>
@@ -1089,19 +1225,19 @@ useEffect(() => {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan="8" style={styles.noDataRow}>
+                  <td colSpan="9" style={styles.noDataRow}>
                     Loading products...
                   </td>
                 </tr>
               ) : error ? (
                 <tr>
-                  <td colSpan="8" style={styles.noDataRow}>
+                  <td colSpan="9" style={styles.noDataRow}>
                     {error}
                   </td>
                 </tr>
               ) : products.length === 0 ? (
                 <tr>
-                  <td colSpan="8" style={styles.noDataRow}>
+                  <td colSpan="9" style={styles.noDataRow}>
                     No products found
                   </td>
                 </tr>
@@ -1117,6 +1253,7 @@ useEffect(() => {
                       <td style={{ ...styles.td, ...styles.tdLeft }}>
                         {categories.find(c => c.id === product.categoryID)?.name || '—'}
                       </td>
+                      <td style={styles.td}>{product.subCategoryName || '—'}</td>
                       <td style={{ ...styles.td, ...styles.tdLeft }}>{product.prodName}</td>
                       <td style={styles.td}>{parseFloat(product.price).toFixed(2)}</td>
                       <td style={styles.td}>
