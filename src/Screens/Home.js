@@ -1,11 +1,13 @@
 // src/components/Home.js
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { FiStar, FiShoppingBag, FiEye } from 'react-icons/fi';
 import axios from "axios";
 import API_BASE_URL from "./apiConfig";
+import localforage from "localforage";
 import Header from './HeaderLayouts';
 import Footer from './FooterLayouts';
+import LoginPopup from './LoginPopup';
 import saree5 from "../assets/saree5.webp";
 import saree2 from "../assets/saree2.jpg";
 import saree3 from "../assets/saree3.jfif";
@@ -85,6 +87,7 @@ const useMobileDetection = (breakpoint = 768) => {
 function Home() {
   // Use the custom hook
   const isMobile = useMobileDetection(768);
+  const navigate = useNavigate();
   
   const [currentSlide, setCurrentSlide] = useState(0);
   const [hoveredCard, setHoveredCard] = useState(null);
@@ -101,8 +104,35 @@ function Home() {
     weaves: true
   });
   const [error, setError] = useState(null);
+  const [showLoginPopup, setShowLoginPopup] = useState(false);
   
   const sectionRefs = useRef({});
+
+  // Check if user is logged in and show MANDATORY popup on first visit
+  useEffect(() => {
+    const checkLoginAndShowPopup = async () => {
+      const token = await localforage.getItem("jwtToken");
+      
+      // Show popup if user is not logged in - MANDATORY, no session check
+      if (!token) {
+        setShowLoginPopup(true);
+      }
+    };
+    
+    checkLoginAndShowPopup();
+  }, []);
+
+  // Handle successful login from popup - close popup and allow browsing
+  const handleLoginSuccess = async () => {
+    setShowLoginPopup(false);
+    // Refresh to update header state
+    window.location.reload();
+  };
+
+  // No close handler - login is mandatory
+  const handleCloseLoginPopup = () => {
+    // Do nothing - popup cannot be closed without login
+  };
 
   // Fetch all products from API
   useEffect(() => {
@@ -134,14 +164,17 @@ function Home() {
         // Transform and set data for each category
         const transformProducts = (response) => {
           if (response.data && response.data.statusCode === 200 && Array.isArray(response.data.data)) {
-            return response.data.data.map(product => ({
-              id: product.id,
-              img: product.imagePath,
-              title: product.prodName,
-              price: `₹${product.price?.toLocaleString('en-IN') || '0'}`,
-              originalPrice: product.price,
-              productCode: product.prodCode,
-            }));
+            return response.data.data
+              // Don't filter out price 0 products - show all products
+              .map(product => ({
+                id: product.id,
+                img: product.imagePath,
+                title: product.prodName,
+                price: product.price > 0 ? `₹${product.price?.toLocaleString('en-IN')}` : '', // Empty string if price is 0
+                originalPrice: product.price,
+                productCode: product.prodCode,
+                showPrice: product.price > 0 // Flag to control price display
+              }));
           }
           return getFallbackProducts();
         };
@@ -327,7 +360,8 @@ const ourStoryContainer = {
     img, title, price, 
     imageStyle, cardStyle, contentStyle,
     hoverStyle = {},
-    productId 
+    productId,
+    showPrice = true
   }) => {
     const [isHovered, setIsHovered] = useState(false);
     const [imageError, setImageError] = useState(false);
@@ -520,6 +554,7 @@ const ourStoryContainer = {
                     title={item.title}
                     price={item.price}
                     productId={item.id}
+                    showPrice={item.showPrice}
                     cardStyle={styles.card}
                     imageStyle={styles.image}
                     contentStyle={styles.content}
@@ -545,7 +580,18 @@ const ourStoryContainer = {
     <>
       <Header />
 
-      {/* Hero Carousel */}
+      {/* Mandatory Login Popup - Shows if not logged in, cannot be closed */}
+      {showLoginPopup && (
+        <LoginPopup 
+          onClose={handleCloseLoginPopup}
+          onLoginSuccess={handleLoginSuccess}
+        />
+      )}
+
+      {/* Home page content - only visible when logged in */}
+      {!showLoginPopup && (
+        <>
+          {/* Hero Carousel */}
       <section style={heroSectionStyle}>
         {heroSlides.map((slide, index) => (
           <div
@@ -744,6 +790,8 @@ const ourStoryContainer = {
   </div>
 </section>
       <Footer />
+        </>
+      )}
     </>
   );
 }

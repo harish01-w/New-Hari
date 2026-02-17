@@ -49,6 +49,11 @@ function Layout() {
             </NavLink>
           </li>
           <li>
+            <NavLink to="/Admin_Promotions" className={({ isActive }) => (isActive ? "active" : undefined)}>
+              Promotion Management
+            </NavLink>
+          </li>
+          <li>
             <NavLink
               to="/Admin_Order"
               className={({ isActive }) => (isActive ? "active" : undefined)}

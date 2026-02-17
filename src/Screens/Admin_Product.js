@@ -33,6 +33,13 @@ const AdminProduct = () => {
   const [showImageGallery, setShowImageGallery] = useState(false);
   const [selectedProductImages, setSelectedProductImages] = useState([]);
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
+  
+  // Filter states
+  const [filterCategory, setFilterCategory] = useState("");
+  const [filterSubCategory, setFilterSubCategory] = useState("");
+  const [filterSubList, setFilterSubList] = useState([]);
+  const [displayProducts, setDisplayProducts] = useState([]);
+  const [searchQuery, setSearchQuery] = useState("");
 
   const DropdownPortal = ({ children, isOpen, targetRef }) => {
     const [mounted, setMounted] = useState(false);
@@ -151,6 +158,65 @@ const AdminProduct = () => {
     };
     fetchProducts();
   }, []);
+
+  // Fetch subcategories for filter when filterCategory changes
+  useEffect(() => {
+    const fetchFilterSubCategories = async () => {
+      if (filterCategory) {
+        try {
+          const token = await localforage.getItem("jwtToken");
+          if (!token) return;
+
+          const response = await axios.get(
+            `${API_BASE_URL}api/Category/GetSubCategoriesByCategory?categoryId=${filterCategory}`,
+            {
+              headers: { Authorization: `Bearer ${token}` },
+            }
+          );
+
+          if (response.data?.statusCode === 200 && Array.isArray(response.data.data)) {
+            const subCatsData = response.data.data.map(sc => ({
+              id: sc.id,
+              name: sc.subCategoryName
+            }));
+            setFilterSubList(subCatsData);
+          } else {
+            setFilterSubList([]);
+          }
+        } catch (err) {
+          console.error('Error fetching filter subcategories:', err);
+          setFilterSubList([]);
+        }
+      } else {
+        setFilterSubList([]);
+        setFilterSubCategory("");
+      }
+    };
+
+    fetchFilterSubCategories();
+  }, [filterCategory]);
+
+  // Filter products based on category, subcategory, and search
+  useEffect(() => {
+    let filtered = products;
+
+    if (filterCategory) {
+      filtered = filtered.filter(p => (p.categoryID || p.CategoryID) == filterCategory);
+    }
+
+    if (filterSubCategory) {
+      filtered = filtered.filter(p => (p.subCategoryID || p.SubCategoryID) == filterSubCategory);
+    }
+
+    if (searchQuery) {
+      const query = searchQuery.toLowerCase();
+      filtered = filtered.filter(p =>
+        (p.prodName || p.ProdName || "").toLowerCase().includes(query)
+      );
+    }
+
+    setDisplayProducts(filtered);
+  }, [products, filterCategory, filterSubCategory, searchQuery]);
 
   // ✅ ADDED: validateForm function
   const validateForm = () => {
@@ -1206,6 +1272,58 @@ useEffect(() => {
           </div>
         </div>
 
+        {/* Search & Filters */}
+        <div style={styles.formContainer}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '15px', flexWrap: 'wrap' }}>
+            <div style={{ ...styles.filterGroup, flex: '0 0 200px' }}>
+              <label style={styles.filterLabel}>Filter by Category</label>
+              <select
+                style={styles.input}
+                value={filterCategory}
+                onChange={(e) => setFilterCategory(e.target.value)}
+              >
+                <option value="">All Categories</option>
+                {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+            </div>
+
+            <div style={{ ...styles.filterGroup, flex: '0 0 200px' }}>
+              <label style={styles.filterLabel}>Filter by Subcategory</label>
+              <select
+                style={styles.input}
+                value={filterSubCategory}
+                onChange={(e) => setFilterSubCategory(e.target.value)}
+                disabled={!filterCategory || filterSubList.length === 0}
+              >
+                <option value="">All Subcategories</option>
+                {filterSubList.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+              </select>
+            </div>
+
+            <div style={{ ...styles.filterGroup, flex: '1 1 250px' }}>
+              <label style={styles.filterLabel}>Search Products</label>
+              <input
+                type="text"
+                style={styles.input}
+                placeholder="Search by product name..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
+            </div>
+
+            <button
+              style={{ ...styles.addButton, marginTop: '20px', minWidth: '100px' }}
+              onClick={() => { setFilterCategory(""); setFilterSubCategory(""); setSearchQuery(""); }}
+            >
+              Reset
+            </button>
+
+            <div style={{ fontSize: '13px', color: '#666', marginTop: '20px', marginLeft: 'auto' }}>
+              <b>{displayProducts.length}</b> of <b>{products.length}</b> products
+            </div>
+          </div>
+        </div>
+
         {/* Products Table */}
         <div style={styles.tableContainer}>
           <table style={styles.table}>
@@ -1235,14 +1353,16 @@ useEffect(() => {
                     {error}
                   </td>
                 </tr>
-              ) : products.length === 0 ? (
+              ) : displayProducts.length === 0 ? (
                 <tr>
                   <td colSpan="9" style={styles.noDataRow}>
-                    No products found
+                    {filterCategory || filterSubCategory || searchQuery 
+                      ? 'No products match the selected filters.' 
+                      : 'No products found'}
                   </td>
                 </tr>
               ) : (
-                products.map((product, index) => {
+                displayProducts.map((product, index) => {
                   const productImages = product.imagePath ? [product.imagePath] : [];
                   const imageCount = productImages.length;
                   
