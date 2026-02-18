@@ -122,18 +122,23 @@ const LoginPopup = ({ onClose, onLoginSuccess }) => {
       );
 
       if (response.data.statusCode === 201 || response.data.statusCode === 200) {
-        // Store visitId from response
+        // Store visitId and customerId from response
         const visitIdFromResponse = response.data.data?.id;
+        const customerIdFromResponse = response.data.data?.customerId;
+        
         if (visitIdFromResponse) {
           setVisitId(visitIdFromResponse);
         }
         
-        // Store customer data temporarily
+        // Store customer data temporarily (including customerId for later use)
         await localforage.setItem('tempCustomerData', {
           name: formData.name,
           phoneNumber: formData.phoneNumber,
           email: formData.email,
-          visitId: visitIdFromResponse
+          visitId: visitIdFromResponse,
+          customerId: customerIdFromResponse,
+          customerType: response.data.data?.customerType,
+          totalVisits: response.data.data?.totalVisits
         });
         setMode('otp');
       } else {
@@ -185,8 +190,10 @@ const LoginPopup = ({ onClose, onLoginSuccess }) => {
       );
 
       if (response.data.statusCode === 201 || response.data.statusCode === 200) {
-        // Store visitId from response
+        // Store visitId and customerId from response
         const visitIdFromResponse = response.data.data?.id;
+        const customerIdFromResponse = response.data.data?.customerId;
+        
         if (visitIdFromResponse) {
           setVisitId(visitIdFromResponse);
         }
@@ -195,7 +202,10 @@ const LoginPopup = ({ onClose, onLoginSuccess }) => {
           name: formData.name,
           phoneNumber: formData.phoneNumber,
           email: formData.email,
-          visitId: visitIdFromResponse
+          visitId: visitIdFromResponse,
+          customerId: customerIdFromResponse,
+          customerType: response.data.data?.customerType,
+          totalVisits: response.data.data?.totalVisits
         });
         setMode('otp');
       } else {
@@ -255,12 +265,9 @@ const LoginPopup = ({ onClose, onLoginSuccess }) => {
           sessionStorage.setItem('customerToken', 'customer-verified');
         }
         
-        if (response.data.customerId) {
-          sessionStorage.setItem('customerId', response.data.customerId);
-        } else {
-          // Use visitId as customerId if not provided
-          sessionStorage.setItem('customerId', tempData.visitId);
-        }
+        // Store customerId - prioritize from tempData (from AddCustomerVisit response)
+        const customerId = tempData.customerId || response.data.customerId || tempData.visitId;
+        sessionStorage.setItem('customerId', customerId);
         
         // Store customer information in sessionStorage
         sessionStorage.setItem('customerName', tempData.name);
@@ -268,6 +275,14 @@ const LoginPopup = ({ onClose, onLoginSuccess }) => {
         sessionStorage.setItem('customerPhone', tempData.phoneNumber);
         sessionStorage.setItem('visitId', tempData.visitId);
         sessionStorage.setItem('isVerified', 'true');
+        
+        // Store additional customer data
+        if (tempData.customerType) {
+          sessionStorage.setItem('customerType', tempData.customerType);
+        }
+        if (tempData.totalVisits) {
+          sessionStorage.setItem('totalVisits', tempData.totalVisits);
+        }
         
         if (googleUser) {
           sessionStorage.setItem('googleUser', JSON.stringify(googleUser));
