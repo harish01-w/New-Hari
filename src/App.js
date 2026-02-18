@@ -2,7 +2,7 @@ import React from "react";
 import { HashRouter as Router, Routes, Route, Navigate } from "react-router-dom";
 import { useLocation } from "react-router-dom";
 import { useEffect } from "react";
-// Import your screens
+ 
 import Home from './Screens/Home';
 import AdminLogin from './Screens/AdminLogin';
 import Dashboard from './Screens/Dashboard';
