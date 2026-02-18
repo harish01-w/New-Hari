@@ -106,7 +106,7 @@ const Checkout = () => {
     fetchCartData();
   }, []);
 
-  // === Cart Functions ===
+ 
   const updateQuantity = async (id, newQty) => {
     if (newQty < 1) {
       removeFromCart(id);
