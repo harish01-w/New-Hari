@@ -33,7 +33,7 @@ const ProductDetail = () => {
     return "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300' viewBox='0 0 300 300'%3E%3Crect width='300' height='300' fill='%23f5f5f5'/%3E%3Cpath d='M150 100L120 150L150 200L180 150L150 100Z' fill='%23ddd'/%3E%3Ctext x='150' y='250' text-anchor='middle' font-family='Arial' font-size='12' fill='%23999'%3ENo Image%3C/text%3E%3C/svg%3E";
   };
 
-  // Fetch wishlist items from API
+ 
   const fetchWishlistItems = async () => {
     try {
       const customerId = await getCustomerIdFromToken();

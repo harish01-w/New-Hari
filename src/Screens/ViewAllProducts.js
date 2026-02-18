@@ -154,7 +154,7 @@ const KanchipuramPattuSarees = () => {
       if (!customerId) {
         const localWishlist = JSON.parse(localStorage.getItem("localWishlist")) || [];
         
-        // Check if product already in local wishlist
+       
         if (!localWishlist.some(item => item.productId === productId)) {
           localWishlist.push({ productId });
           localStorage.setItem("localWishlist", JSON.stringify(localWishlist));
