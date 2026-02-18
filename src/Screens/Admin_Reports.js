@@ -1,16 +1,18 @@
 import React, { useState } from 'react';
 import AdminLayouts from './AdminLayouts';
+import API_BASE_URL from './apiConfig';
+import localforage from 'localforage';
 
 const Admin_Reports = () => {
   const [formData, setFormData] = useState({
-    productCategory: '',
-    productName: '',
     fromDate: '',
     toDate: ''
   });
 
   const [results, setResults] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState(null);
+  const [summary, setSummary] = useState(null);
 
   const handleInputChange = (e) => {
     const { name, value } = e.target;
@@ -20,182 +22,315 @@ const Admin_Reports = () => {
     }));
   };
 
-  const handleSearch = () => {
+  const handleSearch = async () => {
     setIsLoading(true);
+    setError(null);
+    setSummary(null);
     
-    console.log('Search parameters:', formData);
-    
-    // Simulate API call
-    setTimeout(() => {
-      // Mock data for demonstration
-      const mockResults = [
-        {
-          category: 'Electronics',
-          productName: 'Laptop',
-          totalQty: 25,
-          totalDiscount: 500.00,
-          totalAmount: 12500.00
-        },
-        {
-          category: 'Electronics',
-          productName: 'Mouse',
-          totalQty: 50,
-          totalDiscount: 150.00,
-          totalAmount: 1350.00
-        },
-        {
-          category: 'Accessories',
-          productName: 'Keyboard',
-          totalQty: 30,
-          totalDiscount: 200.00,
-          totalAmount: 2800.00
-        }
-      ];
+    try {
+      // Get JWT token from localforage
+      const token = await localforage.getItem('jwtToken');
       
-      setResults(mockResults);
+      if (!token) {
+        setError('Authentication required. Please login to view reports.');
+        setIsLoading(false);
+        // Redirect to admin login after 2 seconds
+        setTimeout(() => {
+          window.location.href = '/#/AdminLogin';
+        }, 2000);
+        return;
+      }
+
+      // Build query parameters
+      const params = new URLSearchParams();
+      if (formData.fromDate) {
+        params.append('fromDate', formData.fromDate);
+      }
+      if (formData.toDate) {
+        params.append('toDate', formData.toDate);
+      }
+
+      console.log('Calling API with params:', params.toString());
+      
+      // Call API
+      const response = await fetch(
+        `${API_BASE_URL}api/Category/GetCustomerVisitReport?${params.toString()}`,
+        {
+          method: 'GET',
+          headers: {
+            'Authorization': `Bearer ${token}`,
+            'Content-Type': 'application/json'
+          }
+        }
+      );
+
+      // Handle 401 Unauthorized
+      if (response.status === 401) {
+        await localforage.removeItem('jwtToken');
+        setError('Your session has expired. Redirecting to login...');
+        setIsLoading(false);
+        // Redirect to admin login
+        setTimeout(() => {
+          window.location.href = '/#/AdminLogin';
+        }, 2000);
+        return;
+      }
+
+      const data = await response.json();
+
+      if (response.ok && data.statusCode === 200) {
+        // Filter by customer name if provided (client-side filtering)
+        let filteredData = data.data || [];
+        
+        if (formData.customerName && formData.customerName.trim() !== '') {
+          const searchTerm = formData.customerName.toLowerCase().trim();
+          filteredData = filteredData.filter(item => 
+            item.customerName?.toLowerCase().includes(searchTerm) ||
+            item.email?.toLowerCase().includes(searchTerm)
+          );
+        }
+
+        // Transform data for display
+        const transformedResults = filteredData.map(item => ({
+          customerName: item.customerName || 'Unknown',
+          email: item.email || 'N/A',
+          phoneNumber: item.mobileNum || 'Not Provided',
+          visitedCount: item.totalLogins || 0,
+          customerId: item.customerId,
+          firstLogin: item.firstLogin,
+          lastLogin: item.lastLogin
+        }));
+
+        setResults(transformedResults);
+        setSummary(data.summary);
+        
+        console.log('API Response:', data);
+      } else {
+        setError(data.statusDesc || 'Failed to fetch customer visit report');
+        setResults([]);
+        setSummary(null);
+      }
+    } catch (err) {
+      console.error('Error fetching customer visit report:', err);
+      setError('An error occurred while fetching the report. Please try again.');
+      setResults([]);
+      setSummary(null);
+    } finally {
       setIsLoading(false);
-    }, 1000);
+    }
   };
 
   const handleReset = () => {
     setFormData({
-      productCategory: '',
-      productName: '',
       fromDate: '',
       toDate: ''
     });
     setResults([]);
+    setSummary(null);
+    setError(null);
   };
 
   // === STYLES ===
   const styles = {
     container: {
       marginTop: "10px",
-      padding: "10px",
-      maxHeight: "400px",
+      padding: "20px",
     },
     titleContainer: {
       padding: "2px",
       borderRadius: "4px",
       textAlign: "left",
-      color: "#fff",
+      marginBottom: "20px",
     },
     title: {
-      color: "darkblue",
+      color: "#D4AF37",
       fontWeight: "900",
-      fontSize: "18px",
+      fontSize: "24px",
       marginBottom: "5px",
+      fontFamily: "'Playfair Display', serif",
     },
     filterContainer: {
       display: "flex",
       flexDirection: "column",
       gap: "15px",
-      marginBottom: "15px",
-      backgroundColor: "#f8f9fa",
-      padding: "15px",
+      marginBottom: "20px",
+      backgroundColor: "#fff",
+      padding: "20px",
       borderRadius: "8px",
+      boxShadow: "0 2px 8px rgba(212, 175, 55, 0.2)",
     },
     filterRow: {
       display: "flex",
-      flexWrap: "wrap",
-      gap: "10px",
+      flexWrap: "nowrap",
+      gap: "15px",
       alignItems: "center",
       justifyContent: "center",
     },
     filterGroup: {
       display: "flex",
       alignItems: "center",
-      gap: "5px",
-      flex: "1",
-      minWidth: "140px",
+     
+      flex: "0 0 auto",
     },
     filterLabel: {
-      fontWeight: "bold",
-      fontSize: "12px",
-      width: "110px",
+      fontWeight: "600",
+      fontSize: "14px",
+      minWidth: "80px",
       color: "#333",
+      whiteSpace: "nowrap",
+      fontFamily: "'Lora', serif",
     },
     input: {
-      flex: "1",
-      padding: "6px",
-      borderRadius: "5px",
-      border: "1px solid #000",
-      fontSize: "12px",
-    },
-    select: {
-      flex: "1",
-      padding: "6px",
-      borderRadius: "5px",
-      border: "1px solid #000",
-      fontSize: "12px",
+      width: "180px",
+      padding: "10px 14px",
+      borderRadius: "8px",
+      border: "1px solid #ddd",
+      fontSize: "14px",
+      transition: "all 0.3s",
+      fontFamily: "'Lora', serif",
+      backgroundColor: "#fff",
+      color: "#666",
+      boxShadow: "0 1px 3px rgba(0,0,0,0.05)",
     },
     buttonGroup: {
       display: "flex",
-      gap: "10px",
-      justifyContent: "center",
-      marginTop: "5px",
+      gap: "15px",
+      marginLeft: "0",
     },
     searchButton: {
-      backgroundColor: "#042d88",
+      backgroundColor: "#D4AF37",
       border: "none",
-      color: "white",
+      color: "#000",
       cursor: "pointer",
-      padding: "8px 12px",
+      padding: "12px 32px",
       fontWeight: "bold",
-      fontSize: "12px",
-      borderRadius: "4px",
+      fontSize: "16px",
+      borderRadius: "30px",
+      transition: "all 0.3s",
+      boxShadow: "0 4px 8px rgba(212, 175, 55, 0.3)",
+      fontFamily: "'Lora', serif",
+      textTransform: "capitalize",
+      minWidth: "120px",
     },
     resetButton: {
       backgroundColor: "#6c757d",
       border: "none",
       color: "white",
       cursor: "pointer",
-      padding: "8px 12px",
+      padding: "12px 32px",
       fontWeight: "bold",
-      fontSize: "12px",
-      borderRadius: "4px",
+      fontSize: "16px",
+      borderRadius: "30px",
+      transition: "all 0.3s",
+      fontFamily: "'Lora', serif",
+      textTransform: "capitalize",
+      minWidth: "120px",
+      boxShadow: "0 4px 8px rgba(108, 117, 125, 0.3)",
     },
     tableContainer: {
-      maxHeight: "340px",
+      maxHeight: "400px",
       overflowY: "auto",
       marginBottom: "40px",
+      border: "2px solid #D4AF37",
+      borderRadius: "8px",
+      boxShadow: "0 2px 8px rgba(212, 175, 55, 0.2)",
     },
     table: {
       width: "100%",
       borderCollapse: "collapse",
     },
     th: {
-      backgroundColor: "#1e1e66",
+      backgroundColor: "#D4AF37",
       color: "#fff",
       textAlign: "center",
-      fontSize: "12px",
-      padding: "8px",
+      fontSize: "14px",
+      padding: "12px",
       position: "sticky",
       top: 0,
       zIndex: "1",
       whiteSpace: "nowrap",
+      fontWeight: "bold",
+      fontFamily: "'Lora', serif",
     },
     td: {
-      padding: "6px",
-      border: "1px solid #ccc",
+      padding: "10px",
+      border: "1px solid #e0e0e0",
       textAlign: "left",
-      fontSize: "12px",
+      fontSize: "13px",
       whiteSpace: "nowrap",
       overflow: "hidden",
       textOverflow: "ellipsis",
+      fontFamily: "'Lora', serif",
     },
     tdCenter: {
       textAlign: "center",
-      padding: "6px",
-      border: "1px solid #ccc",
-      fontSize: "12px",
+      padding: "10px",
+      border: "1px solid #e0e0e0",
+      fontSize: "13px",
+      fontFamily: "'Lora', serif",
     },
     noDataRow: {
       textAlign: "center",
       color: "#666",
       fontStyle: "italic",
-      padding: "1rem",
+      padding: "2rem",
+      fontFamily: "'Lora', serif",
     },
+    summaryContainer: {
+      marginTop: "15px",
+      padding: "15px",
+      backgroundColor: "#fff",
+      borderRadius: "6px",
+      textAlign: "center",
+      boxShadow: "0 2px 8px rgba(212, 175, 55, 0.2)",
+    },
+    summaryText: {
+      fontWeight: "bold",
+      color: "black",
+      margin: 0,
+      fontSize: "14px",
+      fontFamily: "'Lora', serif",
+    },
+    errorContainer: {
+      backgroundColor: '#fee',
+      border: '1px solid #fcc',
+      borderRadius: '6px',
+      padding: '12px 16px',
+      marginBottom: '15px',
+      color: '#c33',
+      fontSize: '14px',
+      fontFamily: "'Lora', serif"
+    },
+    summaryGrid: {
+      display: 'grid',
+      gridTemplateColumns: 'repeat(3, 1fr)',
+      gap: '20px',
+      marginBottom: '20px',
+      padding: '0',
+    },
+    summaryCard: {
+      backgroundColor: '#fff',
+      padding: '15px 20px',
+      borderRadius: '8px',
+     
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: '8px',
+      boxShadow: '0 2px 6px rgba(212, 175, 55, 0.15)',
+    },
+    summaryLabel: {
+      fontSize: '14px',
+      fontWeight: '600',
+      color: '#333',
+      fontFamily: "'Lora', serif",
+    },
+    summaryValue: {
+      fontSize: '16px',
+      fontWeight: 'bold',
+      color: '#D4AF37',
+      fontFamily: "'Lora', serif",
+    }
   };
 
   return (
@@ -203,36 +338,21 @@ const Admin_Reports = () => {
     <AdminLayouts />
      <div style={styles.container}>
       <div style={styles.titleContainer}>
-        <h2 style={styles.title}>Sales Report</h2>
+        
       </div>
+
+      {/* Error Message */}
+      {error && (
+        <div style={styles.errorContainer}>
+          {error}
+        </div>
+      )}
 
       {/* Filter Section */}
       <div style={styles.filterContainer}>
-        {/* Single Row for All Filters */}
+        {/* Single Row for All Filters and Buttons */}
         <div style={styles.filterRow}>
-          <div style={styles.filterGroup}>
-            <label style={styles.filterLabel}>Product Category:</label>
-            <input
-              type="text"
-              name="productCategory"
-              value={formData.productCategory}
-              onChange={handleInputChange}
-              style={styles.input}
-              placeholder="Enter Category"
-            />
-          </div>
-
-          <div style={styles.filterGroup}>
-            <label style={styles.filterLabel}>Product Name:</label>
-            <input
-              type="text"
-              name="productName"
-              value={formData.productName}
-              onChange={handleInputChange}
-              style={styles.input}
-              placeholder="Enter Product Name"
-            />
-          </div>
+       
 
           <div style={styles.filterGroup}>
             <label style={styles.filterLabel}>From Date:</label>
@@ -242,6 +362,14 @@ const Admin_Reports = () => {
               value={formData.fromDate}
               onChange={handleInputChange}
               style={styles.input}
+              onFocus={(e) => {
+                e.target.style.borderColor = '#D4AF37';
+                e.target.style.boxShadow = '0 0 0 3px rgba(212, 175, 55, 0.1)';
+              }}
+              onBlur={(e) => {
+                e.target.style.borderColor = '#ddd';
+                e.target.style.boxShadow = '0 1px 3px rgba(0,0,0,0.05)';
+              }}
             />
           </div>
 
@@ -253,27 +381,80 @@ const Admin_Reports = () => {
               value={formData.toDate}
               onChange={handleInputChange}
               style={styles.input}
+              onFocus={(e) => {
+                e.target.style.borderColor = '#D4AF37';
+                e.target.style.boxShadow = '0 0 0 3px rgba(212, 175, 55, 0.1)';
+              }}
+              onBlur={(e) => {
+                e.target.style.borderColor = '#ddd';
+                e.target.style.boxShadow = '0 1px 3px rgba(0,0,0,0.05)';
+              }}
             />
           </div>
-        </div>
 
-        {/* Buttons Below */}
-        <div style={styles.buttonGroup}>
-          <button 
-            onClick={handleSearch} 
-            style={styles.searchButton}
-            disabled={isLoading}
-          >
-            {isLoading ? 'SEARCHING...' : 'SEARCH'}
-          </button>
-          <button 
-            onClick={handleReset} 
-            style={styles.resetButton}
-          >
-            RESET
-          </button>
+          {/* Buttons in the same row */}
+          <div style={styles.buttonGroup}>
+            <button 
+              onClick={handleSearch} 
+              style={styles.searchButton}
+              disabled={isLoading}
+              onMouseEnter={(e) => {
+                e.target.style.backgroundColor = '#B8941E';
+                e.target.style.transform = 'translateY(-2px)';
+                e.target.style.boxShadow = '0 6px 12px rgba(212, 175, 55, 0.4)';
+              }}
+              onMouseLeave={(e) => {
+                e.target.style.backgroundColor = '#D4AF37';
+                e.target.style.transform = 'translateY(0)';
+                e.target.style.boxShadow = '0 4px 8px rgba(212, 175, 55, 0.3)';
+              }}
+            >
+              {isLoading ? 'Searching...' : 'Search'}
+            </button>
+            <button 
+              onClick={handleReset} 
+              style={styles.resetButton}
+              onMouseEnter={(e) => {
+                e.target.style.backgroundColor = '#5a6268';
+                e.target.style.transform = 'translateY(-2px)';
+                e.target.style.boxShadow = '0 6px 12px rgba(108, 117, 125, 0.4)';
+              }}
+              onMouseLeave={(e) => {
+                e.target.style.backgroundColor = '#6c757d';
+                e.target.style.transform = 'translateY(0)';
+                e.target.style.boxShadow = '0 4px 8px rgba(108, 117, 125, 0.3)';
+              }}
+            >
+              Reset
+            </button>
+          </div>
         </div>
       </div>
+
+      {/* Summary Grid - Above Table */}
+      {results.length > 0 && (
+        <div style={styles.summaryGrid}>
+          <div style={styles.summaryCard}>
+            <span style={styles.summaryLabel}>Total Customers:</span>
+            <span style={styles.summaryValue}>{results.length}</span>
+          </div>
+          <div style={styles.summaryCard}>
+            <span style={styles.summaryLabel}>Total Logins:</span>
+            <span style={styles.summaryValue}>
+              {results.reduce((sum, item) => sum + item.visitedCount, 0)}
+            </span>
+          </div>
+          <div style={styles.summaryCard}>
+            <span style={styles.summaryLabel}>Avg Logins/Customer:</span>
+            <span style={styles.summaryValue}>
+              {results.length > 0 
+                ? Math.round(results.reduce((sum, item) => sum + item.visitedCount, 0) / results.length)
+                : 0
+              }
+            </span>
+          </div>
+        </div>
+      )}
 
       {/* Results Table */}
       <div style={styles.tableContainer}>
@@ -281,29 +462,25 @@ const Admin_Reports = () => {
           <thead>
             <tr>
               <th style={styles.th}>SL NO</th>
-              <th style={styles.th}>Category</th>
-              <th style={styles.th}>Product Name</th>
-              <th style={styles.th}>Total QTY Sold</th>
-              <th style={styles.th}>Total Discount</th>
-              <th style={styles.th}>Total Amount</th>
+              <th style={styles.th}>Customer Name</th>
+              <th style={styles.th}>Phone Number</th>
+              <th style={styles.th}>No of Visited Count</th>
             </tr>
           </thead>
           <tbody>
             {results.length === 0 ? (
               <tr>
-                <td colSpan="6" style={styles.noDataRow}>
-                  No sales data found.
+                <td colSpan="4" style={styles.noDataRow}>
+                  No customer data found.
                 </td>
               </tr>
             ) : (
               results.map((item, index) => (
-                <tr key={index} style={{ backgroundColor: "#f9f9f9" }}>
+                <tr key={index} style={{ backgroundColor: index % 2 === 0 ? "#f9f9f9" : "#fff" }}>
                   <td style={styles.tdCenter}>{index + 1}</td>
-                  <td style={styles.td}>{item.category}</td>
-                  <td style={styles.td}>{item.productName}</td>
-                  <td style={styles.tdCenter}>{item.totalQty}</td>
-                  <td style={styles.td}>₹{item.totalDiscount.toFixed(2)}</td>
-                  <td style={styles.td}>₹{item.totalAmount.toFixed(2)}</td>
+                  <td style={styles.td}>{item.customerName}</td>
+                  <td style={styles.td}>{item.phoneNumber}</td>
+                  <td style={styles.tdCenter}>{item.visitedCount}</td>
                 </tr>
               ))
             )}
@@ -311,25 +488,10 @@ const Admin_Reports = () => {
         </table>
       </div>
 
-      {/* Results Summary */}
-      {results.length > 0 && (
-        <div style={{
-          marginTop: "10px",
-          padding: "10px",
-          backgroundColor: "#f8f9fa",
-          borderRadius: "4px",
-          textAlign: "center"
-        }}>
-          <p style={{ 
-            fontWeight: "bold", 
-            color: "#333",
-            margin: 0,
-            fontSize: "12px"
-          }}>
-            Found {results.length} result{results.length !== 1 ? 's' : ''}
-          </p>
-        </div>
-      )}
+     
+    
+      
+    
     </div>
     </>
    

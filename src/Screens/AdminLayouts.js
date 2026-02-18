@@ -63,6 +63,14 @@ function Layout() {
           </li>
           <li>
             <NavLink
+              to="/Admin_Reports"
+              className={({ isActive }) => (isActive ? "active" : undefined)}
+            >
+              Report Management
+            </NavLink>
+          </li>
+          <li>
+            <NavLink
               to="/Home"
               className={({ isActive }) => (isActive ? "active login-link" : "login-link")}
             >
