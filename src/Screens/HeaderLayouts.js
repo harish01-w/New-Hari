@@ -571,17 +571,9 @@ const Header = () => {
   };
 
   // Handle wishlist click
-  const handleWishlistClick = async (e) => {
+  const handleWishlistClick = (e) => {
     e.preventDefault();
-    console.log('Wishlist clicked, checking auth...');
-    
-    const authSuccess = await requireAuth("Please login to access your wishlist");
-    if (!authSuccess) {
-      console.log('Auth failed, not navigating to wishlist');
-      return;
-    }
-    
-    console.log('Auth passed, navigating to wishlist');
+    console.log('Navigating to wishlist');
     navigate('/wishlist');
     closeMobileMenu();
   };

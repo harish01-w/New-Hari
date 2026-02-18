@@ -150,11 +150,17 @@ const KanchipuramPattuSarees = () => {
 
       const customerId = await getCustomerIdFromToken();
 
+      // If not logged in, add to local wishlist
       if (!customerId) {
-        showModal("warning", "Login Required", "Please login to add items to wishlist");
-        setTimeout(() => {
-          navigate("/account");
-        }, 2000);
+        const localWishlist = JSON.parse(localStorage.getItem("localWishlist")) || [];
+        
+        // Check if product already in local wishlist
+        if (!localWishlist.some(item => item.productId === productId)) {
+          localWishlist.push({ productId });
+          localStorage.setItem("localWishlist", JSON.stringify(localWishlist));
+        }
+        
+        showModal("success", "", "Added To Wishlist Successfully!");
         return;
       }
 

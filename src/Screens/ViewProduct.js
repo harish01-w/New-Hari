@@ -513,27 +513,35 @@ const ProductDetail = () => {
   };
 
   const handleQuickAddToWishlist = async (productId, productName) => {
-    const token = await localforage.getItem("jwtToken");
-    if (!token) {
-      showModal('Login Required', 'Please login to add items to wishlist', 'error');
-      setTimeout(() => {
-        navigate("/account");
-      }, 2000);
-      return;
-    }
-
     try {
       setWishlistLoading(true);
 
       const customerId = await getCustomerIdFromToken();
+
+      // If not logged in, add to local wishlist
+      if (!customerId) {
+        const localWishlist = JSON.parse(localStorage.getItem("localWishlist")) || [];
+        
+        // Check if product already in local wishlist
+        if (!localWishlist.some(item => item.productId === productId)) {
+          localWishlist.push({ productId });
+          localStorage.setItem("localWishlist", JSON.stringify(localWishlist));
+        }
+        
+        showModal(`❤️ ${productName} added to wishlist!`);
+        return;
+      }
+
       const authToken = await getAuthToken();
       const companyId = getCompanyId();
 
-      if (!customerId || !authToken) {
-        showModal('Login Required', 'Please login to add items to wishlist', 'error');
-        setTimeout(() => {
-          navigate("/account");
-        }, 2000);
+      if (!authToken) {
+        const localWishlist = JSON.parse(localStorage.getItem("localWishlist")) || [];
+        if (!localWishlist.some(item => item.productId === productId)) {
+          localWishlist.push({ productId });
+          localStorage.setItem("localWishlist", JSON.stringify(localWishlist));
+        }
+        showModal(`❤️ ${productName} added to wishlist!`);
         return;
       }
 
@@ -564,10 +572,12 @@ const ProductDetail = () => {
     } catch (error) {
       console.error('Quick wishlist error:', error);
       if (error.response?.status === 401) {
-        showModal('Login Required', 'Please login to add items to wishlist', 'error');
-        setTimeout(() => {
-          navigate("/account");
-        }, 2000);
+        const localWishlist = JSON.parse(localStorage.getItem("localWishlist")) || [];
+        if (!localWishlist.some(item => item.productId === productId)) {
+          localWishlist.push({ productId });
+          localStorage.setItem("localWishlist", JSON.stringify(localWishlist));
+        }
+        showModal(`❤️ ${productName} added to wishlist!`);
       } else {
         showModal('Error', 'Failed to add to wishlist', 'error');
       }
@@ -629,19 +639,17 @@ const ProductDetail = () => {
       const customerId = await getCustomerIdFromToken();
       const authToken = await getAuthToken();
 
-      if (!authToken) {
-        showModal('Login Required', 'Please login to add items to wishlist', 'error');
-        setTimeout(() => {
-          navigate("/account");
-        }, 2000);
-        return;
-      }
-
-      if (!customerId) {
-        showModal('Login Required', 'Please login to add items to wishlist', 'error');
-        setTimeout(() => {
-          navigate("/account");
-        }, 2000);
+      // If not logged in, add to local wishlist
+      if (!authToken || !customerId) {
+        const localWishlist = JSON.parse(localStorage.getItem("localWishlist")) || [];
+        
+        // Check if product already in local wishlist
+        if (!localWishlist.some(item => item.productId === parseInt(id))) {
+          localWishlist.push({ productId: parseInt(id) });
+          localStorage.setItem("localWishlist", JSON.stringify(localWishlist));
+        }
+        
+        showModal('Added To Wishlist Successfully!');
         return;
       }
 
@@ -680,10 +688,12 @@ const ProductDetail = () => {
       console.error('Error adding to wishlist:', error);
 
       if (error.response?.status === 401) {
-        showModal('Login Required', 'Please login to add items to wishlist', 'error');
-        setTimeout(() => {
-          navigate("/account");
-        }, 2000);
+        const localWishlist = JSON.parse(localStorage.getItem("localWishlist")) || [];
+        if (!localWishlist.some(item => item.productId === parseInt(id))) {
+          localWishlist.push({ productId: parseInt(id) });
+          localStorage.setItem("localWishlist", JSON.stringify(localWishlist));
+        }
+        showModal('Added To Wishlist Successfully!');
       } else {
         showModal('Error', 'Failed to add to wishlist', 'error');
       }

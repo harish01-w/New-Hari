@@ -48,8 +48,49 @@ const Wishlist = () => {
         setError(null);
 
         const customerId = await getCustomerIdFromToken();
+        
+        // If not logged in, show local wishlist
         if (!customerId) {
-          setShowLoginPopup(true);
+          const localWishlist = JSON.parse(localStorage.getItem("localWishlist")) || [];
+          
+          if (localWishlist.length === 0) {
+            setWishlistItems([]);
+            setLoading(false);
+            return;
+          }
+
+          // Fetch product details for local wishlist items
+          try {
+            const productPromises = localWishlist.map(item =>
+              axios.get(`${API_BASE_URL}api/Category/GetProductWithRelated`, {
+                params: { productId: item.productId }
+              })
+            );
+
+            const responses = await Promise.all(productPromises);
+            const mappedItems = responses.map((response, index) => {
+              const item = response.data?.data?.product || response.data?.data || response.data;
+              const images = (item.imagePath || "")
+                .split(",")
+                .map(url => url.trim())
+                .filter(url => url.length > 0);
+
+              return {
+                id: localWishlist[index].productId,
+                productId: item.id,
+                name: item.prodName || "Unnamed Product",
+                price: item.discountPrice ?? item.price ?? 0,
+                originalPrice: item.price,
+                image: images[0] || "https://via.placeholder.com/80?text=No+Image",
+                categoryName: item.categoryName || ""
+              };
+            });
+
+            setWishlistItems(mappedItems);
+          } catch (err) {
+            console.error("Error fetching local wishlist product details:", err);
+            setWishlistItems([]);
+          }
           setLoading(false);
           return;
         }
@@ -96,8 +137,15 @@ const Wishlist = () => {
   const removeFromWishlist = async (wishlistId, productId) => {
     try {
       const customerId = await getCustomerIdFromToken();
+      
+      // If not logged in, remove from local wishlist
       if (!customerId) {
-        setShowLoginPopup(true);
+        const localWishlist = JSON.parse(localStorage.getItem("localWishlist")) || [];
+        const updated = localWishlist.filter(item => item.productId !== productId);
+        localStorage.setItem("localWishlist", JSON.stringify(updated));
+        
+        const updatedItems = wishlistItems.filter(item => item.id !== wishlistId);
+        setWishlistItems(updatedItems);
         return;
       }
 
@@ -257,8 +305,13 @@ const Wishlist = () => {
 
           {!showLoginPopup && wishlistItems.length === 0 ? (
             <div style={isMobile ? styles.mobileEmptyState : styles.emptyState}>
-              <p style={isMobile ? { fontSize: '16px', marginBottom: '15px' } : {}}>Your wishlist is empty.</p>
-              <button onClick={() => navigate('/')} style={isMobile ? styles.mobileContinueShoppingBtn : styles.continueShoppingBtn}>
+              <p style={isMobile ? { fontSize: '16px', marginBottom: '15px' } : {}}>
+                Your wishlist is empty.
+              </p>
+              <button 
+                onClick={() => navigate('/')} 
+                style={isMobile ? styles.mobileContinueShoppingBtn : styles.continueShoppingBtn}
+              >
                 Continue Shopping
               </button>
             </div>
