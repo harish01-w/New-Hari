@@ -3,7 +3,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import Header from '../Screens/HeaderLayouts';
 import Footer from '../Screens/FooterLayouts';
 import axios from "axios";
-import API_BASE_URL from "./apiConfig"; 
+import API_BASE_URL from "./apiConfig";
 import localforage from "localforage";
 import { FiEye, FiShoppingBag, FiHeart, FiArrowLeft, FiCheck } from "react-icons/fi";
 
@@ -16,17 +16,17 @@ const ProductDetail = () => {
   const [selectedImage, setSelectedImage] = useState("");
   const [wishlistLoading, setWishlistLoading] = useState(false);
   const [openSection, setOpenSection] = useState(null);
-  const [modal, setModal] = useState({ 
-    show: false, 
-    title: '', 
-    message: '', 
+  const [modal, setModal] = useState({
+    show: false,
+    title: '',
+    message: '',
     type: 'success',
     autoClose: true,
-    duration: 1000 
+    duration: 1000
   });
   const [wishlistItems, setWishlistItems] = useState([]);
   const [addToCartLoading, setAddToCartLoading] = useState(false);
-   const [buyNowLoading, setBuyNowLoading] = useState({});
+  const [buyNowLoading, setBuyNowLoading] = useState({});
 
 
   const getFallbackImage = () => {
@@ -61,7 +61,7 @@ const ProductDetail = () => {
         const wishlistProductIds = response.data.wishlist
           .filter(item => item.isActive)
           .map(item => item.productId.toString());
-        
+
         setWishlistItems(wishlistProductIds);
       }
     } catch (error) {
@@ -85,9 +85,9 @@ const ProductDetail = () => {
   // Check if product is in wishlist
   const isProductInWishlist = (productId) => {
     if (!productId || !Array.isArray(wishlistItems)) return false;
-    
+
     const productIdNum = parseInt(productId);
-    
+
     return wishlistItems.some(wishlistItem => {
       const wishlistProductId = parseInt(wishlistItem);
       return wishlistProductId === productIdNum;
@@ -114,13 +114,13 @@ const ProductDetail = () => {
   };
 
   const hideModal = () => {
-    setModal({ 
-      show: false, 
-      title: '', 
-      message: '', 
+    setModal({
+      show: false,
+      title: '',
+      message: '',
       type: 'success',
       autoClose: true,
-      duration: 3000 
+      duration: 3000
     });
   };
 
@@ -146,12 +146,12 @@ const ProductDetail = () => {
 
         // Extract product data with proper discount handling
         const productData = data.product || data;
-        
+
         // Calculate final price based on discount
         const originalPrice = parseFloat(productData.price || 0);
         const discountPercentage = parseFloat(productData.discount || 0);
         const discountAmount = parseFloat(productData.discountAmmt || 0);
-        
+
         let finalPrice = originalPrice;
         let calculatedDiscountAmount = discountAmount;
         let calculatedDiscountPercentage = discountPercentage;
@@ -160,7 +160,7 @@ const ProductDetail = () => {
         if (discountPercentage > 0 && discountAmount === 0) {
           calculatedDiscountAmount = (originalPrice * discountPercentage) / 100;
         }
-        
+
         // If we have discount amount but not percentage, calculate the percentage
         if (discountAmount > 0 && discountPercentage === 0) {
           calculatedDiscountPercentage = (discountAmount / originalPrice) * 100;
@@ -193,41 +193,41 @@ const ProductDetail = () => {
         // Map related products with proper discount handling - don't filter by price
         const related = Array.isArray(data.relatedProducts)
           ? data.relatedProducts
-              // Don't filter by price - show all related products
-              .map((item) => {
-                const relatedOriginalPrice = parseFloat(item.price || 0);
-                const relatedDiscountPercentage = parseFloat(item.discount || 0);
-                const relatedDiscountAmount = parseFloat(item.discountAmmt || 0);
-                
-                let relatedFinalPrice = relatedOriginalPrice;
-                let relatedCalculatedDiscountAmount = relatedDiscountAmount;
-                let relatedCalculatedDiscountPercentage = relatedDiscountPercentage;
+            // Don't filter by price - show all related products
+            .map((item) => {
+              const relatedOriginalPrice = parseFloat(item.price || 0);
+              const relatedDiscountPercentage = parseFloat(item.discount || 0);
+              const relatedDiscountAmount = parseFloat(item.discountAmmt || 0);
 
-                // Calculate discounts for related products
-                if (relatedDiscountPercentage > 0 && relatedDiscountAmount === 0) {
-                  relatedCalculatedDiscountAmount = (relatedOriginalPrice * relatedDiscountPercentage) / 100;
-                }
-                
-                if (relatedDiscountAmount > 0 && relatedDiscountPercentage === 0) {
-                  relatedCalculatedDiscountPercentage = (relatedDiscountAmount / relatedOriginalPrice) * 100;
-                }
+              let relatedFinalPrice = relatedOriginalPrice;
+              let relatedCalculatedDiscountAmount = relatedDiscountAmount;
+              let relatedCalculatedDiscountPercentage = relatedDiscountPercentage;
 
-                if (relatedCalculatedDiscountAmount > 0) {
-                  relatedFinalPrice = relatedOriginalPrice - relatedCalculatedDiscountAmount;
-                }
+              // Calculate discounts for related products
+              if (relatedDiscountPercentage > 0 && relatedDiscountAmount === 0) {
+                relatedCalculatedDiscountAmount = (relatedOriginalPrice * relatedDiscountPercentage) / 100;
+              }
 
-                return {
-                  id: item.id,
-                  name: item.prodName || "Related Product",
-                  price: relatedOriginalPrice,
-                  discountPrice: relatedFinalPrice,
-                  discountPercentage: Math.round(relatedCalculatedDiscountPercentage),
-                  discountAmount: relatedCalculatedDiscountAmount,
-                  image: (item.imagePath || "")
-                    .split(",")[0]
-                    ?.trim() || getFallbackImage(),
-                };
-              })
+              if (relatedDiscountAmount > 0 && relatedDiscountPercentage === 0) {
+                relatedCalculatedDiscountPercentage = (relatedDiscountAmount / relatedOriginalPrice) * 100;
+              }
+
+              if (relatedCalculatedDiscountAmount > 0) {
+                relatedFinalPrice = relatedOriginalPrice - relatedCalculatedDiscountAmount;
+              }
+
+              return {
+                id: item.id,
+                name: item.prodName || "Related Product",
+                price: relatedOriginalPrice,
+                discountPrice: relatedFinalPrice,
+                discountPercentage: Math.round(relatedCalculatedDiscountPercentage),
+                discountAmount: relatedCalculatedDiscountAmount,
+                image: (item.imagePath || "")
+                  .split(",")[0]
+                  ?.trim() || getFallbackImage(),
+              };
+            })
           : [];
 
         setProduct({ ...mainProduct, related });
@@ -256,7 +256,7 @@ const ProductDetail = () => {
 
     try {
       setAddToCartLoading(true);
-      
+
       const token = await localforage.getItem("jwtToken");
       if (!token) {
         showModal('Login Required', 'Please login to add items to cart', 'error');
@@ -316,80 +316,80 @@ const ProductDetail = () => {
 
   // UPDATED: BUY NOW function - NO POPUP, redirects immediately
   const handleBuyNow = async () => {
-  if (!product || !id) {
-    showModal('Error', 'Product information is missing!', 'error');
-    return;
-  }
-
-  try {
-    // Set loading for this specific product
-    setBuyNowLoading(prev => ({ ...prev, [id]: true }));
-    
-    const token = await localforage.getItem("jwtToken");
-    if (!token) {
-      showModal('Login Required', 'Please login to proceed with purchase', 'error');
-      setTimeout(() => {
-        navigate("/account");
-      }, 2000);
+    if (!product || !id) {
+      showModal('Error', 'Product information is missing!', 'error');
       return;
     }
 
-    const customerId = await getCustomerIdFromToken();
-    if (!customerId) {
-      showModal('Login Required', 'Please login to proceed with purchase', 'error');
-      setTimeout(() => {
-        navigate("/account");
-      }, 2000);
-      return;
-    }
+    try {
+      // Set loading for this specific product
+      setBuyNowLoading(prev => ({ ...prev, [id]: true }));
 
-    const cartData = {
-      companyId: 1,
-      productId: parseInt(id),
-      customerIds: [parseInt(customerId)],
-      quantity: 1
-    };
-
-    const response = await axios.post(
-      `${API_BASE_URL}api/Category/AddToCart`,
-      cartData,
-      {
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        }
+      const token = await localforage.getItem("jwtToken");
+      if (!token) {
+        showModal('Login Required', 'Please login to proceed with purchase', 'error');
+        setTimeout(() => {
+          navigate("/account");
+        }, 2000);
+        return;
       }
-    );
 
-    if (response.data.statusCode === 200 || response.data.success) {
-      // NO POPUP - Directly redirect to cart page
-      navigate("/viewcart");
-    } else {
-      // Only show error popup if there's an error
-      showModal('Error', 'Failed to add to cart', 'error');
-    }
+      const customerId = await getCustomerIdFromToken();
+      if (!customerId) {
+        showModal('Login Required', 'Please login to proceed with purchase', 'error');
+        setTimeout(() => {
+          navigate("/account");
+        }, 2000);
+        return;
+      }
 
-  } catch (error) {
-    console.error('Buy Now error:', error);
-    if (error.response?.status === 401) {
-      showModal('Login Required', 'Please login to proceed with purchase', 'error');
-      setTimeout(() => {
-        navigate("/account");
-      }, 2000);
-    } else {
-      showModal('Error', 'Failed to proceed with purchase', 'error');
+      const cartData = {
+        companyId: 1,
+        productId: parseInt(id),
+        customerIds: [parseInt(customerId)],
+        quantity: 1
+      };
+
+      const response = await axios.post(
+        `${API_BASE_URL}api/Category/AddToCart`,
+        cartData,
+        {
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          }
+        }
+      );
+
+      if (response.data.statusCode === 200 || response.data.success) {
+        // NO POPUP - Directly redirect to cart page
+        navigate("/viewcart");
+      } else {
+        // Only show error popup if there's an error
+        showModal('Error', 'Failed to add to cart', 'error');
+      }
+
+    } catch (error) {
+      console.error('Buy Now error:', error);
+      if (error.response?.status === 401) {
+        showModal('Login Required', 'Please login to proceed with purchase', 'error');
+        setTimeout(() => {
+          navigate("/account");
+        }, 2000);
+      } else {
+        showModal('Error', 'Failed to proceed with purchase', 'error');
+      }
+    } finally {
+      // Clear loading for this specific product
+      setBuyNowLoading(prev => ({ ...prev, [id]: false }));
     }
-  } finally {
-    // Clear loading for this specific product
-    setBuyNowLoading(prev => ({ ...prev, [id]: false }));
-  }
-};
+  };
 
   // UPDATED: Quick Add to Cart for related products
   const handleQuickAddToCart = async (productId, productName) => {
     try {
       setAddToCartLoading(true);
-      
+
       const token = await localforage.getItem("jwtToken");
       if (!token) {
         showModal('Login Required', 'Please login to add items to cart', 'error');
@@ -448,69 +448,69 @@ const ProductDetail = () => {
   };
 
   // UPDATED: Quick Buy Now for related products - NO POPUP
- const handleQuickBuyNow = async (productId, productName) => {
-  try {
-    // Set loading for this specific product
-    setBuyNowLoading(prev => ({ ...prev, [productId]: true }));
-    
-    const token = await localforage.getItem("jwtToken");
-    if (!token) {
-      showModal('Login Required', 'Please login to proceed with purchase', 'error');
-      setTimeout(() => {
-        navigate("/account");
-      }, 2000);
-      return;
-    }
+  const handleQuickBuyNow = async (productId, productName) => {
+    try {
+      // Set loading for this specific product
+      setBuyNowLoading(prev => ({ ...prev, [productId]: true }));
 
-    const customerId = await getCustomerIdFromToken();
-    if (!customerId) {
-      showModal('Login Required', 'Please login to proceed with purchase', 'error');
-      setTimeout(() => {
-        navigate("/account");
-      }, 2000);
-      return;
-    }
-
-    const cartData = {
-      companyId: 1,
-      productId: parseInt(productId),
-      customerIds: [parseInt(customerId)],
-      quantity: 1
-    };
-
-    const response = await axios.post(
-      `${API_BASE_URL}api/Category/AddToCart`,
-      cartData,
-      {
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        }
+      const token = await localforage.getItem("jwtToken");
+      if (!token) {
+        showModal('Login Required', 'Please login to proceed with purchase', 'error');
+        setTimeout(() => {
+          navigate("/account");
+        }, 2000);
+        return;
       }
-    );
 
-    if (response.data.statusCode === 200 || response.data.success) {
-      // NO POPUP - Directly redirect to cart page
-      navigate("/viewcart");
-    } else {
-      showModal('Error', 'Failed to add to cart', 'error');
-    }
+      const customerId = await getCustomerIdFromToken();
+      if (!customerId) {
+        showModal('Login Required', 'Please login to proceed with purchase', 'error');
+        setTimeout(() => {
+          navigate("/account");
+        }, 2000);
+        return;
+      }
 
-  } catch (error) {
-    console.error('Quick Buy Now error:', error);
-    if (error.response?.status === 401) {
-      showModal('Login Required', 'Please login to proceed with purchase', 'error');
-      setTimeout(() => {
-        navigate("/account");
-      }, 2000);
-    } else {
-      showModal('Error', 'Failed to proceed with purchase', 'error');
+      const cartData = {
+        companyId: 1,
+        productId: parseInt(productId),
+        customerIds: [parseInt(customerId)],
+        quantity: 1
+      };
+
+      const response = await axios.post(
+        `${API_BASE_URL}api/Category/AddToCart`,
+        cartData,
+        {
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          }
+        }
+      );
+
+      if (response.data.statusCode === 200 || response.data.success) {
+        // NO POPUP - Directly redirect to cart page
+        navigate("/viewcart");
+      } else {
+        showModal('Error', 'Failed to add to cart', 'error');
+      }
+
+    } catch (error) {
+      console.error('Quick Buy Now error:', error);
+      if (error.response?.status === 401) {
+        showModal('Login Required', 'Please login to proceed with purchase', 'error');
+        setTimeout(() => {
+          navigate("/account");
+        }, 2000);
+      } else {
+        showModal('Error', 'Failed to proceed with purchase', 'error');
+      }
+    } finally {
+      // Clear loading for this specific product
+      setBuyNowLoading(prev => ({ ...prev, [productId]: false }));
     }
-  } finally {
-    // Clear loading for this specific product
-    setBuyNowLoading(prev => ({ ...prev, [productId]: false }));
-  }
-};
+  };
 
   const handleQuickAddToWishlist = async (productId, productName) => {
     const token = await localforage.getItem("jwtToken");
@@ -524,7 +524,7 @@ const ProductDetail = () => {
 
     try {
       setWishlistLoading(true);
-      
+
       const customerId = await getCustomerIdFromToken();
       const authToken = await getAuthToken();
       const companyId = getCompanyId();
@@ -580,7 +580,7 @@ const ProductDetail = () => {
   const getCustomerIdFromToken = async () => {
     try {
       const token = await localforage.getItem("jwtToken");
-      
+
       if (!token) {
         return null;
       }
@@ -588,11 +588,11 @@ const ProductDetail = () => {
       const tokenParts = token.split('.');
       if (tokenParts.length === 3) {
         const payload = JSON.parse(atob(tokenParts[1]));
-        
-        return payload.customerId || payload.CustomerId || 
-               payload.userId || payload.UserId || 
-               payload.sub || payload.id || 
-               payload.customerID || payload.CustomerID;
+
+        return payload.customerId || payload.CustomerId ||
+          payload.userId || payload.UserId ||
+          payload.sub || payload.id ||
+          payload.customerID || payload.CustomerID;
       }
 
       return null;
@@ -628,7 +628,7 @@ const ProductDetail = () => {
 
       const customerId = await getCustomerIdFromToken();
       const authToken = await getAuthToken();
-      
+
       if (!authToken) {
         showModal('Login Required', 'Please login to add items to wishlist', 'error');
         setTimeout(() => {
@@ -667,7 +667,7 @@ const ProductDetail = () => {
       if (response.data.statusCode === 200 || response.data.success) {
         showModal('Added To Wishlist Successfully!');
         await fetchWishlistItems();
-        
+
         const localWishlist = JSON.parse(localStorage.getItem('wishlist')) || [];
         if (!localWishlist.some(item => item.id === product.id)) {
           localStorage.setItem('wishlist', JSON.stringify([...localWishlist, product]));
@@ -678,7 +678,7 @@ const ProductDetail = () => {
 
     } catch (error) {
       console.error('Error adding to wishlist:', error);
-      
+
       if (error.response?.status === 401) {
         showModal('Login Required', 'Please login to add items to wishlist', 'error');
         setTimeout(() => {
@@ -693,16 +693,16 @@ const ProductDetail = () => {
   };
 
   // Helper function to format price with discount display
-  const renderPrice = (price, discountPrice, discountPercentage, discountAmount) => {
+  const renderPrice = (price, discountPrice, discountPercentage, discountAmount, customContainerStyle = null) => {
     // Don't render anything if price is 0
     if (price <= 0) {
       return null;
     }
-    
+
     const hasDiscount = discountPrice < price && discountPrice > 0;
-    
+
     return (
-      <div style={styles.priceContainer}>
+      <div style={customContainerStyle || styles.priceContainer}>
         {hasDiscount ? (
           <>
             <span style={styles.discountPrice}>₹{parseInt(discountPrice).toLocaleString('en-IN')}</span>
@@ -724,9 +724,9 @@ const ProductDetail = () => {
   const RelatedProductCard = ({ item }) => {
     const isInWishlist = isProductInWishlist(item.id);
     const [showActions, setShowActions] = useState(false);
-    
+
     return (
-      <div 
+      <div
         style={styles.relatedCard}
         onMouseEnter={() => setShowActions(true)}
         onMouseLeave={() => setShowActions(false)}
@@ -736,26 +736,32 @@ const ProductDetail = () => {
             src={item.image}
             alt={item.name}
             style={styles.relatedImage}
+            onContextMenu={(e) => e.preventDefault()}
+            draggable={false}
             onError={(e) => {
               e.target.src = getFallbackImage();
             }}
           />
-          
+          {/* Watermark overlay */}
+          <div style={styles.watermarkOverlay}>
+            <span style={styles.watermarkText}>Hari Silks</span>
+          </div>
+
           {/* Circular Quick Actions - Center of the image */}
           {showActions && (
             <div style={styles.quickActions}>
-              <button 
+              <button
                 style={styles.quickActionBtn}
-                onClick={(e) => { 
-                  e.preventDefault(); 
-                  e.stopPropagation(); 
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
                   navigate(`/product/${item.id}`);
                 }}
                 title="Quick View"
               >
                 <FiEye size={16} />
               </button>
-              <button 
+              <button
                 style={styles.quickActionBtn}
                 onClick={(e) => {
                   e.preventDefault();
@@ -767,7 +773,7 @@ const ProductDetail = () => {
               >
                 <FiShoppingBag size={16} />
               </button>
-              <button 
+              <button
                 style={{
                   ...styles.quickActionBtn,
                   backgroundColor: isInWishlist ? '#e74c3c' : 'rgba(255, 255, 255, 0.9)',
@@ -781,7 +787,7 @@ const ProductDetail = () => {
                 title={isInWishlist ? "Remove from Wishlist" : "Add to Wishlist"}
                 disabled={wishlistLoading}
               >
-                <FiHeart 
+                <FiHeart
                   size={16}
                   fill={isInWishlist ? 'white' : 'none'}
                   color={isInWishlist ? 'white' : '#D4AF37'}
@@ -797,17 +803,37 @@ const ProductDetail = () => {
             </div>
           )}
         </div>
-        
+
         <div style={styles.productInfo}>
           <h3 style={styles.relatedName}>{item.name}</h3>
-          
-          <div style={styles.priceSection}>
-            {renderPrice(item.price, item.discountPrice, item.discountPercentage, item.discountAmount)}
-          </div>
-          
+
+          {item.price > 0 && (
+            <div style={styles.priceSection}>
+              {item.discountPrice > 0 && item.discountPrice < item.price ? (
+                <>
+                  <span style={{ fontSize: "16px", fontWeight: "700", color: "#00A166" }}>
+                    ₹{parseInt(item.discountPrice).toLocaleString('en-IN')}
+                  </span>
+                  <span style={{ fontSize: "12px", color: "#555", textDecoration: "line-through" }}>
+                    ₹{parseInt(item.price).toLocaleString('en-IN')}
+                  </span>
+                  {item.discountPercentage > 0 && (
+                    <span style={styles.discountBadge}>
+                      {item.discountPercentage}% OFF
+                    </span>
+                  )}
+                </>
+              ) : (
+                <span style={{ fontSize: "16px", fontWeight: "700", color: "#00A166" }}>
+                  ₹{parseInt(item.price).toLocaleString('en-IN')}
+                </span>
+              )}
+            </div>
+          )}
+
           {/* Only show Buy Now button if price > 0 */}
           {item.price > 0 && (
-            <button 
+            <button
               style={styles.relatedBuyBtn}
               onClick={(e) => {
                 e.preventDefault();
@@ -827,7 +853,7 @@ const ProductDetail = () => {
   return (
     <>
       <Header />
-      
+
       {/* Enhanced Modal Popup */}
       {modal.show && (
         <div style={styles.modalOverlay}>
@@ -839,22 +865,22 @@ const ProductDetail = () => {
                   <FiCheck size={25} />
                 </div>
               )}
-              
+
               {/* Warning/Error Icon for other modals */}
               {modal.type !== "success" && (
                 <div style={modal.type === "warning" ? styles.warningIcon : styles.errorIcon}>
                   {modal.type === "warning" ? "⚠️" : "❌"}
                 </div>
               )}
-              
+
               <h3 style={styles.modalTitle}>{modal.title}</h3>
               <p style={styles.modalMessage}>{modal.message}</p>
             </div>
           </div>
         </div>
       )}
-      
-      <div style={styles.page}>
+
+      <div style={styles.page} onContextMenu={(e) => e.preventDefault()}>
         <div style={styles.container}>
           {loading && <p style={{ textAlign: 'center', fontSize: '1.2rem', padding: '2rem' }}>Loading product...</p>}
           {error && <p style={{ textAlign: 'center', color: 'red', padding: '2rem' }}>{error}</p>}
@@ -862,8 +888,8 @@ const ProductDetail = () => {
             <>
               {/* Simplified Breadcrumb - Back button only */}
               <div style={styles.breadcrumb}>
-                <button 
-                  onClick={() => navigate(-1)} 
+                <button
+                  onClick={() => navigate(-1)}
                   style={styles.backButton}
                 >
                   <FiArrowLeft size={16} style={{ marginRight: '8px' }} />
@@ -880,10 +906,16 @@ const ProductDetail = () => {
                       src={selectedImage}
                       alt={product.name}
                       style={styles.mainImage}
+                      onContextMenu={(e) => e.preventDefault()}
+                      draggable={false}
                       onError={(e) => {
                         e.target.src = getFallbackImage();
                       }}
                     />
+                    {/* Watermark overlay */}
+                    <div style={styles.watermarkOverlay}>
+                      <span style={styles.watermarkText}>Hari Silks</span>
+                    </div>
                   </div>
                   <div style={styles.thumbnailGrid}>
                     {product.images.map((img, i) => (
@@ -895,6 +927,8 @@ const ProductDetail = () => {
                             ...styles.thumbnail,
                             border: selectedImage === img ? '2px solid #D4AF37' : '2px solid transparent'
                           }}
+                          onContextMenu={(e) => e.preventDefault()}
+                          draggable={false}
                           onError={(e) => {
                             e.target.src = getFallbackImage();
                           }}
@@ -909,7 +943,7 @@ const ProductDetail = () => {
                 <div style={styles.infoSection}>
                   <h1 style={styles.productTitle}>{product.name}</h1>
                   <p style={styles.productCode}>Product Code: {product.code}</p>
-                  
+
                   {renderPrice(product.price, product.discountPrice, product.discountPercentage, product.discountAmount)}
 
                   <p style={styles.description}>{product.description}</p>
@@ -917,20 +951,20 @@ const ProductDetail = () => {
                   {/* Buttons - Only show if price > 0 */}
                   {product.price > 0 && (
                     <div style={styles.buttonGroup}>
-                      <button 
-    onClick={handleBuyNow} 
-    style={{
-      ...styles.buyNowBtn,
-      opacity: buyNowLoading[id] ? 0.7 : 1,
-      cursor: buyNowLoading[id] ? 'not-allowed' : 'pointer'
-    }}
-    disabled={buyNowLoading[id]}
-  >
-    {buyNowLoading[id] ? 'PROCESSING...' : 'BUY NOW'}
-  </button>
-                      
-                      <button 
-                        onClick={addToCart} 
+                      <button
+                        onClick={handleBuyNow}
+                        style={{
+                          ...styles.buyNowBtn,
+                          opacity: buyNowLoading[id] ? 0.7 : 1,
+                          cursor: buyNowLoading[id] ? 'not-allowed' : 'pointer'
+                        }}
+                        disabled={buyNowLoading[id]}
+                      >
+                        {buyNowLoading[id] ? 'PROCESSING...' : 'BUY NOW'}
+                      </button>
+
+                      <button
+                        onClick={addToCart}
                         style={{
                           ...styles.addToCartBtn,
                           opacity: addToCartLoading ? 0.7 : 1,
@@ -944,8 +978,8 @@ const ProductDetail = () => {
                   )}
 
                   <div style={styles.wishlistSection}>
-                    <button 
-                      onClick={(e) => addToWishlist(e)} 
+                    <button
+                      onClick={(e) => addToWishlist(e)}
                       style={{
                         ...styles.wishlistBtn,
                         opacity: wishlistLoading ? 0.7 : 1,
@@ -987,7 +1021,7 @@ const ProductDetail = () => {
                   {/* Accordion Sections */}
                   <div style={styles.accordionSection}>
                     <div style={styles.accordionItem}>
-                      <div 
+                      <div
                         style={styles.accordionHeader}
                         onClick={() => toggleSection('description')}
                       >
@@ -1000,9 +1034,9 @@ const ProductDetail = () => {
                         </div>
                       )}
                     </div>
-                    
+
                     <div style={styles.accordionItem}>
-                      <div 
+                      <div
                         style={styles.accordionHeader}
                         onClick={() => toggleSection('care')}
                       >
@@ -1050,7 +1084,7 @@ const styles = {
   container: {
     maxWidth: "1200px",
     margin: "0 auto",
-    padding: "0 20px",
+    padding: "0 10px",
   },
   modalOverlay: {
     position: "fixed",
@@ -1135,33 +1169,33 @@ const styles = {
     background: 'none',
     border: '1px solid #D4AF37',
     color: '#D4AF37',
-    padding: '8px 16px',
-    borderRadius: '6px',
+    padding: '4px 10px',
+    borderRadius: '4px',
     cursor: 'pointer',
-    fontSize: '14px',
+    fontSize: '12px',
     fontWeight: '600',
     transition: 'all 0.3s ease',
     fontFamily: "'Playfair Display', serif",
   },
   productLayout: {
     display: "flex",
-    gap: "40px",
+    gap: "20px",
     flexWrap: "wrap",
-    marginBottom: "50px",
+    marginBottom: "30px",
   },
   imageSection: {
     flex: "1",
-    minWidth: "400px",
-    maxWidth: "400px",
+    minWidth: "320px",
+    maxWidth: "320px",
     position: "relative",
   },
   mainImageContainer: {
     width: "100%",
-    height: "400px",
+    height: "320px",
     overflow: "hidden",
     borderRadius: "8px",
     boxShadow: "0 4px 12px rgba(0,0,0,0.08)",
-    marginBottom: "16px",
+    marginBottom: "12px",
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
@@ -1180,8 +1214,8 @@ const styles = {
     flexWrap: "wrap",
   },
   thumbnailContainer: {
-    width: "80px",
-    height: "80px",
+    width: "60px",
+    height: "60px",
     overflow: "hidden",
     borderRadius: "6px",
     display: "flex",
@@ -1201,15 +1235,17 @@ const styles = {
     minWidth: "300px",
   },
   productTitle: {
-    fontSize: "24px",
+    fontSize: "20px",
     fontWeight: "700",
     color: "#222",
     margin: "0 0 8px",
   },
   productCode: {
-    fontSize: "14px",
-    color: "#666",
-    marginBottom: "12px",
+    fontSize: "11px",
+    color: "#888",
+    marginBottom: "6px",
+    letterSpacing: "0.5px",
+    textTransform: "uppercase",
   },
   priceContainer: {
     display: "flex",
@@ -1237,16 +1273,17 @@ const styles = {
   discountBadge: {
     backgroundColor: "#ff4444",
     color: "white",
-    fontSize: "12px",
+    fontSize: "10px",
     fontWeight: "600",
-    padding: "4px 8px",
+    padding: "2px 6px",
     borderRadius: "4px",
+    textTransform: "uppercase",
   },
   description: {
-    fontSize: "15px",
+    fontSize: "13px",
     color: "#555",
     lineHeight: "1.6",
-    marginBottom: "20px",
+    marginBottom: "12px",
   },
   buttonGroup: {
     display: "flex",
@@ -1281,15 +1318,17 @@ const styles = {
   wishlistBtn: {
     background: "none",
     border: "none",
-    fontSize: "15px",
+    fontSize: "12px",
     cursor: "pointer",
     fontWeight: "600",
     display: "flex",
     alignItems: "center",
-    gap: "6px",
-    padding: "8px 0",
-    transition: "color 0.3s",
+    gap: "8px",
+    padding: "4px 0",
+    transition: "all 0.3s ease",
     color: "#D4AF37",
+    textTransform: "uppercase",
+    letterSpacing: "1px",
   },
   loadingText: {
     fontSize: "12px",
@@ -1298,24 +1337,28 @@ const styles = {
     fontStyle: "italic"
   },
   accordionSection: {
-    marginTop: "20px",
+    marginTop: "10px",
+    borderTop: "1px solid #eee",
   },
   accordionItem: {
     borderBottom: "1px solid #eee",
-    marginBottom: "10px",
+    marginBottom: "0",
   },
   accordionHeader: {
     display: "flex",
     justifyContent: "space-between",
-    padding: "12px 0",
-    fontSize: "15px",
+    padding: "8px 0",
+    fontSize: "13px",
     color: "#333",
     cursor: "pointer",
     fontWeight: "600",
+    fontFamily: "'Playfair Display', serif",
+    textTransform: "uppercase",
+    letterSpacing: "0.5px",
   },
   accordionContent: {
-    padding: "12px 0 20px",
-    fontSize: "14px",
+    padding: "6px 0 10px",
+    fontSize: "12px",
     color: "#666",
     lineHeight: "1.6",
   },
@@ -1331,14 +1374,14 @@ const styles = {
   },
   relatedGrid: {
     display: "grid",
-    gridTemplateColumns: "repeat(auto-fill, minmax(250px, 1fr))",
-    gap: "25px",
+    gridTemplateColumns: "repeat(auto-fill, minmax(160px, 1fr))",
+    gap: "15px",
   },
   relatedCard: {
     backgroundColor: "#fff",
-    borderRadius: "8px",
+    borderRadius: "12px",
     overflow: "hidden",
-    boxShadow: "0 4px 12px rgba(0,0,0,0.06)",
+    boxShadow: "0 4px 15px rgba(0,0,0,0.05)",
     transition: "all 0.3s ease",
     position: "relative",
     cursor: "pointer",
@@ -1347,9 +1390,9 @@ const styles = {
   imageContainer: {
     position: "relative",
     overflow: "hidden",
-    borderRadius: "6px 6px 0 0",
+    borderRadius: "10px 10px 0 0",
     marginBottom: "0",
-    height: "280px",
+    height: "180px",
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
@@ -1362,39 +1405,43 @@ const styles = {
     transition: "transform 0.3s ease",
   },
   productInfo: {
-    padding: "16px",
+    padding: "8px",
     textAlign: "center",
   },
   relatedName: {
-    fontSize: "16px",
+    fontSize: "15px",
     color: "#333",
     fontWeight: "600",
-    margin: "0 0 12px 0",
-    lineHeight: "1.4",
-    minHeight: "44px",
+    margin: "0 0 8px 0",
+    lineHeight: "1.3",
+    minHeight: "32px",
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
+    fontFamily: "'Playfair Display', serif",
   },
   priceSection: {
     display: "flex",
+    flexDirection: "row",
     alignItems: "center",
-    gap: "12px",
-    marginBottom: "12px",
-    flexWrap: "wrap",
     justifyContent: "center",
+    gap: "6px",
+    marginBottom: "10px",
+    flexWrap: "wrap",
   },
   relatedBuyBtn: {
-    padding: "10px 20px",
+    padding: "4px 10px",
     backgroundColor: "#D4AF37",
     color: "#fff",
     border: "none",
-    borderRadius: "6px",
-    fontSize: "14px",
+    borderRadius: "4px",
+    fontSize: "10px",
     fontWeight: "600",
     cursor: "pointer",
-    transition: "background 0.3s",
+    transition: "all 0.3s ease",
     width: "100%",
+    textTransform: "uppercase",
+    letterSpacing: "0.5px",
   },
   quickActions: {
     position: "absolute",
@@ -1402,9 +1449,9 @@ const styles = {
     left: "50%",
     transform: "translate(-50%, -50%)",
     display: "flex",
-    gap: "12px",
+    gap: "8px",
     backgroundColor: "transparent",
-    padding: "5px",
+    padding: "4px",
     borderRadius: "50px",
     boxShadow: "0 8px 32px rgba(0,0,0,0.2)",
     zIndex: 10,
@@ -1412,19 +1459,19 @@ const styles = {
     backdropFilter: "blur(8px)",
   },
   quickActionBtn: {
-    background: "rgba(255, 255, 255, 0.9)",
+    background: "rgba(255, 255, 255, 0.95)",
     border: "none",
     color: "#D4AF37",
     cursor: "pointer",
-    padding: "12px",
+    padding: "8px",
     borderRadius: "50%",
     transition: "all 0.3s ease",
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
-    width: "44px",
-    height: "44px",
-    boxShadow: "0 4px 12px rgba(0,0,0,0.15)",
+    width: "34px",
+    height: "34px",
+    boxShadow: "0 4px 12px rgba(0,0,0,0.1)",
   },
   wishlistBadge: {
     position: "absolute",
@@ -1439,6 +1486,29 @@ const styles = {
     justifyContent: "center",
     boxShadow: "0 2px 8px rgba(0,0,0,0.2)",
     zIndex: 5,
+  },
+  watermarkOverlay: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    width: "100%",
+    height: "100%",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    pointerEvents: "none",
+    zIndex: 2,
+  },
+  watermarkText: {
+    fontSize: "28px",
+    fontWeight: "700",
+    color: "rgba(0, 0, 0, 0.06)",
+    fontFamily: "'Playfair Display', serif",
+    textTransform: "uppercase",
+    letterSpacing: "6px",
+    transform: "rotate(-25deg)",
+    whiteSpace: "nowrap",
+    userSelect: "none",
   },
 };
 

@@ -27,7 +27,7 @@ const KanchipuramPattuSarees = () => {
   const [wishlist, setWishlist] = useState([]);
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
-  
+
   // Store product colors from API
   const [productColors, setProductColors] = useState([]);
 
@@ -42,7 +42,7 @@ const KanchipuramPattuSarees = () => {
 
   const location = useLocation();
   const navigate = useNavigate();
-  
+
   const categoryId = useMemo(() => {
     const params = new URLSearchParams(location.search);
     return params.get('categoryId') || '21';
@@ -89,7 +89,7 @@ const KanchipuramPattuSarees = () => {
     try {
       const token = await localforage.getItem("jwtToken");
       if (!token) return null;
-      
+
       const tokenParts = token.split('.');
       if (tokenParts.length === 3) {
         const payload = JSON.parse(atob(tokenParts[1]));
@@ -106,14 +106,14 @@ const KanchipuramPattuSarees = () => {
   const fetchWishlist = async () => {
     try {
       const customerId = await getCustomerIdFromToken();
-      
+
       if (!customerId) {
         setWishlist([]);
         return;
       }
 
       const token = await localforage.getItem("jwtToken");
-      
+
       const response = await axios.get(
         `${API_BASE_URL}api/Category/GetCurrentWishlist`,
         {
@@ -149,7 +149,7 @@ const KanchipuramPattuSarees = () => {
       setWishlistLoading(productId);
 
       const customerId = await getCustomerIdFromToken();
-      
+
       if (!customerId) {
         showModal("warning", "Login Required", "Please login to add items to wishlist");
         setTimeout(() => {
@@ -165,7 +165,7 @@ const KanchipuramPattuSarees = () => {
       };
 
       const token = await localforage.getItem("jwtToken");
-      
+
       const response = await axios.post(
         `${API_BASE_URL}api/Category/AddToWishlist`,
         wishlistData,
@@ -293,7 +293,7 @@ const KanchipuramPattuSarees = () => {
     // Find closest named color
     let closestColor = "Custom";
     let minDistance = Infinity;
-    
+
     Object.entries(colorMap).forEach(([name, hex]) => {
       const distance = getColorDistance(hexColor, hex);
       if (distance < minDistance) {
@@ -301,7 +301,7 @@ const KanchipuramPattuSarees = () => {
         closestColor = name;
       }
     });
-    
+
     return closestColor;
   };
 
@@ -309,7 +309,7 @@ const KanchipuramPattuSarees = () => {
   const getColorDistance = (hex1, hex2) => {
     const rgb1 = hexToRgb(hex1);
     const rgb2 = hexToRgb(hex2);
-    
+
     return Math.sqrt(
       Math.pow(rgb1.r - rgb2.r, 2) +
       Math.pow(rgb1.g - rgb2.g, 2) +
@@ -345,7 +345,7 @@ const KanchipuramPattuSarees = () => {
         setError(null);
 
         const response = await axios.get(`${API_BASE_URL}api/Category/GetProductsByCategory`, {
-          params: { 
+          params: {
             categoryId,
             companyId: 1
           }
@@ -356,68 +356,68 @@ const KanchipuramPattuSarees = () => {
         const mappedProducts = apiProducts
           // Don't filter by price - show all products
           .map((item, index) => {
-          const images = (item.imagePath || "")
-            .split(",")
-            .map(img => img.trim())
-            .filter(img => img.length > 0);
-          
-          const firstImage = images[0] || "https://via.placeholder.com/300/e0e0e0/999999?text=No+Image";
+            const images = (item.imagePath || "")
+              .split(",")
+              .map(img => img.trim())
+              .filter(img => img.length > 0);
 
-          let discount = null;
-          let discountAmount = null;
-          let displayPrice = String(item.price ?? 0);
-          let originalPrice = null;
+            const firstImage = images[0] || "https://via.placeholder.com/300/e0e0e0/999999?text=No+Image";
 
-          if (item.discountAmnt !== null && item.discountAmnt !== undefined && item.discountAmnt > 0) {
-            discountAmount = item.discountAmnt;
-            
-            if (item.price > 0) {
-              const discountPercent = Math.round((discountAmount / item.price) * 100);
-              if (discountPercent >= 1) {
-                discount = `${discountPercent}% OFF`;
-                displayPrice = String(item.price - discountAmount);
-                originalPrice = String(item.price);
+            let discount = null;
+            let discountAmount = null;
+            let displayPrice = String(item.price ?? 0);
+            let originalPrice = null;
+
+            if (item.discountAmnt !== null && item.discountAmnt !== undefined && item.discountAmnt > 0) {
+              discountAmount = item.discountAmnt;
+
+              if (item.price > 0) {
+                const discountPercent = Math.round((discountAmount / item.price) * 100);
+                if (discountPercent >= 1) {
+                  discount = `${discountPercent}% OFF`;
+                  displayPrice = String(item.price - discountAmount);
+                  originalPrice = String(item.price);
+                }
               }
             }
-          }
 
-          // Get product color - assuming your API has a 'color' field
-          // If not, we'll extract from product name
-          let productColor = item.color || item.colour || item.colorName || '';
-          
-          // If no color in API, try to extract from product name
-          if (!productColor && item.prodName) {
-            const colorKeywords = Object.keys(colorMap);
-            for (const color of colorKeywords) {
-              if (item.prodName.toLowerCase().includes(color.toLowerCase())) {
-                productColor = color;
-                break;
+            // Get product color - assuming your API has a 'color' field
+            // If not, we'll extract from product name
+            let productColor = item.color || item.colour || item.colorName || '';
+
+            // If no color in API, try to extract from product name
+            if (!productColor && item.prodName) {
+              const colorKeywords = Object.keys(colorMap);
+              for (const color of colorKeywords) {
+                if (item.prodName.toLowerCase().includes(color.toLowerCase())) {
+                  productColor = color;
+                  break;
+                }
               }
             }
-          }
-          
-          // Default color if none found
-          if (!productColor) {
-            // Use a predefined set of common saree colors
-            const commonSareeColors = [
-              'Red', 'Green', 'Blue', 'Gold', 'Purple', 'Pink', 
-              'Orange', 'Maroon', 'Black', 'White', 'Yellow'
-            ];
-            productColor = commonSareeColors[index % commonSareeColors.length];
-          }
 
-          return {
-            id: item.id,
-            name: item.prodName || "Unnamed Product",
-            price: displayPrice,
-            originalPrice: originalPrice,
-            discount: discount,
-            discountAmount: discountAmount,
-            image: firstImage,
-            color: productColor, // Store color name
-            colorHex: colorMap[productColor] || '#cccccc' // Convert to hex
-          };
-        });
+            // Default color if none found
+            if (!productColor) {
+              // Use a predefined set of common saree colors
+              const commonSareeColors = [
+                'Red', 'Green', 'Blue', 'Gold', 'Purple', 'Pink',
+                'Orange', 'Maroon', 'Black', 'White', 'Yellow'
+              ];
+              productColor = commonSareeColors[index % commonSareeColors.length];
+            }
+
+            return {
+              id: item.id,
+              name: item.prodName || "Unnamed Product",
+              price: displayPrice,
+              originalPrice: originalPrice,
+              discount: discount,
+              discountAmount: discountAmount,
+              image: firstImage,
+              color: productColor, // Store color name
+              colorHex: colorMap[productColor] || '#cccccc' // Convert to hex
+            };
+          });
 
         setAllProducts(mappedProducts);
 
@@ -425,7 +425,7 @@ const KanchipuramPattuSarees = () => {
         const allColors = mappedProducts
           .map(p => p.color)
           .filter((color, index, self) => color && self.indexOf(color) === index);
-        
+
         // Create array of color objects with name, hex, and count
         const colorStats = allColors.map(colorName => {
           const hexColor = colorMap[colorName] || '#cccccc';
@@ -436,7 +436,7 @@ const KanchipuramPattuSarees = () => {
             count: count
           };
         }).sort((a, b) => b.count - a.count); // Sort by most common colors first
-        
+
         setProductColors(colorStats);
 
         // Compute global min/max price
@@ -551,13 +551,13 @@ const KanchipuramPattuSarees = () => {
       const selectedColorData = productColors.find(c => c.name === selectedColor);
       return selectedColorData ? [selectedColorData] : [];
     }
-    
+
     // Get colors from all products that match current price filter
     const priceFilteredProducts = allProducts.filter(p => {
       const price = parseInt(p.price);
       return price >= priceRange.min && price <= priceRange.max;
     });
-    
+
     // Extract unique colors from price-filtered products
     const colorCounts = {};
     priceFilteredProducts.forEach(product => {
@@ -565,7 +565,7 @@ const KanchipuramPattuSarees = () => {
         colorCounts[product.color] = (colorCounts[product.color] || 0) + 1;
       }
     });
-    
+
     // Convert to array and sort by count
     return Object.entries(colorCounts)
       .map(([name, count]) => ({
@@ -611,7 +611,7 @@ const KanchipuramPattuSarees = () => {
       {isMobile && (
         <div style={mobileFilterHeader}>
           <h3 style={mobileFilterTitle}>Filters</h3>
-          <button 
+          <button
             onClick={() => setIsFilterOpen(false)}
             style={mobileCloseFilter}
           >
@@ -619,7 +619,7 @@ const KanchipuramPattuSarees = () => {
           </button>
         </div>
       )}
-      
+
       {/* Price Range Slider */}
       <h3 style={filterTitle}>Price</h3>
       <div style={{ padding: '1rem 0.5rem' }}>
@@ -689,10 +689,10 @@ const KanchipuramPattuSarees = () => {
               </div>
             ))}
           </div>
-          
-          <div style={{ 
-            fontSize: isMobile ? '0.8rem' : '0.85rem', 
-            color: '#666', 
+
+          <div style={{
+            fontSize: isMobile ? '0.8rem' : '0.85rem',
+            color: '#666',
             marginTop: '0.5rem',
             textAlign: 'center'
           }}>
@@ -706,7 +706,7 @@ const KanchipuramPattuSarees = () => {
               </span>
             )}
           </div>
-          
+
           {selectedColor && (
             <div style={{
               marginTop: '1rem',
@@ -806,13 +806,13 @@ const KanchipuramPattuSarees = () => {
                   <FiCheck size={25} />
                 </div>
               )}
-              
+
               {modal.type !== "success" && (
                 <div style={modal.type === "warning" ? styles.warningIcon : styles.errorIcon}>
                   {modal.type === "warning" ? "⚠️" : "❌"}
                 </div>
               )}
-              
+
               <h3 style={styles.modalTitle}>{modal.title}</h3>
               <p style={styles.modalMessage}>{modal.message}</p>
             </div>
@@ -820,11 +820,11 @@ const KanchipuramPattuSarees = () => {
         </div>
       )}
 
-      <div style={pageContainer}>
+      <div style={pageContainer} onContextMenu={(e) => e.preventDefault()}>
         {/* Mobile Filter Button */}
         {isMobile && (
           <div style={mobileFilterBar}>
-            <button 
+            <button
               onClick={() => setIsFilterOpen(true)}
               style={mobileFilterButton}
             >
@@ -907,10 +907,10 @@ const KanchipuramPattuSarees = () => {
               {paginatedProducts.map((product) => {
                 const isInWishlist = isProductInWishlist(product.id);
                 const isHovered = hoveredCard === product.id;
-                
+
                 return (
-                  <Link 
-                    key={product.id} 
+                  <Link
+                    key={product.id}
                     to={`/product/${product.id}`}
                     style={{ textDecoration: 'none', color: 'inherit' }}
                   >
@@ -924,41 +924,47 @@ const KanchipuramPattuSarees = () => {
                         <img
                           src={product.image}
                           alt={product.name}
+                          onContextMenu={(e) => e.preventDefault()}
+                          draggable={false}
                           style={{
                             ...(isMobile ? mobileProductImage : productImage),
                             transform: isHovered ? 'scale(1.08)' : 'scale(1)'
                           }}
                         />
-                        
+                        {/* Watermark overlay */}
+                        <div style={watermarkOverlay}>
+                          <span style={watermarkText}>Hari Silks</span>
+                        </div>
+
                         {isInWishlist && !isHovered && (
                           <div style={isMobile ? mobileWishlistHeartIcon : wishlistHeartIcon}>
                             <FiHeart size={isMobile ? 16 : 18} color="#e74c3c" fill="#e74c3c" />
                           </div>
                         )}
-                        
+
                         {isHovered && (
                           <div style={isMobile ? mobileHoverIcons : hoverIcons}>
-                            <button 
-                              style={isMobile ? mobileIconBtn : iconBtn} 
-                              onClick={(e) => { 
-                                e.preventDefault(); 
-                                e.stopPropagation(); 
+                            <button
+                              style={isMobile ? mobileIconBtn : iconBtn}
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
                                 navigate(`/product/${product.id}`);
                               }}
                             >
                               <FiEye size={isMobile ? 14 : 16} />
                             </button>
-                            <button 
-                              style={isMobile ? mobileIconBtn : iconBtn} 
-                              onClick={(e) => { 
-                                e.preventDefault(); 
-                                e.stopPropagation(); 
-                                handleAddToCart(product); 
+                            <button
+                              style={isMobile ? mobileIconBtn : iconBtn}
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                handleAddToCart(product);
                               }}
                             >
                               <FiShoppingBag size={isMobile ? 14 : 16} />
                             </button>
-                            <button 
+                            <button
                               style={{
                                 ...(isMobile ? mobileIconBtn : iconBtn),
                                 backgroundColor: isInWishlist ? '#e74c3c' : wishlistLoading === product.id ? '#F4D03F' : 'white',
@@ -970,8 +976,8 @@ const KanchipuramPattuSarees = () => {
                               {wishlistLoading === product.id ? (
                                 <div style={isMobile ? mobileLoadingSpinner : loadingSpinner}></div>
                               ) : (
-                                <FiHeart 
-                                  size={isMobile ? 14 : 16} 
+                                <FiHeart
+                                  size={isMobile ? 14 : 16}
                                   color={isInWishlist ? 'white' : 'inherit'}
                                   fill={isInWishlist ? 'white' : 'none'}
                                 />
@@ -997,8 +1003,8 @@ const KanchipuramPattuSarees = () => {
                             )}
                           </div>
                         )}
-                      
-                      {/* Show product color badge */}
+
+                        {/* Show product color badge */}
 
                       </div>
                     </div>
@@ -1016,7 +1022,7 @@ const KanchipuramPattuSarees = () => {
                   ← Prev
                 </button>
               )}
-              
+
               {[...Array(Math.min(5, totalPages))].map((_, i) => {
                 const page = i + 1;
                 if (page > totalPages) return null;
@@ -1024,17 +1030,17 @@ const KanchipuramPattuSarees = () => {
                   <button
                     key={page}
                     onClick={() => setCurrentPage(page)}
-                    style={page === currentPage ? 
-                      (isMobile ? mobilePaginationActive : paginationActive) : 
+                    style={page === currentPage ?
+                      (isMobile ? mobilePaginationActive : paginationActive) :
                       (isMobile ? mobilePaginationLink : paginationLink)}
                   >
                     {page}
                   </button>
                 );
               })}
-              
+
               {totalPages > 5 && <span style={isMobile ? mobilePaginationDots : {}}>...</span>}
-              
+
               {currentPage < totalPages && (
                 <button
                   onClick={() => setCurrentPage(currentPage + 1)}
@@ -1227,23 +1233,23 @@ const itemCount = {
 
 const productGrid = {
   display: 'grid',
-  gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))',
-  gap: '2rem',
-  marginBottom: '2.5rem',
+  gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))',
+  gap: '15px',
+  marginBottom: '2rem',
 };
 
 const productCard = {
   backgroundColor: '#fff',
-  borderRadius: '12px',
+  borderRadius: '10px',
   overflow: 'hidden',
-  boxShadow: '0 6px 20px rgba(0,0,0,0.08)',
+  boxShadow: '0 4px 15px rgba(0,0,0,0.06)',
   transition: 'transform 0.4s ease, box-shadow 0.4s ease',
   position: 'relative',
 };
 
 const productImageWrapper = {
   position: 'relative',
-  height: '300px',
+  height: '220px',
   overflow: 'hidden',
 };
 
@@ -1256,12 +1262,12 @@ const productImage = {
 
 const wishlistHeartIcon = {
   position: 'absolute',
-  top: '16px',
-  left: '16px',
+  top: '10px',
+  left: '10px',
   backgroundColor: 'white',
   borderRadius: '50%',
-  width: '36px',
-  height: '36px',
+  width: '30px',
+  height: '30px',
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'center',
@@ -1271,17 +1277,17 @@ const wishlistHeartIcon = {
 
 const hoverIcons = {
   position: 'absolute',
-  bottom: '20px',
+  bottom: '12px',
   left: '50%',
   transform: 'translateX(-50%)',
   display: 'flex',
-  gap: '12px',
+  gap: '8px',
   zIndex: 3,
 };
 
 const iconBtn = {
-  width: '46px',
-  height: '46px',
+  width: '38px',
+  height: '38px',
   borderRadius: '50%',
   background: 'white',
   border: 'none',
@@ -1303,36 +1309,37 @@ const loadingSpinner = {
 };
 
 const productInfo = {
-  padding: '1.3rem 1rem 1.2rem',
+  padding: '0.8rem 0.8rem 1rem',
   textAlign: 'center',
 };
 
 const productName = {
-  fontSize: '1.05rem',
+  fontSize: '0.9rem',
   fontWeight: '600',
   color: '#1a1a1a',
-  margin: '0.6rem 0 0.5rem',
-  lineHeight: 1.4,
-  minHeight: '2.8rem',
+  margin: '0.3rem 0 0.4rem',
+  lineHeight: 1.3,
+  minHeight: '2.2rem',
+  fontFamily: "'Playfair Display', serif",
 };
 
 const priceWrapper = {
   display: 'flex',
   justifyContent: 'center',
   alignItems: 'center',
-  gap: '0.8rem',
+  gap: '0.5rem',
   flexWrap: 'wrap',
 };
 
 const productPrice = {
-  fontSize: '1.25rem',
+  fontSize: '1rem',
   fontWeight: '800',
   color: '#00A166',
   textAlign: "center",
 };
 
 const originalPrice = {
-  fontSize: '1rem',
+  fontSize: '0.85rem',
   color: '#888',
   textDecoration: 'line-through',
   textAlign: 'center',
@@ -1945,6 +1952,31 @@ const styles = {
 };
 
 // Add CSS animations
+const watermarkOverlay = {
+  position: 'absolute',
+  top: 0,
+  left: 0,
+  width: '100%',
+  height: '100%',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  pointerEvents: 'none',
+  zIndex: 2,
+};
+
+const watermarkText = {
+  fontSize: '24px',
+  fontWeight: '700',
+  color: 'rgba(0, 0, 0, 0.06)',
+  fontFamily: "'Playfair Display', serif",
+  textTransform: 'uppercase',
+  letterSpacing: '4px',
+  transform: 'rotate(-25deg)',
+  whiteSpace: 'nowrap',
+  userSelect: 'none',
+};
+
 const styleSheet = document.createElement("style");
 styleSheet.innerText = `
 @keyframes spin {
