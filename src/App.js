@@ -33,7 +33,7 @@ function App() {
         {/* Protected Customer Routes - Require Login */}
         <Route path="/" element={<ProtectedRoute><Home /></ProtectedRoute>} />
         <Route path="/about" element={<ProtectedRoute><AboutUs/></ProtectedRoute>} />
-        <Route path="/Wishlist" element={<ProtectedRoute><Wishlist/></ProtectedRoute>} />
+        <Route path="/Wishlist" element={<Wishlist/>} />
         <Route path="/ViewAllProducts" element={<ProtectedRoute><ViewAllProducts /></ProtectedRoute>} />
         <Route path="/viewCart" element={<ProtectedRoute><ViewCart /></ProtectedRoute>} />
         <Route path="/ContactUs" element={<ProtectedRoute><ContactUs/></ProtectedRoute>} />
