@@ -247,30 +247,30 @@ const LoginPopup = ({ onClose, onLoginSuccess }) => {
       );
 
       if (response.data.statusCode === 200) {
-        // Store authentication data
+        // Store authentication data in sessionStorage (clears when browser closes)
         if (response.data.token) {
-          await localforage.setItem('jwtToken', response.data.token);
+          sessionStorage.setItem('customerToken', response.data.token);
         } else {
           // If no token returned, create a verified flag
-          await localforage.setItem('jwtToken', 'customer-verified');
+          sessionStorage.setItem('customerToken', 'customer-verified');
         }
         
         if (response.data.customerId) {
-          await localforage.setItem('customerId', response.data.customerId);
+          sessionStorage.setItem('customerId', response.data.customerId);
         } else {
           // Use visitId as customerId if not provided
-          await localforage.setItem('customerId', tempData.visitId);
+          sessionStorage.setItem('customerId', tempData.visitId);
         }
         
-        // Store customer information
-        await localforage.setItem('customerName', tempData.name);
-        await localforage.setItem('customerEmail', tempData.email);
-        await localforage.setItem('customerPhone', tempData.phoneNumber);
-        await localforage.setItem('visitId', tempData.visitId);
-        await localforage.setItem('isVerified', 'true');
+        // Store customer information in sessionStorage
+        sessionStorage.setItem('customerName', tempData.name);
+        sessionStorage.setItem('customerEmail', tempData.email);
+        sessionStorage.setItem('customerPhone', tempData.phoneNumber);
+        sessionStorage.setItem('visitId', tempData.visitId);
+        sessionStorage.setItem('isVerified', 'true');
         
         if (googleUser) {
-          await localforage.setItem('googleUser', JSON.stringify(googleUser));
+          sessionStorage.setItem('googleUser', JSON.stringify(googleUser));
         }
         
         // Clear temporary data

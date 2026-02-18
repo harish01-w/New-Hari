@@ -21,20 +21,31 @@ import Admin_Reports from "./Screens/Admin_Reports";
 import useScrollToTop from './Hooks/useScrollToTop'; 
 import Search from "./Screens/Search";
 import Account from "./Screens/Account";
- import ViewProduct from "./Screens/ViewProduct";
- import Profile from "./Screens/Profile";
-  import Myorder from "./Screens/Myorder";
+import ViewProduct from "./Screens/ViewProduct";
+import Profile from "./Screens/Profile";
+import Myorder from "./Screens/Myorder";
+import ProtectedRoute from "./components/ProtectedRoute";
 function App() {
   useScrollToTop();
   return (
     <div className="main-content">
       <Routes>
-        <Route path="/" element={<Home />} />
-        <Route path="/about" element={<AboutUs/>} />
-       
-        <Route path="/Wishlist" element={<Wishlist/>} />
-        <Route path="/ViewAllProducts" element={<ViewAllProducts />} />
-        <Route path="/viewCart" element={<ViewCart />} />
+        {/* Protected Customer Routes - Require Login */}
+        <Route path="/" element={<ProtectedRoute><Home /></ProtectedRoute>} />
+        <Route path="/about" element={<ProtectedRoute><AboutUs/></ProtectedRoute>} />
+        <Route path="/Wishlist" element={<ProtectedRoute><Wishlist/></ProtectedRoute>} />
+        <Route path="/ViewAllProducts" element={<ProtectedRoute><ViewAllProducts /></ProtectedRoute>} />
+        <Route path="/viewCart" element={<ProtectedRoute><ViewCart /></ProtectedRoute>} />
+        <Route path="/ContactUs" element={<ProtectedRoute><ContactUs/></ProtectedRoute>} />
+        <Route path="/ViewAllProducts/:categoryId" element={<ProtectedRoute><ViewAllProducts /></ProtectedRoute>} />
+        <Route path="/search" element={<ProtectedRoute><Search /></ProtectedRoute>} />
+        <Route path="/account" element={<ProtectedRoute><Account /></ProtectedRoute>} />
+        <Route path="/Profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
+        <Route path="/Myorder" element={<ProtectedRoute><Myorder /></ProtectedRoute>} />
+        <Route path="/ViewProduct" element={<Navigate to="/product/:id" replace />} />
+        <Route path="/product/:id" element={<ProtectedRoute><ViewProduct /></ProtectedRoute>} />
+        
+        {/* Admin Routes - No Protection (Admin has separate login) */}
         <Route path="/AdminLogin" element={<AdminLogin />} />
         <Route path="/Dashboard" element={<Dashboard />} />
         <Route path="/Admin_Category" element={<Admin_Category />} />
@@ -43,15 +54,9 @@ function App() {
         <Route path="/Admin_Order" element={<Admin_Order />} />
         <Route path="/Admin_OrderView" element={<Admin_OrderView />} />
         <Route path="/admin/order/:id" element={<Admin_OrderView />} />
-     <Route path="/ContactUs" element={<ContactUs/>} />
-         <Route path="/Admin_Reports" element={<Admin_Reports />} />
-         <Route path="/ViewAllProducts/:categoryId" element={<ViewAllProducts />} />
-        <Route path="/search" element={<Search />} />
-        <Route path="/account" element={<Account />} />
-        <Route path="/Profile" element={<Profile />} />
-        <Route path="/Myorder" element={<Myorder />} />
-       <Route path="/ViewProduct" element={<Navigate to="/product/:id" replace />} />
-<Route path="/product/:id" element={<ViewProduct />} />
+        <Route path="/Admin_Reports" element={<Admin_Reports />} />
+        
+        {/* Catch all - redirect to home */}
         <Route path="*" element={<Navigate to="/" />} />
       </Routes>
     </div>

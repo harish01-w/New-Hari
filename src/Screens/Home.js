@@ -7,7 +7,6 @@ import API_BASE_URL from "./apiConfig";
 import localforage from "localforage";
 import Header from './HeaderLayouts';
 import Footer from './FooterLayouts';
-import LoginPopup from './LoginPopup';
 import saree5 from "../assets/saree5.webp";
 import saree2 from "../assets/saree2.jpg";
 import saree3 from "../assets/saree3.jfif";
@@ -104,35 +103,8 @@ function Home() {
     weaves: true
   });
   const [error, setError] = useState(null);
-  const [showLoginPopup, setShowLoginPopup] = useState(false);
   
   const sectionRefs = useRef({});
-
-  // Check if user is logged in and show MANDATORY popup on first visit
-  useEffect(() => {
-    const checkLoginAndShowPopup = async () => {
-      const token = await localforage.getItem("jwtToken");
-      
-      // Show popup if user is not logged in - MANDATORY, no session check
-      if (!token) {
-        setShowLoginPopup(true);
-      }
-    };
-    
-    checkLoginAndShowPopup();
-  }, []);
-
-  // Handle successful login from popup - close popup and allow browsing
-  const handleLoginSuccess = async () => {
-    setShowLoginPopup(false);
-    // Refresh to update header state
-    window.location.reload();
-  };
-
-  // No close handler - login is mandatory
-  const handleCloseLoginPopup = () => {
-    // Do nothing - popup cannot be closed without login
-  };
 
   // Fetch all products from API
   useEffect(() => {
@@ -580,18 +552,7 @@ const ourStoryContainer = {
     <>
       <Header />
 
-      {/* Mandatory Login Popup - Shows if not logged in, cannot be closed */}
-      {showLoginPopup && (
-        <LoginPopup 
-          onClose={handleCloseLoginPopup}
-          onLoginSuccess={handleLoginSuccess}
-        />
-      )}
-
-      {/* Home page content - only visible when logged in */}
-      {!showLoginPopup && (
-        <>
-          {/* Hero Carousel */}
+      {/* Hero Carousel */}
       <section style={heroSectionStyle}>
         {heroSlides.map((slide, index) => (
           <div
@@ -790,8 +751,6 @@ const ourStoryContainer = {
   </div>
 </section>
       <Footer />
-        </>
-      )}
     </>
   );
 }
