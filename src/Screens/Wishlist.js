@@ -5,7 +5,6 @@ import Footer from '../Screens/FooterLayouts';
 import axios from "axios";
 import API_BASE_URL from "../Screens/apiConfig";
 import localforage from "localforage";
-import { jwtDecode } from "jwt-decode";
 
 const Wishlist = () => {
   const [wishlistItems, setWishlistItems] = useState([]);
@@ -25,18 +24,13 @@ const Wishlist = () => {
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
-  // Extract CustomerId from JWT token
-  const getCustomerIdFromToken = async () => {
+  // Get CustomerId from sessionStorage
+  const getCustomerIdFromSession = () => {
     try {
-      const token = await localforage.getItem("jwtToken");
-      if (!token) {
-        return null;
-      }
-
-      const decoded = jwtDecode(token);
-      return decoded.CustomerId ? parseInt(decoded.CustomerId, 10) : null;
+      const customerId = sessionStorage.getItem("customerId");
+      return customerId ? parseInt(customerId, 10) : null;
     } catch (err) {
-      console.error("Failed to decode token:", err);
+      console.error("Failed to get customerId:", err);
       return null;
     }
   };
@@ -47,50 +41,9 @@ const Wishlist = () => {
         setLoading(true);
         setError(null);
 
-        const customerId = await getCustomerIdFromToken();
-        
-        // If not logged in, show local wishlist
+        const customerId = getCustomerIdFromSession();
         if (!customerId) {
-          const localWishlist = JSON.parse(localStorage.getItem("localWishlist")) || [];
-          
-          if (localWishlist.length === 0) {
-            setWishlistItems([]);
-            setLoading(false);
-            return;
-          }
-
-          // Fetch product details for local wishlist items
-          try {
-            const productPromises = localWishlist.map(item =>
-              axios.get(`${API_BASE_URL}api/Category/GetProductWithRelated`, {
-                params: { productId: item.productId }
-              })
-            );
-
-            const responses = await Promise.all(productPromises);
-            const mappedItems = responses.map((response, index) => {
-              const item = response.data?.data?.product || response.data?.data || response.data;
-              const images = (item.imagePath || "")
-                .split(",")
-                .map(url => url.trim())
-                .filter(url => url.length > 0);
-
-              return {
-                id: localWishlist[index].productId,
-                productId: item.id,
-                name: item.prodName || "Unnamed Product",
-                price: item.discountPrice ?? item.price ?? 0,
-                originalPrice: item.price,
-                image: images[0] || "https://via.placeholder.com/80?text=No+Image",
-                categoryName: item.categoryName || ""
-              };
-            });
-
-            setWishlistItems(mappedItems);
-          } catch (err) {
-            console.error("Error fetching local wishlist product details:", err);
-            setWishlistItems([]);
-          }
+          setShowLoginPopup(true);
           setLoading(false);
           return;
         }
@@ -136,16 +89,9 @@ const Wishlist = () => {
 
   const removeFromWishlist = async (wishlistId, productId) => {
     try {
-      const customerId = await getCustomerIdFromToken();
-      
-      // If not logged in, remove from local wishlist
+      const customerId = getCustomerIdFromSession();
       if (!customerId) {
-        const localWishlist = JSON.parse(localStorage.getItem("localWishlist")) || [];
-        const updated = localWishlist.filter(item => item.productId !== productId);
-        localStorage.setItem("localWishlist", JSON.stringify(updated));
-        
-        const updatedItems = wishlistItems.filter(item => item.id !== wishlistId);
-        setWishlistItems(updatedItems);
+        setShowLoginPopup(true);
         return;
       }
 
@@ -178,7 +124,7 @@ const Wishlist = () => {
 
  const handleAddToCart = async (product) => {
   try {
-    const customerId = await getCustomerIdFromToken();
+    const customerId = getCustomerIdFromSession();
     if (!customerId) {
       // Redirect to login without showing alert
       navigate("/account");
@@ -305,13 +251,8 @@ const Wishlist = () => {
 
           {!showLoginPopup && wishlistItems.length === 0 ? (
             <div style={isMobile ? styles.mobileEmptyState : styles.emptyState}>
-              <p style={isMobile ? { fontSize: '16px', marginBottom: '15px' } : {}}>
-                Your wishlist is empty.
-              </p>
-              <button 
-                onClick={() => navigate('/')} 
-                style={isMobile ? styles.mobileContinueShoppingBtn : styles.continueShoppingBtn}
-              >
+              <p style={isMobile ? { fontSize: '16px', marginBottom: '15px' } : {}}>Your wishlist is empty.</p>
+              <button onClick={() => navigate('/')} style={isMobile ? styles.mobileContinueShoppingBtn : styles.continueShoppingBtn}>
                 Continue Shopping
               </button>
             </div>

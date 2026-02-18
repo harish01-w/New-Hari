@@ -40,18 +40,12 @@ const Checkout = () => {
     return "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80' viewBox='0 0 80 80'%3E%3Crect width='80' height='80' fill='%23f5f5f5'/%3E%3Cpath d='M40 30L30 40L40 50L50 40L40 30Z' fill='%23ddd'/%3E%3Ctext x='40' y='70' text-anchor='middle' font-family='Arial' font-size='8' fill='%23999'%3ENo Image%3C/text%3E%3C/svg%3E";
   };
 
-  const getCustomerIdFromToken = async () => {
+  const getCustomerIdFromSession = () => {
     try {
-      const token = await localforage.getItem("jwtToken");
-      if (!token) return null;
-      const tokenParts = token.split('.');
-      if (tokenParts.length === 3) {
-        const payload = JSON.parse(atob(tokenParts[1]));
-        return payload.customerId || payload.CustomerId || payload.userId || payload.UserId;
-      }
-      return null;
+      const customerId = sessionStorage.getItem("customerId");
+      return customerId ? parseInt(customerId, 10) : null;
     } catch (error) {
-      console.error('Error decoding JWT token:', error);
+      console.error('Error getting customerId from session:', error);
       return null;
     }
   };
@@ -66,7 +60,7 @@ const Checkout = () => {
 
   const fetchCartData = async () => {
     try {
-      const customerId = await getCustomerIdFromToken();
+      const customerId = getCustomerIdFromSession();
       if (!customerId) {
         setShowLoginModal(true);
         setLoading(false);
@@ -121,7 +115,7 @@ const Checkout = () => {
     try {
       setUpdatingItems(prev => new Set(prev).add(id));
       const token = await localforage.getItem("jwtToken");
-      const customerId = await getCustomerIdFromToken();
+      const customerId = getCustomerIdFromSession();
       const item = cartItems.find(i => i.id === id);
       setCartItems(prev => 
         prev.map(i => i.id === id ? { ...i, qty: newQty } : i)
@@ -269,7 +263,7 @@ const Checkout = () => {
   };
 
   const prepareOrderData = async () => {
-    const customerId = await getCustomerIdFromToken(); // Get customerId from token
+    const customerId = getCustomerIdFromSession(); // Get customerId from session
     const products = cartItems.map(item => ({
       ProductId: parseInt(item.productId),
       Qty: item.qty
@@ -302,7 +296,7 @@ const Checkout = () => {
     setSubmitting(true);
     try {
       // Get customerId first to validate
-      const customerId = await getCustomerIdFromToken();
+      const customerId = getCustomerIdFromSession();
       if (!customerId) {
         throw new Error("Please login to place an order");
       }
@@ -368,7 +362,7 @@ const Checkout = () => {
   const clearCart = async () => {
     try {
       const token = await localforage.getItem("jwtToken");
-      const customerId = await getCustomerIdFromToken();
+      const customerId = getCustomerIdFromSession();
       if (customerId) {
         await axios.post(
           `${API_BASE_URL}api/Category/ClearCart`,
