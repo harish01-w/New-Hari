@@ -362,9 +362,13 @@ const ourStoryContainer = {
             <img
               src={imageError ? getDefaultImage() : img}
               alt={title}
-              style={{ ...collectionImage, ...(imageStyle?.img || {}) }}
+              style={{ ...collectionImage, ...(imageStyle?.img || {}), userSelect: 'none' }}
               onError={handleImageError}
               loading="lazy"
+              onContextMenu={(e) => e.preventDefault()}
+              draggable={false}
+              onDragStart={(e) => e.preventDefault()}
+              onMouseDown={(e) => e.preventDefault()}
             />
           </div>
           <div style={{ ...cardContent, ...contentStyle }}>
@@ -397,6 +401,10 @@ const ourStoryContainer = {
             ...productImage,
             transform: hoveredCard === id ? 'scale(1.08)' : 'scale(1)',
           }}
+          onContextMenu={(e) => e.preventDefault()}
+          draggable={false}
+          onDragStart={(e) => e.preventDefault()}
+          onMouseDown={(e) => e.preventDefault()}
         />
         {isNew && <div style={newBadge}>New</div>}
         
@@ -543,7 +551,15 @@ const ourStoryContainer = {
 
   const CategoryCard = ({ img, name }) => (
     <div style={isMobile ? mobileCategoryCard : categoryCard}>
-      <img src={img} alt={name} style={categoryImage} />
+      <img 
+        src={img} 
+        alt={name} 
+        style={categoryImage}
+        onContextMenu={(e) => e.preventDefault()}
+        draggable={false}
+        onDragStart={(e) => e.preventDefault()}
+        onMouseDown={(e) => e.preventDefault()}
+      />
       <h4 style={categoryName}>{name}</h4>
     </div>
   );
@@ -562,7 +578,15 @@ const ourStoryContainer = {
               opacity: index === currentSlide ? 1 : 0,
             }}
           >
-            <img src={slide} alt={`Slide ${index + 1}`} style={heroImageStyle} />
+            <img 
+          src={slide} 
+          alt={`Slide ${index + 1}`} 
+          style={{...heroImageStyle, userSelect: 'none'}}
+          onContextMenu={(e) => e.preventDefault()}
+          draggable={false}
+          onDragStart={(e) => e.preventDefault()}
+          onMouseDown={(e) => e.preventDefault()}
+        />
           </div>
         ))}
         <div style={heroOverlay}></div>
@@ -636,8 +660,13 @@ const ourStoryContainer = {
             width: '100%',
             height: isMobile ? '100%' : 'auto',
             objectFit: 'cover',
-            display: 'block'
-          }} 
+            display: 'block',
+            userSelect: 'none'
+          }}
+          onContextMenu={(e) => e.preventDefault()}
+          draggable={false}
+          onDragStart={(e) => e.preventDefault()}
+          onMouseDown={(e) => e.preventDefault()}
         />
       </div>
       <div style={{
@@ -699,8 +728,13 @@ const ourStoryContainer = {
           style={{
             ...giftVoucherImage,
             height: isMobile ? '100%' : 'auto', // Make image fill container on mobile
-            objectFit: 'cover' // Ensure image covers the container properly
-          }} 
+            objectFit: 'cover', // Ensure image covers the container properly
+            userSelect: 'none'
+          }}
+          onContextMenu={(e) => e.preventDefault()}
+          draggable={false}
+          onDragStart={(e) => e.preventDefault()}
+          onMouseDown={(e) => e.preventDefault()}
         />
       </div>
     </div>
