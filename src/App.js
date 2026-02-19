@@ -17,6 +17,7 @@ import Admin_OrderView from './Screens/Admin_OrderView';
 import AboutUs from "./Screens/AboutUs";
 import ContactUs from "./Screens/ContactUs";
 import ViewAllProducts from "./Screens/ViewAllProducts";
+import Promotion from "./Screens/Promotion";
 import Admin_Reports from "./Screens/Admin_Reports";
 import useScrollToTop from './Hooks/useScrollToTop'; 
 import Search from "./Screens/Search";
@@ -35,6 +36,7 @@ function App() {
         <Route path="/about" element={<ProtectedRoute><AboutUs/></ProtectedRoute>} />
         <Route path="/Wishlist" element={<Wishlist/>} />
         <Route path="/ViewAllProducts" element={<ProtectedRoute><ViewAllProducts /></ProtectedRoute>} />
+        <Route path="/Promotion" element={<ProtectedRoute><Promotion /></ProtectedRoute>} />
         <Route path="/viewCart" element={<ProtectedRoute><ViewCart /></ProtectedRoute>} />
         <Route path="/ContactUs" element={<ProtectedRoute><ContactUs/></ProtectedRoute>} />
         <Route path="/ViewAllProducts/:categoryId" element={<ProtectedRoute><ViewAllProducts /></ProtectedRoute>} />

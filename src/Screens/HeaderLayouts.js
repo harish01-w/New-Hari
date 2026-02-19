@@ -679,6 +679,7 @@ const Header = () => {
   // Handle Kanchipuram dropdown toggle - fetch categories when opened
   const handleKanchipuramToggle = (e) => {
     e.preventDefault();
+    e.stopPropagation();
     const newState = !isKanchipuramOpen;
     setIsKanchipuramOpen(newState);
     
@@ -686,6 +687,16 @@ const Header = () => {
     if (newState) {
       fetchCategories();
     }
+  };
+
+  // Handle Kanchipuram header click - navigate to all Kanchipuram products
+  const handleKanchipuramHeaderClick = (e) => {
+    // Only navigate if clicking directly on the text, not the chevron
+    if (e.target.tagName === 'BUTTON' || e.target.closest('button')) {
+      return; // Let the toggle handler manage this
+    }
+    closeMobileMenu();
+    navigate('/ViewAllProducts?categoryId=20'); // Navigate to Kanchipuram category
   };
 
   // Close dropdowns on outside click (desktop only)
@@ -870,6 +881,18 @@ const Header = () => {
                   NEW ARRIVALS
                 </button>
               </li>
+
+              <li>
+                <button
+                  style={navItemButtonStyle}
+                  onClick={() => {
+                    closeMobileMenu();
+                    navigate('/Promotion');
+                  }}
+                >
+                  PROMOTIONS
+                </button>
+              </li>
              {/* Kanchipuram Silk Dropdown */}
 <li
   className={`kanchipuram-dropdown ${isKanchipuramOpen ? 'active' : ''}`}
@@ -880,14 +903,34 @@ const Header = () => {
       fetchCategories();
     }
   }}
-  onMouseLeave={() => window.innerWidth > 768 && setIsKanchipuramOpen(false)}
+  onMouseLeave={() => {
+    if (window.innerWidth > 768) {
+      setIsKanchipuramOpen(false);
+    }
+  }}
 >
-  <button
-    style={dropdownButton}
-    onClick={handleKanchipuramToggle}
-  >
-    KANCHIPURAM SILK <FiChevronRight size={12} style={{fontWeight:"bold", marginLeft: "4px" }} />
-  </button>
+  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+    <button
+      style={{
+        ...dropdownButton,
+        flex: 1,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between'
+      }}
+      onClick={handleKanchipuramToggle}
+    >
+      <span>KANCHIPURAM SILK</span>
+      <FiChevronRight 
+        size={12} 
+        style={{
+          fontWeight: "bold",
+          transform: isKanchipuramOpen ? 'rotate(90deg)' : 'rotate(0deg)',
+          transition: 'transform 0.3s ease'
+        }} 
+      />
+    </button>
+  </div>
   {isKanchipuramOpen && (
     <div style={{
       ...compactDropdown,
@@ -937,10 +980,10 @@ const Header = () => {
       if (arrow) arrow.style.color = '#999';
     }}
   >
-    <span style={{ color: '#333' }}>View All Kanchi Silk</span> {/* Explicit text color */}
+    {/* <span style={{ color: '#333' }}>View All Kanchi Silk</span> 
     {categories.length > 0 && (
       <FiChevronRight size={14} style={{ marginLeft: '0.5rem', color: '#999' }} />
-    )}
+    )} */}
   </Link>
 </li>
           {/* Categories listed vertically - NO BACKGROUND COLOR */}
