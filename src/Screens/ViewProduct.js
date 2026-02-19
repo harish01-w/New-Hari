@@ -36,8 +36,8 @@ const ProductDetail = () => {
  
   const fetchWishlistItems = async () => {
     try {
-      const customerId = await getCustomerIdFromToken();
-      const token = await getAuthToken();
+      const customerId = getCustomerIdFromSession();
+      const token = getAuthToken();
       const companyId = getCompanyId();
 
       if (!customerId || !token) {
@@ -266,7 +266,7 @@ const ProductDetail = () => {
         return;
       }
 
-      const customerId = await getCustomerIdFromToken();
+      const customerId = getCustomerIdFromSession();
       if (!customerId) {
         showModal('Login Required', 'Please login to add items to cart', 'error');
         setTimeout(() => {
@@ -334,7 +334,7 @@ const ProductDetail = () => {
         return;
       }
 
-      const customerId = await getCustomerIdFromToken();
+      const customerId = getCustomerIdFromSession();
       if (!customerId) {
         showModal('Login Required', 'Please login to proceed with purchase', 'error');
         setTimeout(() => {
@@ -399,7 +399,7 @@ const ProductDetail = () => {
         return;
       }
 
-      const customerId = await getCustomerIdFromToken();
+      const customerId = getCustomerIdFromSession();
       if (!customerId) {
         showModal('Login Required', 'Please login to add items to cart', 'error');
         setTimeout(() => {
@@ -462,7 +462,7 @@ const ProductDetail = () => {
         return;
       }
 
-      const customerId = await getCustomerIdFromToken();
+      const customerId = getCustomerIdFromSession();
       if (!customerId) {
         showModal('Login Required', 'Please login to proceed with purchase', 'error');
         setTimeout(() => {
@@ -516,7 +516,7 @@ const ProductDetail = () => {
     try {
       setWishlistLoading(true);
 
-      const customerId = await getCustomerIdFromToken();
+      const customerId = getCustomerIdFromSession();
 
       // If not logged in, add to local wishlist
       if (!customerId) {
@@ -532,7 +532,7 @@ const ProductDetail = () => {
         return;
       }
 
-      const authToken = await getAuthToken();
+      const authToken = getAuthToken();
       const companyId = getCompanyId();
 
       if (!authToken) {
@@ -587,28 +587,12 @@ const ProductDetail = () => {
   };
 
   // Helper functions
-  const getCustomerIdFromToken = async () => {
+  const getCustomerIdFromSession = () => {
     try {
-      const token = await localforage.getItem("jwtToken");
-
-      if (!token) {
-        return null;
-      }
-
-      const tokenParts = token.split('.');
-      if (tokenParts.length === 3) {
-        const payload = JSON.parse(atob(tokenParts[1]));
-
-        return payload.customerId || payload.CustomerId ||
-          payload.userId || payload.UserId ||
-          payload.sub || payload.id ||
-          payload.customerID || payload.CustomerID;
-      }
-
-      return null;
-
+      const customerId = sessionStorage.getItem("customerId");
+      return customerId ? parseInt(customerId, 10) : null;
     } catch (error) {
-      console.error('Error decoding JWT token:', error);
+      console.error('Error getting customerId from session:', error);
       return null;
     }
   };
@@ -617,8 +601,9 @@ const ProductDetail = () => {
     return 1;
   };
 
-  const getAuthToken = async () => {
-    return await localforage.getItem("jwtToken");
+  const getAuthToken = () => {
+    // Get customer token from sessionStorage
+    return sessionStorage.getItem("customerToken");
   };
 
   // Enhanced add to wishlist function
@@ -636,11 +621,15 @@ const ProductDetail = () => {
     try {
       setWishlistLoading(true);
 
-      const customerId = await getCustomerIdFromToken();
-      const authToken = await getAuthToken();
+      const customerId = getCustomerIdFromSession();
+      const authToken = getAuthToken();
+
+      console.log('AddToWishlist - CustomerId:', customerId);
+      console.log('AddToWishlist - AuthToken:', authToken ? 'Present' : 'Missing');
 
       // If not logged in, add to local wishlist
       if (!authToken || !customerId) {
+        console.log('Not authenticated, adding to local wishlist');
         const localWishlist = JSON.parse(localStorage.getItem("localWishlist")) || [];
         
         // Check if product already in local wishlist
@@ -660,6 +649,8 @@ const ProductDetail = () => {
         customerIds: [parseInt(customerId)]
       };
 
+      console.log('Calling AddToWishlist API with data:', wishlistData);
+
       const response = await axios.post(
         `${API_BASE_URL}api/Category/AddToWishlist`,
         wishlistData,
@@ -672,6 +663,8 @@ const ProductDetail = () => {
         }
       );
 
+      console.log('AddToWishlist API Response:', response.data);
+
       if (response.data.statusCode === 200 || response.data.success) {
         showModal('Added To Wishlist Successfully!');
         await fetchWishlistItems();
@@ -681,13 +674,16 @@ const ProductDetail = () => {
           localStorage.setItem('wishlist', JSON.stringify([...localWishlist, product]));
         }
       } else {
-        showModal('Error', 'Failed to add to wishlist', 'error');
+        console.error('AddToWishlist failed:', response.data);
+        showModal('Error', response.data.message || 'Failed to add to wishlist', 'error');
       }
 
     } catch (error) {
       console.error('Error adding to wishlist:', error);
+      console.error('Error details:', error.response?.data);
 
       if (error.response?.status === 401) {
+        console.log('401 error, adding to local wishlist');
         const localWishlist = JSON.parse(localStorage.getItem("localWishlist")) || [];
         if (!localWishlist.some(item => item.productId === parseInt(id))) {
           localWishlist.push({ productId: parseInt(id) });
@@ -695,7 +691,8 @@ const ProductDetail = () => {
         }
         showModal('Added To Wishlist Successfully!');
       } else {
-        showModal('Error', 'Failed to add to wishlist', 'error');
+        const errorMsg = error.response?.data?.message || error.message || 'Failed to add to wishlist';
+        showModal('Error', errorMsg, 'error');
       }
     } finally {
       setWishlistLoading(false);

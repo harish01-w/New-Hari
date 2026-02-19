@@ -85,19 +85,13 @@ const KanchipuramPattuSarees = () => {
   };
 
   // Function to get customer ID from token
-  const getCustomerIdFromToken = async () => {
+  // Function to get customer ID from session storage
+  const getCustomerIdFromSession = () => {
     try {
-      const token = await localforage.getItem("jwtToken");
-      if (!token) return null;
-
-      const tokenParts = token.split('.');
-      if (tokenParts.length === 3) {
-        const payload = JSON.parse(atob(tokenParts[1]));
-        return payload.CustomerId || null;
-      }
-      return null;
+      const customerId = sessionStorage.getItem("customerId");
+      return customerId ? parseInt(customerId, 10) : null;
     } catch (error) {
-      console.error('Error decoding token:', error);
+      console.error('Error getting customerId from session:', error);
       return null;
     }
   };
@@ -105,7 +99,7 @@ const KanchipuramPattuSarees = () => {
   // Function to fetch current wishlist
   const fetchWishlist = async () => {
     try {
-      const customerId = await getCustomerIdFromToken();
+      const customerId = getCustomerIdFromSession();
 
       if (!customerId) {
         setWishlist([]);
@@ -148,7 +142,7 @@ const KanchipuramPattuSarees = () => {
     try {
       setWishlistLoading(productId);
 
-      const customerId = await getCustomerIdFromToken();
+      const customerId = getCustomerIdFromSession();
 
       // If not logged in, add to local wishlist
       if (!customerId) {
@@ -472,7 +466,7 @@ const KanchipuramPattuSarees = () => {
 
   const handleAddToCart = async (product) => {
     try {
-      const customerId = await getCustomerIdFromToken();
+      const customerId = getCustomerIdFromSession();
       if (!customerId) {
         showModal("warning", "Login Required", "Please login to add items to cart");
         setTimeout(() => {
