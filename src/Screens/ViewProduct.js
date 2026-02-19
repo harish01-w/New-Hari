@@ -745,9 +745,11 @@ const ProductDetail = () => {
           <img
             src={item.image}
             alt={item.name}
-            style={styles.relatedImage}
+            style={{...styles.relatedImage, userSelect: 'none'}}
             onContextMenu={(e) => e.preventDefault()}
             draggable={false}
+            onDragStart={(e) => e.preventDefault()}
+            onMouseDown={(e) => e.preventDefault()}
             onError={(e) => {
               e.target.src = getFallbackImage();
             }}
@@ -915,9 +917,11 @@ const ProductDetail = () => {
                     <img
                       src={selectedImage}
                       alt={product.name}
-                      style={styles.mainImage}
+                      style={{...styles.mainImage, userSelect: 'none'}}
                       onContextMenu={(e) => e.preventDefault()}
                       draggable={false}
+                      onDragStart={(e) => e.preventDefault()}
+                      onMouseDown={(e) => e.preventDefault()}
                       onError={(e) => {
                         e.target.src = getFallbackImage();
                       }}
@@ -935,10 +939,13 @@ const ProductDetail = () => {
                           alt={`Thumbnail ${i + 1}`}
                           style={{
                             ...styles.thumbnail,
-                            border: selectedImage === img ? '2px solid #D4AF37' : '2px solid transparent'
+                            border: selectedImage === img ? '2px solid #D4AF37' : '2px solid transparent',
+                            userSelect: 'none'
                           }}
                           onContextMenu={(e) => e.preventDefault()}
                           draggable={false}
+                          onDragStart={(e) => e.preventDefault()}
+                          onMouseDown={(e) => e.preventDefault()}
                           onError={(e) => {
                             e.target.src = getFallbackImage();
                           }}

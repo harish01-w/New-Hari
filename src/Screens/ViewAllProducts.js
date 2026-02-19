@@ -932,9 +932,12 @@ const KanchipuramPattuSarees = () => {
                           alt={product.name}
                           onContextMenu={(e) => e.preventDefault()}
                           draggable={false}
+                          onDragStart={(e) => e.preventDefault()}
+                          onMouseDown={(e) => e.preventDefault()}
                           style={{
                             ...(isMobile ? mobileProductImage : productImage),
-                            transform: isHovered ? 'scale(1.08)' : 'scale(1)'
+                            transform: isHovered ? 'scale(1.08)' : 'scale(1)',
+                            userSelect: 'none'
                           }}
                         />
                         {/* Watermark overlay */}
@@ -1078,7 +1081,15 @@ const KanchipuramPattuSarees = () => {
                     onMouseEnter={() => !isMobile && setHoveredCartItem(item.id)}
                     onMouseLeave={() => !isMobile && setHoveredCartItem(null)}
                   >
-                    <img src={item.image} alt={item.name} style={isMobile ? mobileCartItemImage : cartItemImage} />
+                    <img 
+                      src={item.image} 
+                      alt={item.name} 
+                      style={isMobile ? mobileCartItemImage : cartItemImage}
+                      onContextMenu={(e) => e.preventDefault()}
+                      draggable={false}
+                      onDragStart={(e) => e.preventDefault()}
+                      onMouseDown={(e) => e.preventDefault()}
+                    />
                     <div style={isMobile ? mobileCartItemDetails : cartItemDetails}>
                       <h5 style={isMobile ? { fontSize: '0.9rem', margin: '0 0 0.3rem 0' } : {}}>{item.name}</h5>
                       <p style={isMobile ? { fontSize: '0.8rem', margin: '0 0 0.5rem 0' } : {}}>₹{parseInt(item.price).toLocaleString('en-IN')}</p>
