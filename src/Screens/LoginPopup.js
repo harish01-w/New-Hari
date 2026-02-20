@@ -400,7 +400,7 @@ const LoginPopup = ({ onClose, onLoginSuccess }) => {
             <div style={styles.content}>
               <h2 style={styles.title}>Complete Your Profile</h2>
               <p style={styles.subtitle}>
-                Welcome, {formData.name}! Please provide your mobile number
+                Welcome, {formData.name}! Please provide your mobile number Your Mobile number is mandatory.Admin will share the OTP with you for verification.
               </p>
 
               {error && <div style={styles.error}>{error}</div>}

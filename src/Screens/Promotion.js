@@ -248,30 +248,28 @@ const Promotion = () => {
           ) : (
             <div style={styles.productsGrid}>
               {promotionProducts.map((product) => (
-                <div 
-                  key={product.id} 
-                  style={styles.productCardWrapper}
+                <Link
+                  key={product.id}
+                  to={`/product/${product.id}`}
+                  style={styles.productCardLink}
                   onMouseEnter={() => setHoveredCard(product.id)}
                   onMouseLeave={() => setHoveredCard(null)}
                 >
-                  {/* Action Buttons Above Card - Only on Hover */}
-                  {hoveredCard === product.id && (
-                    <div style={styles.actionButtonsTop}>
-                      <button
-                        style={styles.topActionButton}
-                        onClick={(e) => {
-                          e.preventDefault();
-                          navigate(`/product/${product.id}`);
-                        }}
-                        title="View Product"
-                      >
-                        <FiEye size={16} />
-                      </button>
+                  <div style={{
+                    ...styles.productCard,
+                    transform: hoveredCard === product.id ? 'translateY(-5px)' : 'translateY(0)',
+                    boxShadow: hoveredCard === product.id 
+                      ? '0 8px 25px rgba(0,0,0,0.15)' 
+                      : '0 4px 15px rgba(0,0,0,0.06)'
+                  }}>
+                    {/* Product Image Container */}
+                    <div style={styles.imageWrapper}>
+                      {/* Wishlist Heart Icon - Top Left */}
                       <button
                         style={{
-                          ...styles.topActionButton,
-                          backgroundColor: isInWishlist(product.id) ? '#ef4444' : '#fff',
-                          color: isInWishlist(product.id) ? '#fff' : '#1a1a1a'
+                          ...styles.wishlistHeartIcon,
+                          backgroundColor: isInWishlist(product.id) ? '#ef4444' : 'white',
+                          color: isInWishlist(product.id) ? 'white' : '#1a1a1a'
                         }}
                         onClick={(e) => {
                           e.preventDefault();
@@ -282,68 +280,70 @@ const Promotion = () => {
                       >
                         <FiHeart 
                           size={16} 
-                          fill={isInWishlist(product.id) ? '#fff' : 'none'}
+                          fill={isInWishlist(product.id) ? 'white' : 'none'}
                         />
                       </button>
-                      {product.price > 0 && (
-                        <button
-                          style={styles.topActionButton}
-                          onClick={(e) => {
-                            e.preventDefault();
-                            addToCart(product, e);
-                          }}
-                          title="Add to Cart"
-                        >
-                          <FiShoppingBag size={16} />
-                        </button>
+
+                      {/* Expired Badge - Top Right */}
+                      {!product.isCurrentlyActive && product.daysRemaining < 0 && (
+                        <div style={styles.expiredBadge}>
+                          <span style={styles.expiredText}>EXPIRED</span>
+                        </div>
                       )}
-                    </div>
-                  )}
+                      
+                      {/* Discount Badge - Top Right */}
+                      {product.discount > 0 && product.isCurrentlyActive && (
+                        <div style={styles.discountBadge}>
+                          <span style={styles.discountText}>{product.discount}%</span>
+                          <span style={styles.discountLabel}>OFF</span>
+                        </div>
+                      )}
+                      
+                      {/* Discount Badge for Expired (grayed out) */}
+                      {product.discount > 0 && !product.isCurrentlyActive && (
+                        <div style={styles.discountBadgeExpired}>
+                          <span style={styles.discountText}>{product.discount}%</span>
+                          <span style={styles.discountLabel}>OFF</span>
+                        </div>
+                      )}
 
-                  <Link
-                    to={`/product/${product.id}`}
-                    style={styles.productCardLink}
-                  >
-                  <div style={{
-                    ...styles.productCard,
-                    transform: hoveredCard === product.id ? 'translateY(-8px)' : 'translateY(0)',
-                    boxShadow: hoveredCard === product.id 
-                      ? '0 16px 32px rgba(212, 175, 55, 0.25)' 
-                      : '0 4px 16px rgba(0,0,0,0.08)'
-                  }}>
-                    {/* Expired Badge */}
-                    {!product.isCurrentlyActive && product.daysRemaining < 0 && (
-                      <div style={styles.expiredBadge}>
-                        <span style={styles.expiredText}>EXPIRED</span>
-                      </div>
-                    )}
-                    
-                    {/* Discount Badge */}
-                    {product.discount > 0 && product.isCurrentlyActive && (
-                      <div style={styles.discountBadge}>
-                        <span style={styles.discountText}>{product.discount}%</span>
-                        <span style={styles.discountLabel}>OFF</span>
-                      </div>
-                    )}
-                    
-                    {/* Discount Badge for Expired (grayed out) */}
-                    {product.discount > 0 && !product.isCurrentlyActive && (
-                      <div style={styles.discountBadgeExpired}>
-                        <span style={styles.discountText}>{product.discount}%</span>
-                        <span style={styles.discountLabel}>OFF</span>
-                      </div>
-                    )}
-
-                    {/* Product Image */}
-                    <div style={styles.imageWrapper}>
+                      {/* Product Image */}
                       <img
                         src={product.imagePath}
                         alt={product.prodName}
                         style={{
                           ...styles.productImage,
-                          transform: hoveredCard === product.id ? 'scale(1.05)' : 'scale(1)'
+                          transform: hoveredCard === product.id ? 'scale(1.08)' : 'scale(1)'
                         }}
                       />
+
+                      {/* Hover Action Buttons - Bottom Center */}
+                      {hoveredCard === product.id && (
+                        <div style={styles.hoverIcons}>
+                          <button
+                            style={styles.iconBtn}
+                            onClick={(e) => {
+                              e.preventDefault();
+                              navigate(`/product/${product.id}`);
+                            }}
+                            title="View Product"
+                          >
+                            <FiEye size={18} />
+                          </button>
+                          {product.price > 0 && (
+                            <button
+                              style={styles.iconBtn}
+                              onClick={(e) => {
+                                e.preventDefault();
+                                addToCart(product, e);
+                              }}
+                              title="Add to Cart"
+                            >
+                              <FiShoppingBag size={18} />
+                            </button>
+                          )}
+                        </div>
+                      )}
                     </div>
 
                     {/* Product Info */}
@@ -378,7 +378,6 @@ const Promotion = () => {
                     </div>
                   </div>
                 </Link>
-              </div>
               ))}
             </div>
           )}
@@ -494,37 +493,8 @@ const styles = {
   productsGrid: {
     display: 'grid',
     gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))',
-    gap: '1.5rem',
+    gap: '15px',
     marginTop: '2rem'
-  },
-  productCardWrapper: {
-    position: 'relative'
-  },
-  actionButtonsTop: {
-    display: 'flex',
-    justifyContent: 'center',
-    gap: '0.5rem',
-    marginBottom: '0.75rem',
-    padding: '0.5rem',
-    backgroundColor: 'rgba(255, 255, 255, 0.95)',
-    borderRadius: '12px',
-    boxShadow: '0 2px 8px rgba(0,0,0,0.08)',
-    border: '1px solid rgba(212, 175, 55, 0.2)',
-    animation: 'slideDown 0.3s ease'
-  },
-  topActionButton: {
-    width: '36px',
-    height: '36px',
-    borderRadius: '50%',
-    backgroundColor: '#fff',
-    border: '1px solid #e0e0e0',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    cursor: 'pointer',
-    transition: 'all 0.3s ease',
-    color: '#1a1a1a',
-    boxShadow: '0 2px 6px rgba(0,0,0,0.1)'
   },
   productCardLink: {
     textDecoration: 'none',
@@ -533,21 +503,93 @@ const styles = {
   },
   productCard: {
     backgroundColor: '#fff',
-    borderRadius: '12px',
+    borderRadius: '10px',
     overflow: 'hidden',
-    transition: 'all 0.4s cubic-bezier(0.4, 0, 0.2, 1)',
-    cursor: 'pointer',
+    boxShadow: '0 4px 15px rgba(0,0,0,0.06)',
+    transition: 'transform 0.4s ease, box-shadow 0.4s ease',
     position: 'relative',
     height: '100%',
     display: 'flex',
+    flexDirection: 'column'
+  },
+  imageWrapper: {
+    position: 'relative',
+    height: '220px',
+    overflow: 'hidden',
+    backgroundColor: '#f8f8f8'
+  },
+  productImage: {
+    width: '100%',
+    height: '100%',
+    objectFit: 'cover',
+    transition: 'transform 0.5s cubic-bezier(0.25, 0.46, 0.45, 0.94)'
+  },
+  wishlistHeartIcon: {
+    position: 'absolute',
+    top: '10px',
+    left: '10px',
+    backgroundColor: 'white',
+    borderRadius: '50%',
+    width: '30px',
+    height: '30px',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    boxShadow: '0 2px 8px rgba(0,0,0,0.2)',
+    zIndex: 2,
+    border: 'none',
+    cursor: 'pointer',
+    transition: 'all 0.3s ease'
+  },
+  hoverIcons: {
+    position: 'absolute',
+    bottom: '12px',
+    left: '50%',
+    transform: 'translateX(-50%)',
+    display: 'flex',
+    gap: '8px',
+    zIndex: 3,
+    animation: 'slideUp 0.3s ease'
+  },
+  iconBtn: {
+    width: '38px',
+    height: '38px',
+    borderRadius: '50%',
+    background: 'white',
+    border: 'none',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    cursor: 'pointer',
+    boxShadow: '0 4px 12px rgba(0,0,0,0.25)',
+    transition: 'all 0.3s ease',
+    color: '#1a1a1a'
+  },
+  productInfo: {
+    padding: '0.8rem 0.8rem 1rem',
+    textAlign: 'center',
+    flexGrow: 1,
+    display: 'flex',
     flexDirection: 'column',
-    boxShadow: '0 2px 8px rgba(0,0,0,0.08)',
-    border: '1px solid rgba(212, 175, 55, 0.1)'
+    justifyContent: 'space-between'
+  },
+  productName: {
+    fontSize: '0.9rem',
+    fontWeight: '600',
+    color: '#1a1a1a',
+    margin: '0.3rem 0 0.4rem',
+    lineHeight: 1.3,
+    minHeight: '2.2rem',
+    fontFamily: "'Playfair Display', serif",
+    display: '-webkit-box',
+    WebkitLineClamp: 2,
+    WebkitBoxOrient: 'vertical',
+    overflow: 'hidden'
   },
   discountBadge: {
     position: 'absolute',
-    top: '0.75rem',
-    right: '0.75rem',
+    top: '10px',
+    right: '10px',
     background: 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)',
     color: '#fff',
     padding: '0.5rem 0.75rem',
@@ -574,8 +616,8 @@ const styles = {
   },
   expiredBadge: {
     position: 'absolute',
-    top: '0.75rem',
-    left: '0.75rem',
+    top: '10px',
+    right: '10px',
     background: 'linear-gradient(135deg, #6b7280 0%, #4b5563 100%)',
     color: '#fff',
     padding: '0.4rem 0.75rem',
@@ -594,8 +636,8 @@ const styles = {
   },
   discountBadgeExpired: {
     position: 'absolute',
-    top: '0.75rem',
-    right: '0.75rem',
+    top: '10px',
+    right: '10px',
     background: 'linear-gradient(135deg, #9ca3af 0%, #6b7280 100%)',
     color: '#fff',
     padding: '0.5rem 0.75rem',
@@ -611,76 +653,6 @@ const styles = {
     lineHeight: 1.1,
     minWidth: '50px',
     opacity: 0.7
-  },
-  imageWrapper: {
-    position: 'relative',
-    width: '100%',
-    paddingTop: '133%',
-    overflow: 'hidden',
-    backgroundColor: '#f8f8f8'
-  },
-  productImage: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    width: '100%',
-    height: '100%',
-    objectFit: 'cover',
-    transition: 'transform 0.5s cubic-bezier(0.4, 0, 0.2, 1)'
-  },
-  hoverOverlay: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    background: 'linear-gradient(180deg, transparent 0%, rgba(0,0,0,0.7) 100%)',
-    display: 'flex',
-    alignItems: 'flex-end',
-    justifyContent: 'center',
-    padding: '1.5rem',
-    animation: 'fadeIn 0.3s ease',
-    zIndex: 2
-  },
-  hoverActions: {
-    display: 'flex',
-    gap: '1rem',
-    animation: 'slideUp 0.3s ease'
-  },
-  actionButton: {
-    width: '50px',
-    height: '50px',
-    borderRadius: '50%',
-    backgroundColor: '#fff',
-    border: 'none',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    cursor: 'pointer',
-    boxShadow: '0 4px 16px rgba(0,0,0,0.2)',
-    transition: 'all 0.3s ease',
-    color: '#1a1a1a'
-  },
-  productInfo: {
-    padding: '1rem',
-    flexGrow: 1,
-    display: 'flex',
-    flexDirection: 'column',
-    justifyContent: 'space-between',
-    background: 'linear-gradient(180deg, #ffffff 0%, #fffef9 100%)'
-  },
-  productName: {
-    fontSize: '0.95rem',
-    fontWeight: '600',
-    color: '#1a1a1a',
-    margin: '0 0 0.75rem',
-    lineHeight: 1.4,
-    display: '-webkit-box',
-    WebkitLineClamp: 2,
-    WebkitBoxOrient: 'vertical',
-    overflow: 'hidden',
-    fontFamily: "'Lora', serif",
-    minHeight: '2.8rem'
   },
   priceContainer: {
     display: 'flex',

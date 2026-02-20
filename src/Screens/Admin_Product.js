@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import Layout from "./AdminLayouts";
-import { FiEdit, FiTrash, FiPlus, FiX } from "react-icons/fi";
+import { FiEdit, FiTrash, FiPlus, FiX, FiPackage } from "react-icons/fi";
 import axios from "axios";
 import localforage from "localforage";
 import API_BASE_URL from "./apiConfig";
@@ -33,6 +33,13 @@ const AdminProduct = () => {
   const [showImageGallery, setShowImageGallery] = useState(false);
   const [selectedProductImages, setSelectedProductImages] = useState([]);
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
+  
+  // NEW: Stock management states
+  const [productStock, setProductStock] = useState("");
+  const [showSoldOutModal, setShowSoldOutModal] = useState(false);
+  const [selectedProductForSoldOut, setSelectedProductForSoldOut] = useState(null);
+  const [soldOutQuantity, setSoldOutQuantity] = useState("");
+  const [updatingStock, setUpdatingStock] = useState(false);
   
   // Filter states
   const [filterCategory, setFilterCategory] = useState("");
@@ -232,6 +239,11 @@ const AdminProduct = () => {
       alert("Please enter a valid price.");
       return false;
     }
+    // NEW: Validate stock
+    if (!productStock || isNaN(productStock) || parseInt(productStock) < 0) {
+      alert("Please enter a valid stock quantity (0 or positive).");
+      return false;
+    }
     return true;
   };
 
@@ -248,6 +260,13 @@ const handleAddProduct = async () => {
   const price = parseFloat(productPrice);
   if (isNaN(price) || price < 0) {
     alert("Please enter a valid price (0 or positive).");
+    return;
+  }
+
+  // Validate stock
+  const stock = parseInt(productStock);
+  if (isNaN(stock) || stock < 0) {
+    alert("Please enter a valid stock quantity (0 or positive).");
     return;
   }
 
@@ -271,6 +290,9 @@ const handleAddProduct = async () => {
     formData.append("Price", price);
     formData.append("Discount", discountValue.toString());
     
+    // Add stock to form data - matches your API's StockQty parameter
+    formData.append("StockQty", stock.toString());
+    
     // Add SubCategoryID if selected
     if (selectedSubCategory) {
       formData.append("SubCategoryID", selectedSubCategory);
@@ -279,25 +301,25 @@ const handleAddProduct = async () => {
     // For editing or adding
     formData.append("ID", editId || 0);
 
-    // ✅ Handle EXISTING image URLs
+    // Handle EXISTING image URLs
     existingImages.forEach((imageUrl) => {
       if (imageUrl && imageUrl.trim() !== "") {
         formData.append("ExistingImageUrls", imageUrl.trim());
       }
     });
 
-    // ✅ Handle NEW image files
+    // Handle NEW image files
     newImages.forEach((imageFile) => {
       if (imageFile && typeof imageFile !== "string") {
         formData.append("ImageFiles", imageFile);
       }
     });
 
-    // Optional: Log for debugging
     console.log("Submitting product:", {
       name: productName,
       price,
       discount: discountValue,
+      stockQty: stock,
       category: selectedCategory,
       subCategoryID: selectedSubCategory,
       existingImages: existingImages.length,
@@ -365,14 +387,16 @@ const handleEdit = async (id) => {
         throw new Error("Product not found");
       }
 
-      // ✅ Set form fields
+      // Set form fields
       setEditId(id);
       setProductName(product.prodName || "");
       setProductPrice(product.price?.toString() || "");
+      // Set stock value - matches your API's StockQty field
+      setProductStock(product.stockQty?.toString() || "0");
       setSelectedCategory(product.categoryID?.toString() || "");
-      setSelectedSubCategory(product.subCategoryID?.toString() || ""); // Load subcategory ID
+      setSelectedSubCategory(product.subCategoryID?.toString() || "");
 
-      // ✅ Calculate discount percentage
+      // Calculate discount percentage
       let discountPercent = "0";
       if (product.discountAmnt !== null && product.price > 0) {
         discountPercent = (((product.discountAmnt) / product.price) * 100).toFixed(1);
@@ -381,7 +405,7 @@ const handleEdit = async (id) => {
       }
       setDiscount(discountPercent);
 
-      // ✅ Handle existing images
+      // Handle existing images
       const rawImagePath = product.imagePath?.trim() || "";
       let imageUrls = [];
       if (rawImagePath) {
@@ -403,6 +427,92 @@ const handleEdit = async (id) => {
     alert(error.message || "Failed to load product details. Please try again.");
   } finally {
     setIsLoading(false);
+  }
+};
+
+// ✅ NEW: Handle sold out/update stock
+const handleSoldOutClick = (product) => {
+  setSelectedProductForSoldOut(product);
+  setSoldOutQuantity("");
+  setShowSoldOutModal(true);
+};
+
+const handleUpdateStock = async () => {
+  if (!selectedProductForSoldOut) return;
+  
+  const quantity = parseInt(soldOutQuantity);
+  if (isNaN(quantity) || quantity <= 0) {
+    alert("Please enter a valid quantity (greater than 0).");
+    return;
+  }
+
+  const currentStock = selectedProductForSoldOut.stockQty || 0;
+  if (quantity > currentStock) {
+    alert(`Cannot sell more than available stock (${currentStock})`);
+    return;
+  }
+
+  try {
+    setUpdatingStock(true);
+    const token = await localforage.getItem("jwtToken");
+    if (!token) {
+      alert("Session expired.");
+      window.location.href = "/login";
+      return;
+    }
+
+    const newStock = currentStock - quantity;
+    
+    // Create form data for update
+    const formData = new FormData();
+    formData.append("ID", selectedProductForSoldOut.id);
+    formData.append("CategoryID", selectedProductForSoldOut.categoryID);
+    formData.append("ProdName", selectedProductForSoldOut.prodName);
+    formData.append("Price", selectedProductForSoldOut.price);
+    formData.append("Discount", selectedProductForSoldOut.discount || 0);
+    // Update stock
+    formData.append("StockQty", newStock.toString());
+    
+    if (selectedProductForSoldOut.subCategoryID) {
+      formData.append("SubCategoryID", selectedProductForSoldOut.subCategoryID);
+    }
+
+    // Keep existing images
+    if (selectedProductForSoldOut.imagePath) {
+      const imageUrls = selectedProductForSoldOut.imagePath.split(',').map(url => url.trim());
+      imageUrls.forEach(url => {
+        if (url) formData.append("ExistingImageUrls", url);
+      });
+    }
+
+    const response = await axios.post(
+      `${API_BASE_URL}api/Category/AddOrUpdateProductInfo`,
+      formData,
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "multipart/form-data",
+        },
+      }
+    );
+
+    if (response.data?.statusCode === 200) {
+      // Refresh product list
+      const productsResponse = await axios.get(
+        `${API_BASE_URL}api/Category/GetProducts`,
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      setProducts(productsResponse.data?.data || []);
+      setShowSoldOutModal(false);
+      alert(`Stock updated successfully! ${quantity} item(s) marked as sold.`);
+    } else {
+      throw new Error(response.data?.statusDesc || "Failed to update stock");
+    }
+  } catch (error) {
+    console.error("Update stock error:", error);
+    alert(error.response?.data?.statusDesc || error.message || "Failed to update stock.");
+  } finally {
+    setUpdatingStock(false);
   }
 };
 // ✅ View all images from the form (existing + new)
@@ -450,6 +560,7 @@ const handleRemoveImage = (index, type) => {
     setPreviewUrls(prev => prev.filter((_, i) => i !== index));
   }
 };
+  
   // ✅ ADDED: handleViewImages function
   const handleViewImages = (product) => {
   if (product.imagePath) {
@@ -511,7 +622,9 @@ const handleRemoveImage = (index, type) => {
   const resetForm = () => {
     setProductName("");
     setProductPrice("");
-    setDiscount(""); 
+    setDiscount("");
+    // NEW: Reset stock
+    setProductStock("");
     setExistingImages([]);
     setNewImages([]);
     setExpiryDate("");
@@ -807,6 +920,12 @@ const handleRemoveImage = (index, type) => {
       backgroundColor: "#ffcdd2",
       color: "#c62828",
     },
+    // NEW: Stock button style
+    stockButton: {
+      backgroundColor: "#D4AF37",
+      color: "#000",
+      marginLeft: "5px",
+    },
     noDataRow: {
       textAlign: "center",
       padding: "24px",
@@ -893,6 +1012,71 @@ const handleRemoveImage = (index, type) => {
       padding: "5px 10px",
       borderRadius: "20px",
       fontSize: "14px",
+    },
+    // NEW: Sold Out Modal Styles
+    modalOverlay: {
+      position: "fixed",
+      top: 0,
+      left: 0,
+      right: 0,
+      bottom: 0,
+      backgroundColor: "rgba(0, 0, 0, 0.5)",
+      zIndex: 10001,
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    modalContent: {
+      backgroundColor: "white",
+      borderRadius: "12px",
+      padding: "25px",
+      maxWidth: "400px",
+      width: "90%",
+      boxShadow: "0 10px 30px rgba(0, 0, 0, 0.2)",
+    },
+    modalTitle: {
+      fontSize: "20px",
+      fontWeight: "700",
+      color: "#333",
+      marginBottom: "15px",
+      fontFamily: "'Playfair Display', serif",
+    },
+    modalText: {
+      fontSize: "14px",
+      color: "#666",
+      marginBottom: "20px",
+      lineHeight: "1.5",
+    },
+    modalInput: {
+      width: "100%",
+      padding: "10px 12px",
+      fontSize: "14px",
+      borderRadius: "8px",
+      border: "1px solid #ddd",
+      marginBottom: "20px",
+      fontFamily: "'Lora', serif",
+    },
+    modalButtons: {
+      display: "flex",
+      gap: "10px",
+      justifyContent: "flex-end",
+    },
+    modalButton: {
+      padding: "10px 20px",
+      borderRadius: "6px",
+      border: "none",
+      fontSize: "14px",
+      fontWeight: "600",
+      cursor: "pointer",
+      transition: "all 0.2s ease",
+    },
+    modalButtonPrimary: {
+      backgroundColor: "#D4AF37",
+      color: "#000",
+    },
+    modalButtonSecondary: {
+      backgroundColor: "#f0f0f0",
+      color: "#666",
     },
   };
 // Inside your component, or better in global CSS
@@ -1079,6 +1263,19 @@ useEffect(() => {
                 style={styles.input}
                 placeholder="Enter product name"
                 disabled={isLoading}
+              />
+            </div>
+
+            {/* NEW: Product Stock */}
+            <div style={styles.filterGroup}>
+              <label style={styles.filterLabel}>Product Stock</label>
+              <input
+                type="number"
+                value={productStock}
+                onChange={(e) => setProductStock(e.target.value)}
+                style={styles.input}
+                placeholder="Enter stock quantity"
+                min="0"
               />
             </div>
 
@@ -1324,7 +1521,7 @@ useEffect(() => {
           </div>
         </div>
 
-        {/* Products Table */}
+        {/* Products Table - UPDATED with Stock column and Sold Out button */}
         <div style={styles.tableContainer}>
           <table style={styles.table}>
             <thead>
@@ -1334,6 +1531,7 @@ useEffect(() => {
                 <th style={styles.th}>Category</th>
                 <th style={styles.th}>Sub Category</th>
                 <th style={styles.th}>Product Name</th>
+                <th style={styles.th}>Stock</th> {/* NEW */}
                 <th style={styles.th}>Price (₹)</th>
                 <th style={styles.th}>Discount (%)</th>
                 <th style={styles.th}>Images</th>
@@ -1343,19 +1541,19 @@ useEffect(() => {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan="9" style={styles.noDataRow}>
+                  <td colSpan="10" style={styles.noDataRow}> {/* Updated colSpan */}
                     Loading products...
                   </td>
                 </tr>
               ) : error ? (
                 <tr>
-                  <td colSpan="9" style={styles.noDataRow}>
+                  <td colSpan="10" style={styles.noDataRow}> {/* Updated colSpan */}
                     {error}
                   </td>
                 </tr>
               ) : displayProducts.length === 0 ? (
                 <tr>
-                  <td colSpan="9" style={styles.noDataRow}>
+                  <td colSpan="10" style={styles.noDataRow}> {/* Updated colSpan */}
                     {filterCategory || filterSubCategory || searchQuery 
                       ? 'No products match the selected filters.' 
                       : 'No products found'}
@@ -1375,48 +1573,58 @@ useEffect(() => {
                       </td>
                       <td style={styles.td}>{product.subCategoryName || '—'}</td>
                       <td style={{ ...styles.td, ...styles.tdLeft }}>{product.prodName}</td>
+                      {/* NEW: Stock column with color coding */}
+                    <td style={{
+  ...styles.td,
+  fontWeight: 'bold',
+  color: (product.stockQty || 0) <= 0 ? '#c62828' : 
+         (product.stockQty || 0) < 10 ? '#f57c00' : '#2e7d32'
+}}>
+  {product.stockQty !== undefined && product.stockQty !== null 
+    ? product.stockQty 
+    : '0'}
+</td>
                       <td style={styles.td}>{parseFloat(product.price).toFixed(2)}</td>
                       <td style={styles.td}>
-  {product.discount !== undefined && product.discount !== null
-    ? parseFloat(product.discount).toFixed(2)
-    : "0.00"}
-</td>
-
-                     <td style={styles.td}>
-  {product.imagePath ? (() => {
-    const imageUrls = product.imagePath.split(',').map(url => url.trim()).filter(url => url !== "");
-    const imageCount = imageUrls.length;
-    
-    if (imageCount === 0) {
-      return <span style={{ color: "#999" }}>—</span>;
-    }
-    
-    return (
-      <div style={styles.imageContainer}>
-        <img
-          src={imageUrls[0].startsWith("http") ? imageUrls[0] : `${API_BASE_URL}${imageUrls[0]}`}
-          alt="Product"
-          style={{...styles.productImage, cursor: 'pointer'}}
-          onClick={() => handleViewImages(product)}
-        />
-        {imageCount > 1 && (
-          <div 
-            style={styles.imageCountBadge}
-            onClick={(e) => {
-              e.stopPropagation();
-              handleViewImages(product);
-            }}
-            title={`Click to view all ${imageCount} images`}
-          >
-            +{imageCount - 1}
-          </div>
-        )}
-      </div>
-    );
-  })() : (
-    <span style={{ color: "#999" }}>—</span>
-  )}
-</td>
+                        {product.discount !== undefined && product.discount !== null
+                          ? parseFloat(product.discount).toFixed(2)
+                          : "0.00"}
+                      </td>
+                      <td style={styles.td}>
+                        {product.imagePath ? (() => {
+                          const imageUrls = product.imagePath.split(',').map(url => url.trim()).filter(url => url !== "");
+                          const imageCount = imageUrls.length;
+                          
+                          if (imageCount === 0) {
+                            return <span style={{ color: "#999" }}>—</span>;
+                          }
+                          
+                          return (
+                            <div style={styles.imageContainer}>
+                              <img
+                                src={imageUrls[0].startsWith("http") ? imageUrls[0] : `${API_BASE_URL}${imageUrls[0]}`}
+                                alt="Product"
+                                style={{...styles.productImage, cursor: 'pointer'}}
+                                onClick={() => handleViewImages(product)}
+                              />
+                              {imageCount > 1 && (
+                                <div 
+                                  style={styles.imageCountBadge}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleViewImages(product);
+                                  }}
+                                  title={`Click to view all ${imageCount} images`}
+                                >
+                                  +{imageCount - 1}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })() : (
+                          <span style={{ color: "#999" }}>—</span>
+                        )}
+                      </td>
                       <td style={styles.td}>
                         <div style={{ display: "flex", justifyContent: "center", gap: "10px" }}>
                           <button
@@ -1425,6 +1633,14 @@ useEffect(() => {
                             title="Edit"
                           >
                             <FiEdit />
+                          </button>
+                          {/* NEW: Sold Out/Update Stock button */}
+                          <button
+                            onClick={() => handleSoldOutClick(product)}
+                            style={{ ...styles.actionButton, ...styles.stockButton }}
+                            title="Update Stock (Sold Out)"
+                          >
+                            <FiPackage />
                           </button>
                           <button
                             onClick={() => handleDelete(product.id)}
@@ -1481,6 +1697,47 @@ useEffect(() => {
             
             <div style={styles.galleryCounter}>
               {currentImageIndex + 1} / {selectedProductImages.length}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* NEW: Sold Out Modal */}
+      {showSoldOutModal && selectedProductForSoldOut && (
+        <div style={styles.modalOverlay}>
+          <div style={styles.modalContent}>
+            <h3 style={styles.modalTitle}>Update Stock - {selectedProductForSoldOut.prodName}</h3>
+            <p style={styles.modalText}>
+              Current Stock: <strong>{selectedProductForSoldOut.stock || 0}</strong>
+            </p>
+            <p style={styles.modalText}>
+              Enter quantity sold:
+            </p>
+            <input
+              type="number"
+              style={styles.modalInput}
+              value={soldOutQuantity}
+              onChange={(e) => setSoldOutQuantity(e.target.value)}
+              placeholder="Enter quantity"
+              min="1"
+              max={selectedProductForSoldOut.stock || 0}
+              autoFocus
+            />
+            <div style={styles.modalButtons}>
+              <button
+                style={{ ...styles.modalButton, ...styles.modalButtonSecondary }}
+                onClick={() => setShowSoldOutModal(false)}
+                disabled={updatingStock}
+              >
+                Cancel
+              </button>
+              <button
+                style={{ ...styles.modalButton, ...styles.modalButtonPrimary }}
+                onClick={handleUpdateStock}
+                disabled={updatingStock}
+              >
+                {updatingStock ? "Updating..." : "Update Stock"}
+              </button>
             </div>
           </div>
         </div>

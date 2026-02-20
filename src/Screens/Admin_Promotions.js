@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import Layout from "./AdminLayouts";
-import { FiTrash, FiPlus, FiX, FiChevronDown, FiChevronRight, FiEdit } from "react-icons/fi";
+import { FiTrash, FiPlus, FiX, FiChevronDown, FiChevronRight, FiEdit, FiSave } from "react-icons/fi";
 import axios from "axios";
 import localforage from "localforage";
 import API_BASE_URL from "./apiConfig";
@@ -38,22 +38,24 @@ const AdminPromotions = () => {
   const [expandedRows, setExpandedRows] = useState(new Set());
   
   // Edit states
-  const [editingProductId, setEditingProductId] = useState(null);
-  const [editingPromotionName, setEditingPromotionName] = useState(null); // Track which promotion is being edited
-  const [editFormData, setEditFormData] = useState({
+  const [editingPromotion, setEditingPromotion] = useState(null);
+  const [editMode, setEditMode] = useState(false);
+  const [bulkEditData, setBulkEditData] = useState({});
+  const [commonEditFields, setCommonEditFields] = useState({
     promotionName: "",
-    originalPrice: "",
     discountPercentage: "",
-    promotionalPrice: "",
     startDate: "",
     endDate: "",
     status: 1
   });
   
-  // Bulk edit states
-  const [bulkEditData, setBulkEditData] = useState({}); // Store edit data for all products in a promotion
-  const [commonEditFields, setCommonEditFields] = useState({
+  // Individual product edit state
+  const [editingProductId, setEditingProductId] = useState(null);
+  const [productEditData, setProductEditData] = useState({
+    originalPrice: "",
     discountPercentage: "",
+    promotionalPrice: "",
+    isActive: true,
     startDate: "",
     endDate: ""
   });
@@ -82,7 +84,7 @@ const AdminPromotions = () => {
           top: `${rect.bottom + window.scrollY}px`,
           left: `${rect.left + window.scrollX}px`,
           width: `${rect.width}px`,
-          zIndex: 10001, // Higher than modal overlay (10000)
+          zIndex: 10001,
         }}
       >
         {children}
@@ -214,14 +216,12 @@ const AdminPromotions = () => {
   useEffect(() => {
     let filtered = campaigns;
     
-    // Filter by category - check if any product in the promotion matches the category
     if (filterCategory) {
       filtered = filtered.filter(campaign => 
         campaign.products?.some(product => product.categoryID?.toString() === filterCategory)
       );
     }
     
-    // Filter by subcategory - check if any product in the promotion matches the subcategory
     if (filterSubcategory) {
       filtered = filtered.filter(campaign => 
         campaign.products?.some(product => product.subCategoryID?.toString() === filterSubcategory)
@@ -250,58 +250,108 @@ const AdminPromotions = () => {
     fetchProducts();
   }, []);
 
-  // Fetch campaigns
-  useEffect(() => {
-    const fetchCampaigns = async () => {
-      try {
-        setLoading(true);
-        const token = await localforage.getItem("jwtToken");
-        if (!token) throw new Error("No token");
+// Fetch campaigns
+const fetchCampaigns = async () => {
+  try {
+    setLoading(true);
+    const token = await localforage.getItem("jwtToken");
+    if (!token) throw new Error("No token");
 
-        const response = await axios.get(`${API_BASE_URL}api/Category/GetWeeklyPromotions`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
+    const response = await axios.get(`${API_BASE_URL}api/Category/GetWeeklyPromotions`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
 
-        // Group promotions by promotion name
-        const promotionsData = response.data?.data || [];
-        const groupedPromotions = {};
+    console.log("GetWeeklyPromotions response:", response.data);
+
+    if (response.data?.statusCode === 200) {
+      const promotionsData = response.data?.data || [];
+      
+      // Group promotions by promotion name
+      const groupedPromotions = {};
+      
+      promotionsData.forEach(promo => {
+        const key = promo.promotionName || `Promotion_${promo.promotionId}`;
         
-        promotionsData.forEach(promo => {
-          if (!groupedPromotions[promo.promotionName]) {
-            groupedPromotions[promo.promotionName] = {
-              id: promo.id,
-              promotionName: promo.promotionName,
-              discountPercentage: promo.discountPercentage,
-              startDate: promo.startDate,
-              endDate: promo.endDate,
-              isActive: promo.isActive,
-              status: promo.status,
-              daysRemaining: promo.daysRemaining,
-              isCurrentlyActive: promo.isCurrentlyActive,
-              products: []
-            };
-          }
-          groupedPromotions[promo.promotionName].products.push({
-            id: promo.productID,
-            productName: promo.productName,
-            originalPrice: promo.originalPrice,
-            promotionalPrice: promo.promotionalPrice,
-            productImage: promo.productImage,
-            categoryID: promo.categoryID,
-            subCategoryID: promo.subCategoryID
-          });
+        if (!groupedPromotions[key]) {
+          groupedPromotions[key] = {
+            id: promo.promotionId, // Master promotion ID
+            promotionId: promo.promotionId,
+            promotionName: promo.promotionName || `Promotion ${promo.promotionId}`,
+            discountPercentage: promo.discountPercentage,
+            startDate: promo.startDate,
+            endDate: promo.endDate,
+            masterStatus: promo.masterStatus, // Master status (1 = Active, 0 = Inactive)
+            masterIsActive: promo.masterIsActive, // Master isActive boolean
+            daysRemaining: promo.daysRemaining,
+            isCurrentlyActive: promo.isCurrentlyActive, // Calculated based on dates
+            products: []
+          };
+        }
+        
+        groupedPromotions[key].products.push({
+          id: promo.weeklyPromotionId, // WeeklyPromotion ID (use this for updates)
+          weeklyPromotionId: promo.weeklyPromotionId, // Explicitly store weeklyPromotionId
+          promotionId: promo.promotionId,
+          productID: promo.productID,
+          productName: promo.productName,
+          originalPrice: promo.originalPrice,
+          promotionalPrice: promo.promotionalPrice,
+          productImage: promo.productImage,
+          categoryID: promo.categoryID,
+          subCategoryID: promo.subCategoryID,
+          detailStatus: promo.detailStatus, // Detail status (1 = Active, 0 = Inactive)
+          isActive: promo.detailIsActive, // Detail isActive boolean (use this for UI)
+          status: promo.detailStatus,
+          discountPercentage: promo.discountPercentage // Add discount per product
         });
+      });
 
-        setCampaigns(Object.values(groupedPromotions));
-      } catch (err) {
-        setError("Failed to load promotions");
-        console.error("Fetch promotions error:", err);
-      } finally {
-        setLoading(false);
-      }
-    };
+      const groupedArray = Object.values(groupedPromotions);
+      console.log("Grouped promotions:", groupedArray);
+      setCampaigns(groupedArray);
+      setError(null);
+    } else {
+      throw new Error(response.data?.statusDesc || "Failed to fetch promotions");
+    }
+  } catch (err) {
+    setError("Failed to load promotions");
+    console.error("Fetch promotions error:", err);
+  } finally {
+    setLoading(false);
+  }
+};
+
+  useEffect(() => {
     fetchCampaigns();
   }, []);
+
+  // Check for conflicting promotions
+  const checkProductConflicts = async (productIds, startDate, endDate) => {
+    try {
+      const token = await localforage.getItem("jwtToken");
+      if (!token) throw new Error("No token");
+
+      const response = await axios.post(
+        `${API_BASE_URL}api/Category/CheckProductsInPromotions`,
+        {
+          productIds: productIds,
+          startDate: startDate,
+          endDate: endDate
+        },
+        {
+          headers: { 
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json"
+          }
+        }
+      );
+
+      return response.data;
+    } catch (error) {
+      console.error("Conflict check error:", error);
+      return { hasConflicts: false };
+    }
+  };
 
   const handleAddCampaign = async () => {
     if (!promotionName.trim()) {
@@ -335,6 +385,19 @@ const AdminPromotions = () => {
       const token = await localforage.getItem("jwtToken");
       if (!token) throw new Error("No token");
 
+      // Check for conflicts first
+      const conflictCheck = await checkProductConflicts(
+        selectedProducts.map(p => p.id),
+        startDate,
+        endDate
+      );
+
+      if (conflictCheck.hasConflicts) {
+        alert(`Some products are already in active promotions during this period: ${conflictCheck.conflictingProducts?.join(', ') || 'Unknown'}`);
+        setIsSubmitting(false);
+        return;
+      }
+
       const payload = {
         promotionName: promotionName.trim(),
         productIds: selectedProducts.map(p => p.id),
@@ -357,54 +420,21 @@ const AdminPromotions = () => {
       );
 
       if (response.data?.statusCode === 201 || response.data?.statusCode === 200) {
-        // Store success data and show modal
         setSuccessData(response.data);
         setShowSuccessModal(true);
-        
-        // Refresh promotions list using GetWeeklyPromotions
-        const campaignsResponse = await axios.get(
-          `${API_BASE_URL}api/Category/GetWeeklyPromotions`,
-          { headers: { Authorization: `Bearer ${token}` } }
-        );
-        
-        // Group promotions by promotion name
-        const promotionsData = campaignsResponse.data?.data || [];
-        const groupedPromotions = {};
-        
-        promotionsData.forEach(promo => {
-          if (!groupedPromotions[promo.promotionName]) {
-            groupedPromotions[promo.promotionName] = {
-              id: promo.id,
-              promotionName: promo.promotionName,
-              discountPercentage: promo.discountPercentage,
-              startDate: promo.startDate,
-              endDate: promo.endDate,
-              isActive: promo.isActive,
-              status: promo.status,
-              daysRemaining: promo.daysRemaining,
-              isCurrentlyActive: promo.isCurrentlyActive,
-              products: []
-            };
-          }
-          groupedPromotions[promo.promotionName].products.push({
-            id: promo.productID,
-            productName: promo.productName,
-            originalPrice: promo.originalPrice,
-            promotionalPrice: promo.promotionalPrice,
-            productImage: promo.productImage,
-            categoryID: promo.categoryID,
-            subCategoryID: promo.subCategoryID
-          });
-        });
-
-        setCampaigns(Object.values(groupedPromotions));
+        await fetchCampaigns();
         resetForm();
       } else {
         throw new Error(response.data?.statusDesc || "Unknown error");
       }
     } catch (error) {
       console.error("Save promotion error:", error);
-      alert(error.response?.data?.statusDesc || error.message || "Failed to save promotion.");
+      
+      if (error.response?.status === 500) {
+        alert("Database error: This might be due to duplicate promotion entries or constraint violations. Please check if products are already in another active promotion.");
+      } else {
+        alert(error.response?.data?.statusDesc || error.message || "Failed to save promotion.");
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -465,11 +495,10 @@ const AdminPromotions = () => {
         return;
       }
 
-      // Call DeleteWeeklyPromotions API with array of IDs
       const deleteResponse = await axios.post(
         `${API_BASE_URL}api/Category/DeleteWeeklyPromotions`,
         {
-          promotionIds: [productId] // Send as array
+          promotionIds: [productId]
         },
         {
           headers: {
@@ -480,43 +509,7 @@ const AdminPromotions = () => {
       );
 
       if (deleteResponse.data.statusCode === 200) {
-        // Refresh the promotions list
-        const response = await axios.get(`${API_BASE_URL}api/Category/GetWeeklyPromotions`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-
-        const promotionsData = response.data?.data || [];
-        const groupedPromotions = {};
-        
-        promotionsData.forEach(promo => {
-          if (!groupedPromotions[promo.promotionName]) {
-            groupedPromotions[promo.promotionName] = {
-              id: promo.id,
-              promotionName: promo.promotionName,
-              discountPercentage: promo.discountPercentage,
-              startDate: promo.startDate,
-              endDate: promo.endDate,
-              isActive: promo.isActive,
-              status: promo.status,
-              daysRemaining: promo.daysRemaining,
-              isCurrentlyActive: promo.isCurrentlyActive,
-              products: []
-            };
-          }
-          groupedPromotions[promo.promotionName].products.push({
-            id: promo.id,
-            productID: promo.productID,
-            productName: promo.productName,
-            originalPrice: promo.originalPrice,
-            promotionalPrice: promo.promotionalPrice,
-            productImage: promo.productImage,
-            categoryID: promo.categoryID,
-            subCategoryID: promo.subCategoryID,
-            isActive: promo.isActive
-          });
-        });
-
-        setCampaigns(Object.values(groupedPromotions));
+        await fetchCampaigns();
         alert("Product removed from promotion successfully!");
       } else {
         throw new Error(deleteResponse.data.statusDesc);
@@ -526,297 +519,438 @@ const AdminPromotions = () => {
     }
   };
 
-  const handleDeleteAllProducts = async (promotionName, productIds) => {
-    if (!window.confirm(`Are you sure you want to delete all products in "${promotionName}" promotion?`)) return;
+// Delete entire promotion (master and all products)
+const handleDeleteAllProducts = async (promotionName, productIds, promotionId) => {
+  if (!window.confirm(`Are you sure you want to delete the entire "${promotionName}" promotion?`)) return;
 
-    try {
-      const token = await localforage.getItem("jwtToken");
-      if (!token) {
-        alert("Not authenticated.");
-        return;
-      }
-
-      // Call DeleteWeeklyPromotions API with array of all product IDs
-      const deleteResponse = await axios.post(
-        `${API_BASE_URL}api/Category/DeleteWeeklyPromotions`,
-        {
-          promotionIds: productIds // Send all IDs as array
-        },
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-          },
-        }
-      );
-
-      if (deleteResponse.data.statusCode === 200) {
-        // Refresh the promotions list
-        const response = await axios.get(`${API_BASE_URL}api/Category/GetWeeklyPromotions`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-
-        const promotionsData = response.data?.data || [];
-        const groupedPromotions = {};
-        
-        promotionsData.forEach(promo => {
-          if (!groupedPromotions[promo.promotionName]) {
-            groupedPromotions[promo.promotionName] = {
-              id: promo.id,
-              promotionName: promo.promotionName,
-              discountPercentage: promo.discountPercentage,
-              startDate: promo.startDate,
-              endDate: promo.endDate,
-              isActive: promo.isActive,
-              status: promo.status,
-              daysRemaining: promo.daysRemaining,
-              isCurrentlyActive: promo.isCurrentlyActive,
-              products: []
-            };
-          }
-          groupedPromotions[promo.promotionName].products.push({
-            id: promo.id,
-            productID: promo.productID,
-            productName: promo.productName,
-            originalPrice: promo.originalPrice,
-            promotionalPrice: promo.promotionalPrice,
-            productImage: promo.productImage,
-            categoryID: promo.categoryID,
-            subCategoryID: promo.subCategoryID,
-            isActive: promo.isActive
-          });
-        });
-
-        setCampaigns(Object.values(groupedPromotions));
-        alert(`All products in "${promotionName}" deleted successfully!`);
-      } else {
-        throw new Error(deleteResponse.data.statusDesc);
-      }
-    } catch (error) {
-      alert(error.response?.data?.statusDesc || "Failed to delete promotion.");
+  try {
+    const token = await localforage.getItem("jwtToken");
+    if (!token) {
+      alert("Not authenticated.");
+      return;
     }
-  };
 
-  const handleEditPromotion = (campaign) => {
-    setEditingPromotionName(campaign.promotionName);
+    console.log("Deleting promotion with ID:", promotionId);
+    console.log("Product IDs in this promotion:", productIds);
+
+    // Call DeletePromotions API with the master promotion ID
+    const deleteResponse = await axios.post(
+      `${API_BASE_URL}api/Category/DeletePromotions`,
+      {
+        promotionIds: [promotionId] // Send master promotion ID
+      },
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+      }
+    );
+
+    console.log("Delete response:", deleteResponse.data);
+
+    if (deleteResponse.data.statusCode === 200) {
+      await fetchCampaigns(); // Refresh the list
+      alert(`✅ ${deleteResponse.data.statusDesc}`);
+    } else {
+      throw new Error(deleteResponse.data.statusDesc);
+    }
+  } catch (error) {
+    console.error("Delete promotion error:", error);
+    alert(error.response?.data?.statusDesc || "Failed to delete promotion.");
+  }
+};
+
+// Handle editing a single product
+const handleEditProduct = (product, campaign) => {
+  setEditingProductId(product.id);
+  setProductEditData({
+    originalPrice: product.originalPrice.toString(),
+    discountPercentage: product.discountPercentage?.toString() || campaign.discountPercentage.toString(),
+    promotionalPrice: product.promotionalPrice.toString(),
+    isActive: product.isActive,
+    startDate: campaign.startDate.split('T')[0],
+    endDate: campaign.endDate.split('T')[0]
+  });
+};
+
+// Handle cancel individual product edit
+const handleCancelProductEdit = () => {
+  setEditingProductId(null);
+  setProductEditData({
+    originalPrice: "",
+    discountPercentage: "",
+    promotionalPrice: "",
+    isActive: true,
+    startDate: "",
+    endDate: ""
+  });
+};
+
+// Handle individual product edit change
+const handleProductEditChange = (field, value) => {
+  setProductEditData(prev => {
+    const updated = { ...prev, [field]: value };
     
-    // Initialize bulk edit data with existing values for all products
-    const initialBulkData = {};
-    campaign.products.forEach(product => {
-      // Get the actual values from the product, handling both 0 and positive prices
-      const originalPrice = product.originalPrice !== undefined && product.originalPrice !== null 
-        ? product.originalPrice.toString() 
-        : "0";
-      const promotionalPrice = product.promotionalPrice !== undefined && product.promotionalPrice !== null 
-        ? product.promotionalPrice.toString() 
-        : "0";
-      
-      initialBulkData[product.id] = {
-        originalPrice: originalPrice,
-        promotionalPrice: promotionalPrice,
-        status: product.isActive ? 1 : 0
-      };
-    });
-    setBulkEditData(initialBulkData);
+    // Auto-calculate promotional price when original price or discount changes
+    if (field === 'originalPrice' || field === 'discountPercentage') {
+      const originalPrice = parseFloat(field === 'originalPrice' ? value : prev.originalPrice) || 0;
+      const discount = parseFloat(field === 'discountPercentage' ? value : prev.discountPercentage) || 0;
+      const discountAmount = (originalPrice * discount) / 100;
+      const promotionalPrice = Math.round((originalPrice - discountAmount) * 100) / 100;
+      updated.promotionalPrice = promotionalPrice.toFixed(2);
+    }
     
-    // Set common fields with existing campaign values
-    setCommonEditFields({
-      discountPercentage: campaign.discountPercentage ? campaign.discountPercentage.toString() : "0",
-      startDate: campaign.startDate ? campaign.startDate.split('T')[0] : "",
-      endDate: campaign.endDate ? campaign.endDate.split('T')[0] : ""
-    });
+    return updated;
+  });
+};
+
+// Handle save individual product
+const handleSaveProduct = async (productId, promotionName) => {
+  try {
+    const token = await localforage.getItem("jwtToken");
+    if (!token) throw new Error("No token");
+
+    // Validate inputs
+    const originalPrice = parseFloat(productEditData.originalPrice);
+    const discount = parseFloat(productEditData.discountPercentage);
     
-    // Expand the row to show products
-    setExpandedRows(prev => {
-      const newSet = new Set(prev);
-      newSet.add(campaign.promotionName);
-      return newSet;
-    });
-  };
+    if (isNaN(originalPrice) || originalPrice < 0) {
+      alert("Please enter a valid original price");
+      return;
+    }
+
+    if (isNaN(discount) || discount < 0 || discount > 100) {
+      alert("Discount must be between 0 and 100");
+      return;
+    }
+
+    if (!productEditData.startDate || !productEditData.endDate) {
+      alert("Please select start and end dates");
+      return;
+    }
+
+    if (new Date(productEditData.startDate) > new Date(productEditData.endDate)) {
+      alert("End date must be after start date");
+      return;
+    }
+
+    // Calculate promotional price
+    const discountAmount = (originalPrice * discount) / 100;
+    const promotionalPrice = Math.round((originalPrice - discountAmount) * 100) / 100;
+
+    const updatePayload = {
+      promotionId: productId, // This is the weeklyPromotionId
+      promotionName: promotionName,
+      originalPrice: originalPrice,
+      discountPercentage: discount,
+      promotionalPrice: promotionalPrice,
+      startDate: productEditData.startDate,
+      endDate: productEditData.endDate,
+      status: productEditData.isActive ? 1 : 0
+    };
+
+    console.log("Sending individual product update:", updatePayload);
+
+    const response = await axios.post(
+      `${API_BASE_URL}api/Category/UpdateWeeklyPromotion`,
+      updatePayload,
+      { 
+        headers: { 
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json"
+        } 
+      }
+    );
+
+    if (response.data?.statusCode === 200) {
+      await fetchCampaigns();
+      setEditingProductId(null);
+      alert("✅ Product updated successfully!");
+    } else {
+      throw new Error(response.data?.statusDesc || "Update failed");
+    }
+  } catch (error) {
+    console.error("Save product error:", error);
+    alert("Failed to update product: " + (error.message || "Unknown error"));
+  }
+};
+
+const handleEditPromotion = (campaign) => {
+  console.log("Editing campaign:", campaign);
+  console.log("Products in campaign:", campaign.products);
+  
+  setEditingPromotion(campaign);
+  setEditMode(true);
+  
+  // Initialize edit data for all products
+  const initialEditData = {};
+  campaign.products.forEach(product => {
+    console.log("Product ID (WeeklyPromotion ID):", product.id);
+    console.log("Product data:", product);
+    
+    initialEditData[product.id] = {
+      originalPrice: product.originalPrice.toString(),
+      promotionalPrice: product.promotionalPrice.toString(),
+      discountPercentage: product.discountPercentage?.toString() || campaign.discountPercentage.toString(),
+      isActive: product.isActive,
+      _original: {
+        originalPrice: product.originalPrice,
+        isActive: product.isActive,
+        discountPercentage: product.discountPercentage || campaign.discountPercentage
+      }
+    };
+  });
+  
+  console.log("Initial edit data:", initialEditData);
+  
+  setBulkEditData(initialEditData);
+  setCommonEditFields({
+    promotionName: campaign.promotionName,
+    discountPercentage: campaign.discountPercentage.toString(),
+    startDate: campaign.startDate.split('T')[0],
+    endDate: campaign.endDate.split('T')[0],
+    status: campaign.masterStatus || 1
+  });
+  
+  // Expand the row
+  setExpandedRows(new Set([campaign.promotionName]));
+};
 
   const handleCancelPromotionEdit = () => {
-    setEditingPromotionName(null);
-    setEditingProductId(null);
+    setEditMode(false);
+    setEditingPromotion(null);
     setBulkEditData({});
     setCommonEditFields({
+      promotionName: "",
       discountPercentage: "",
       startDate: "",
-      endDate: ""
+      endDate: "",
+      status: 1
     });
   };
 
-  const handleBulkEditChange = (productId, field, value) => {
-    setBulkEditData(prev => {
-      const updated = { ...prev };
-      if (!updated[productId]) {
-        updated[productId] = {
-          originalPrice: "",
-          promotionalPrice: "",
-          status: 1
-        };
-      }
-      
-      updated[productId] = { ...updated[productId], [field]: value };
-      
-      // Auto-calculate promotional price when original price changes
-      if (field === 'originalPrice') {
-        const originalPrice = parseFloat(value) || 0;
-        const discount = parseFloat(commonEditFields.discountPercentage) || 0;
-        const discountAmount = (originalPrice * discount) / 100;
-        updated[productId].promotionalPrice = (originalPrice - discountAmount).toFixed(2);
-      }
-      
-      return updated;
-    });
-  };
+const handleSavePromotionChanges = async () => {
+  if (!editingPromotion) return;
+  
+  try {
+    const token = await localforage.getItem("jwtToken");
+    if (!token) throw new Error("No token");
 
-  const handleCommonFieldChange = (field, value) => {
-    setCommonEditFields(prev => ({ ...prev, [field]: value }));
-    
-    // If discount changes, recalculate all promotional prices
-    if (field === 'discountPercentage') {
-      const discount = parseFloat(value) || 0;
-      setBulkEditData(prev => {
-        const updated = { ...prev };
-        Object.keys(updated).forEach(productId => {
-          const originalPrice = parseFloat(updated[productId].originalPrice) || 0;
-          const discountAmount = (originalPrice * discount) / 100;
-          updated[productId].promotionalPrice = (originalPrice - discountAmount).toFixed(2);
-        });
-        return updated;
-      });
+    // Validate common fields
+    const discount = parseFloat(commonEditFields.discountPercentage);
+    if (isNaN(discount) || discount < 0 || discount > 100) {
+      alert("Discount must be between 0 and 100");
+      return;
     }
-  };
 
-  const handleSaveAllChanges = async (promotionName, campaign) => {
-    try {
-      const token = await localforage.getItem("jwtToken");
-      if (!token) {
-        alert("Not authenticated.");
-        return;
+    if (!commonEditFields.startDate || !commonEditFields.endDate) {
+      alert("Please select start and end dates");
+      return;
+    }
+
+    if (new Date(commonEditFields.startDate) > new Date(commonEditFields.endDate)) {
+      alert("End date must be after start date");
+      return;
+    }
+
+    // Prepare updates for each product
+    const updates = [];
+    let successCount = 0;
+    let failCount = 0;
+    let hasChanges = false;
+
+    console.log("Editing Promotion:", editingPromotion);
+    console.log("Bulk Edit Data:", bulkEditData);
+    console.log("Common Fields:", commonEditFields);
+
+    for (const product of editingPromotion.products) {
+      const editData = bulkEditData[product.id];
+      if (!editData) {
+        console.log("No edit data for product:", product.id);
+        continue;
       }
 
-      // Validate common fields
-      const discountPercentage = parseFloat(commonEditFields.discountPercentage);
-      if (isNaN(discountPercentage) || discountPercentage < 0 || discountPercentage > 100) {
-        alert("Discount percentage must be between 0 and 100.");
-        return;
-      }
+      console.log("Processing product:", {
+        id: product.id,
+        originalPrice: product.originalPrice,
+        newOriginalPrice: editData.originalPrice,
+        isActive: product.isActive,
+        newIsActive: editData.isActive
+      });
 
-      if (!commonEditFields.startDate || !commonEditFields.endDate) {
-        alert("Please select start and end dates.");
-        return;
-      }
+      // Check if any field changed for this product
+      const originalPriceChanged = parseFloat(editData.originalPrice) !== editData._original.originalPrice;
+      const statusChanged = editData.isActive !== editData._original.isActive;
+      const discountChanged = parseFloat(editData.discountPercentage) !== editData._original.discountPercentage;
+      const promotionNameChanged = commonEditFields.promotionName !== editingPromotion.promotionName;
+      const datesChanged = 
+        commonEditFields.startDate !== editingPromotion.startDate.split('T')[0] ||
+        commonEditFields.endDate !== editingPromotion.endDate.split('T')[0];
 
-      if (new Date(commonEditFields.startDate) > new Date(commonEditFields.endDate)) {
-        alert("End date must be after start date.");
-        return;
-      }
+      console.log("Changes detected:", {
+        originalPriceChanged,
+        statusChanged,
+        discountChanged,
+        promotionNameChanged,
+        datesChanged
+      });
 
-      // Prepare array of updates for all products
-      const updates = campaign.products.map(product => {
-        const productData = bulkEditData[product.id] || {
-          originalPrice: product.originalPrice.toString(),
-          promotionalPrice: product.promotionalPrice.toString(),
-          status: product.isActive ? 1 : 0
-        };
+      // Only create update if something changed
+      if (originalPriceChanged || statusChanged || discountChanged || promotionNameChanged || datesChanged) {
+        hasChanges = true;
+        
+        // Use product-specific discount if changed, otherwise use common discount
+        const productDiscount = discountChanged ? parseFloat(editData.discountPercentage) : discount;
+        
+        // Calculate promotional price based on original price and discount
+        const originalPrice = parseFloat(editData.originalPrice) || 0;
+        const discountAmount = (originalPrice * productDiscount) / 100;
+        const promotionalPrice = Math.round((originalPrice - discountAmount) * 100) / 100;
 
-        const originalPrice = parseFloat(productData.originalPrice);
-        const promotionalPrice = parseFloat(productData.promotionalPrice);
+        // Status: 1 for Active, 0 for Inactive
+        const statusValue = editData.isActive ? 1 : 0;
 
-        if (isNaN(originalPrice) || originalPrice < 0) {
-          throw new Error(`Invalid original price for ${product.productName}`);
-        }
-
-        return {
-          promotionId: product.id,
-          promotionName: promotionName,
+        const updatePayload = {
+          promotionId: product.id, // This is the weeklyPromotionId
+          promotionName: commonEditFields.promotionName,
           originalPrice: originalPrice,
-          discountPercentage: discountPercentage,
+          discountPercentage: productDiscount,
           promotionalPrice: promotionalPrice,
           startDate: commonEditFields.startDate,
           endDate: commonEditFields.endDate,
-          status: parseInt(productData.status)
+          status: statusValue
         };
-      });
 
-      // Call UpdateWeeklyPromotion API for each product
-      let successCount = 0;
-      let failCount = 0;
-
-      for (const update of updates) {
-        try {
-          const response = await axios.post(
-            `${API_BASE_URL}api/Category/UpdateWeeklyPromotion`,
-            update,
-            {
-              headers: {
-                Authorization: `Bearer ${token}`,
-                "Content-Type": "application/json",
-              },
-            }
-          );
-
-          if (response.data?.statusCode === 200) {
-            successCount++;
-          } else {
-            failCount++;
-          }
-        } catch (err) {
-          console.error(`Failed to update product ${update.promotionId}:`, err);
-          failCount++;
-        }
+        console.log("Update payload for product:", product.id, updatePayload);
+        updates.push(updatePayload);
       }
-
-      // Refresh the promotions list
-      const refreshResponse = await axios.get(`${API_BASE_URL}api/Category/GetWeeklyPromotions`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-
-      const promotionsData = refreshResponse.data?.data || [];
-      const groupedPromotions = {};
-      
-      promotionsData.forEach(promo => {
-        if (!groupedPromotions[promo.promotionName]) {
-          groupedPromotions[promo.promotionName] = {
-            id: promo.id,
-            promotionName: promo.promotionName,
-            discountPercentage: promo.discountPercentage,
-            startDate: promo.startDate,
-            endDate: promo.endDate,
-            isActive: promo.isActive,
-            status: promo.status,
-            daysRemaining: promo.daysRemaining,
-            isCurrentlyActive: promo.isCurrentlyActive,
-            products: []
-          };
-        }
-        groupedPromotions[promo.promotionName].products.push({
-          id: promo.id,
-          productID: promo.productID,
-          productName: promo.productName,
-          originalPrice: promo.originalPrice,
-          promotionalPrice: promo.promotionalPrice,
-          productImage: promo.productImage,
-          categoryID: promo.categoryID,
-          subCategoryID: promo.subCategoryID,
-          isActive: promo.isActive
-        });
-      });
-
-      setCampaigns(Object.values(groupedPromotions));
-      handleCancelPromotionEdit();
-      
-      if (failCount === 0) {
-        alert(`✅ All ${successCount} products updated successfully!`);
-      } else {
-        alert(`⚠️ Updated ${successCount} products. ${failCount} failed.`);
-      }
-    } catch (error) {
-      console.error("Bulk update error:", error);
-      alert(error.message || "Failed to update products.");
     }
-  };
+
+    if (!hasChanges) {
+      alert("No changes to save");
+      handleCancelPromotionEdit();
+      return;
+    }
+
+    // Show loading indicator
+    setIsSubmitting(true);
+
+    // Apply updates sequentially
+    for (const update of updates) {
+      try {
+        console.log("Sending update to API:", update);
+        
+        const response = await axios.post(
+          `${API_BASE_URL}api/Category/UpdateWeeklyPromotion`,
+          update,
+          { 
+            headers: { 
+              Authorization: `Bearer ${token}`,
+              "Content-Type": "application/json"
+            } 
+          }
+        );
+        
+        console.log("Update response:", response.data);
+        
+        if (response.data?.statusCode === 200) {
+          successCount++;
+          console.log(`✅ Updated product ID ${update.promotionId} successfully`);
+        } else {
+          failCount++;
+          console.error(`❌ Failed to update product ID ${update.promotionId}:`, response.data);
+        }
+      } catch (err) {
+        console.error(`❌ Error updating product ID ${update.promotionId}:`, err);
+        console.error("Error details:", err.response?.data);
+        console.error("Error status:", err.response?.status);
+        failCount++;
+      }
+    }
+
+    // Refresh data
+    await fetchCampaigns();
+    
+    // Exit edit mode
+    setEditMode(false);
+    setEditingPromotion(null);
+    
+    if (failCount === 0) {
+      alert(`✅ All ${successCount} product(s) updated successfully!`);
+    } else {
+      alert(`⚠️ Updated ${successCount} product(s). ${failCount} failed. Please check console for details.`);
+    }
+  } catch (error) {
+    console.error("Save error:", error);
+    alert("Failed to save changes: " + (error.message || "Unknown error"));
+  } finally {
+    setIsSubmitting(false);
+  }
+};
+
+const handleBulkEditChange = (productId, field, value) => {
+  setBulkEditData(prev => {
+    const updated = { ...prev };
+    if (!updated[productId]) {
+      updated[productId] = {
+        originalPrice: "",
+        promotionalPrice: "",
+        discountPercentage: "",
+        isActive: true,
+        _original: { originalPrice: 0, isActive: true, discountPercentage: 0 }
+      };
+    }
+    
+    // Handle different field types
+    if (field === 'isActive') {
+      // Convert select value (1 or 0) to boolean
+      const boolValue = value === 1 || value === true || value === "1";
+      updated[productId] = { 
+        ...updated[productId], 
+        [field]: boolValue 
+      };
+    } else {
+      updated[productId] = { 
+        ...updated[productId], 
+        [field]: value 
+      };
+    }
+    
+    // Auto-calculate promotional price when original price or discount changes
+    if (field === 'originalPrice' || field === 'discountPercentage') {
+      const originalPrice = parseFloat(field === 'originalPrice' ? value : updated[productId].originalPrice) || 0;
+      const discount = parseFloat(field === 'discountPercentage' ? value : updated[productId].discountPercentage) || 0;
+      const discountAmount = (originalPrice * discount) / 100;
+      const promotionalPrice = Math.round((originalPrice - discountAmount) * 100) / 100;
+      updated[productId].promotionalPrice = promotionalPrice.toFixed(2);
+    }
+    
+    return updated;
+  });
+};
+
+const handleCommonFieldChange = (field, value) => {
+  setCommonEditFields(prev => ({ ...prev, [field]: value }));
+  
+  // If discount changes, recalculate all promotional prices
+  if (field === 'discountPercentage') {
+    const discount = parseFloat(value) || 0;
+    setBulkEditData(prev => {
+      const updated = { ...prev };
+      Object.keys(updated).forEach(productId => {
+        // Only update if product doesn't have its own discount override
+        if (!updated[productId].discountPercentage || updated[productId].discountPercentage === "") {
+          const originalPrice = parseFloat(updated[productId].originalPrice) || 0;
+          const discountAmount = (originalPrice * discount) / 100;
+          const promotionalPrice = Math.round((originalPrice - discountAmount) * 100) / 100;
+          updated[productId].promotionalPrice = promotionalPrice.toFixed(2);
+        }
+      });
+      return updated;
+    });
+  }
+};
 
   const handleTogglePromotionStatus = async (campaign) => {
     try {
@@ -826,7 +960,6 @@ const AdminPromotions = () => {
         return;
       }
 
-      // Toggle status for all products in this promotion
       const newStatus = !campaign.isCurrentlyActive;
       let successCount = 0;
       let failCount = 0;
@@ -855,43 +988,7 @@ const AdminPromotions = () => {
         }
       }
 
-      // Refresh the promotions list
-      const refreshResponse = await axios.get(`${API_BASE_URL}api/Category/GetWeeklyPromotions`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-
-      const promotionsData = refreshResponse.data?.data || [];
-      const groupedPromotions = {};
-      
-      promotionsData.forEach(promo => {
-        if (!groupedPromotions[promo.promotionName]) {
-          groupedPromotions[promo.promotionName] = {
-            id: promo.id,
-            promotionName: promo.promotionName,
-            discountPercentage: promo.discountPercentage,
-            startDate: promo.startDate,
-            endDate: promo.endDate,
-            isActive: promo.isActive,
-            status: promo.status,
-            daysRemaining: promo.daysRemaining,
-            isCurrentlyActive: promo.isCurrentlyActive,
-            products: []
-          };
-        }
-        groupedPromotions[promo.promotionName].products.push({
-          id: promo.id,
-          productID: promo.productID,
-          productName: promo.productName,
-          originalPrice: promo.originalPrice,
-          promotionalPrice: promo.promotionalPrice,
-          productImage: promo.productImage,
-          categoryID: promo.categoryID,
-          subCategoryID: promo.subCategoryID,
-          isActive: promo.isActive
-        });
-      });
-
-      setCampaigns(Object.values(groupedPromotions));
+      await fetchCampaigns();
       
       if (failCount === 0) {
         alert(`✅ Promotion status updated for all ${successCount} products!`);
@@ -912,7 +1009,6 @@ const AdminPromotions = () => {
         return;
       }
 
-      // Call API to toggle product status
       const response = await axios.post(
         `${API_BASE_URL}api/Category/ToggleCampaignStatus`,
         { id: productId, isActive: !currentStatus },
@@ -925,174 +1021,13 @@ const AdminPromotions = () => {
       );
 
       if (response.data?.statusCode === 200) {
-        // Update the local state
-        setCampaigns(prev => prev.map(campaign => {
-          if (campaign.promotionName === promotionName) {
-            return {
-              ...campaign,
-              products: campaign.products.map(product => 
-                product.id === productId 
-                  ? { ...product, isActive: !currentStatus }
-                  : product
-              )
-            };
-          }
-          return campaign;
-        }));
+        await fetchCampaigns();
         alert("Product status updated successfully!");
       } else {
         throw new Error(response.data?.statusDesc || "Failed to update status");
       }
     } catch (error) {
       alert(error.response?.data?.statusDesc || "Failed to update product status.");
-    }
-  };
-
-  const handleEditProduct = (product, campaign) => {
-    setEditingProductId(product.id);
-    setEditFormData({
-      promotionName: campaign.promotionName,
-      originalPrice: product.originalPrice.toString(),
-      discountPercentage: campaign.discountPercentage.toString(),
-      promotionalPrice: product.promotionalPrice.toString(),
-      startDate: campaign.startDate.split('T')[0],
-      endDate: campaign.endDate.split('T')[0],
-      status: product.isActive ? 1 : 0
-    });
-  };
-
-  const handleCancelEdit = () => {
-    setEditingProductId(null);
-    setEditFormData({
-      promotionName: "",
-      originalPrice: "",
-      discountPercentage: "",
-      promotionalPrice: "",
-      startDate: "",
-      endDate: "",
-      status: 1
-    });
-  };
-
-  const handleEditFormChange = (field, value) => {
-    setEditFormData(prev => {
-      const updated = { ...prev, [field]: value };
-      
-      // Auto-calculate promotional price when original price or discount changes
-      if (field === 'originalPrice' || field === 'discountPercentage') {
-        const originalPrice = parseFloat(field === 'originalPrice' ? value : prev.originalPrice) || 0;
-        const discount = parseFloat(field === 'discountPercentage' ? value : prev.discountPercentage) || 0;
-        const discountAmount = (originalPrice * discount) / 100;
-        updated.promotionalPrice = (originalPrice - discountAmount).toFixed(2);
-      }
-      
-      return updated;
-    });
-  };
-
-  const handleSaveEdit = async (productId, promotionName) => {
-    try {
-      const token = await localforage.getItem("jwtToken");
-      if (!token) {
-        alert("Not authenticated.");
-        return;
-      }
-
-      // Validate inputs
-      const originalPrice = parseFloat(editFormData.originalPrice);
-      const discountPercentage = parseFloat(editFormData.discountPercentage);
-      const promotionalPrice = parseFloat(editFormData.promotionalPrice);
-
-      if (isNaN(originalPrice) || originalPrice < 0) {
-        alert("Please enter a valid original price.");
-        return;
-      }
-
-      if (isNaN(discountPercentage) || discountPercentage < 0 || discountPercentage > 100) {
-        alert("Discount percentage must be between 0 and 100.");
-        return;
-      }
-
-      if (!editFormData.startDate || !editFormData.endDate) {
-        alert("Please select start and end dates.");
-        return;
-      }
-
-      if (new Date(editFormData.startDate) > new Date(editFormData.endDate)) {
-        alert("End date must be after start date.");
-        return;
-      }
-
-      // Prepare payload
-      const payload = {
-        promotionId: productId,
-        promotionName: editFormData.promotionName.trim(),
-        originalPrice: originalPrice,
-        discountPercentage: discountPercentage,
-        promotionalPrice: promotionalPrice,
-        startDate: editFormData.startDate,
-        endDate: editFormData.endDate,
-        status: editFormData.status
-      };
-
-      // Call UpdateWeeklyPromotion API
-      const response = await axios.post(
-        `${API_BASE_URL}api/Category/UpdateWeeklyPromotion`,
-        payload,
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-          },
-        }
-      );
-
-      if (response.data?.statusCode === 200) {
-        // Refresh the promotions list
-        const refreshResponse = await axios.get(`${API_BASE_URL}api/Category/GetWeeklyPromotions`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-
-        const promotionsData = refreshResponse.data?.data || [];
-        const groupedPromotions = {};
-        
-        promotionsData.forEach(promo => {
-          if (!groupedPromotions[promo.promotionName]) {
-            groupedPromotions[promo.promotionName] = {
-              id: promo.id,
-              promotionName: promo.promotionName,
-              discountPercentage: promo.discountPercentage,
-              startDate: promo.startDate,
-              endDate: promo.endDate,
-              isActive: promo.isActive,
-              status: promo.status,
-              daysRemaining: promo.daysRemaining,
-              isCurrentlyActive: promo.isCurrentlyActive,
-              products: []
-            };
-          }
-          groupedPromotions[promo.promotionName].products.push({
-            id: promo.id,
-            productID: promo.productID,
-            productName: promo.productName,
-            originalPrice: promo.originalPrice,
-            promotionalPrice: promo.promotionalPrice,
-            productImage: promo.productImage,
-            categoryID: promo.categoryID,
-            subCategoryID: promo.subCategoryID,
-            isActive: promo.isActive
-          });
-        });
-
-        setCampaigns(Object.values(groupedPromotions));
-        handleCancelEdit();
-        alert("Product updated successfully!");
-      } else {
-        throw new Error(response.data?.statusDesc || "Failed to update product");
-      }
-    } catch (error) {
-      console.error("Update product error:", error);
-      alert(error.response?.data?.statusDesc || error.message || "Failed to update product.");
     }
   };
 
@@ -1114,6 +1049,7 @@ const AdminPromotions = () => {
     setShowProductSelector(false);
     setProductSearch("");
     setSelectedCategory("");
+    setSelectedSubcategory("");
   };
 
   const filteredCategories = categories.filter(cat =>
@@ -1445,6 +1381,14 @@ const AdminPromotions = () => {
       backgroundColor: "#ffcdd2",
       color: "#c62828",
     },
+    saveButton: {
+      backgroundColor: "#10b981",
+      color: "white",
+    },
+    cancelButton: {
+      backgroundColor: "#ef4444",
+      color: "white",
+    },
     statusBadge: {
       padding: "3px 10px",
       borderRadius: "12px",
@@ -1476,17 +1420,10 @@ const AdminPromotions = () => {
       <Layout />
 
       <div style={styles.container}>
-        {/* <h1 style={styles.title}>
-          <FiTag style={{ marginRight: '8px', verticalAlign: 'middle' }} />
-          Promotion Management
-        </h1> */}
-
         {/* Form */}
         <div style={styles.formContainer}>
-
           <form onSubmit={(e) => { e.preventDefault(); handleAddCampaign(); }}>
             <div style={styles.filterRow}>
-              {/* Promotion Name */}
               <div style={styles.filterGroup}>
                 <label style={styles.filterLabel}>Promotion Name</label>
                 <input
@@ -1499,7 +1436,6 @@ const AdminPromotions = () => {
                 />
               </div>
 
-              {/* Discount */}
               <div style={styles.filterGroup}>
                 <label style={styles.filterLabel}>Discount (%)</label>
                 <input
@@ -1514,7 +1450,6 @@ const AdminPromotions = () => {
                 />
               </div>
 
-              {/* Start Date */}
               <div style={styles.filterGroup}>
                 <label style={styles.filterLabel}>Start Date</label>
                 <input
@@ -1526,7 +1461,6 @@ const AdminPromotions = () => {
                 />
               </div>
 
-              {/* End Date */}
               <div style={styles.filterGroup}>
                 <label style={styles.filterLabel}>End Date</label>
                 <input
@@ -1539,7 +1473,6 @@ const AdminPromotions = () => {
               </div>
             </div>
 
-            {/* Active Status */}
             <div style={styles.checkboxContainer}>
               <input
                 type="checkbox"
@@ -1554,7 +1487,6 @@ const AdminPromotions = () => {
               </label>
             </div>
 
-            {/* Product Selection */}
             <div style={styles.filterGroup}>
               <label style={styles.filterLabel}>Products</label>
               <button
@@ -1586,7 +1518,6 @@ const AdminPromotions = () => {
               )}
             </div>
 
-            {/* Submit Button */}
             <div style={{ marginTop: '20px', display: 'flex', gap: '12px' }}>
               <button
                 type="submit"
@@ -1679,9 +1610,8 @@ const AdminPromotions = () => {
               ) : (
                 displayCampaigns.map((campaign) => {
                   const isExpanded = expandedRows.has(campaign.promotionName);
-                  const isEditingThisPromotion = editingPromotionName === campaign.promotionName;
+                  const isEditingThisPromotion = editMode && editingPromotion?.promotionName === campaign.promotionName;
                   
-                  // Calculate total discount amount for all products
                   const totalDiscountAmount = campaign.products?.reduce((sum, product) => {
                     const discount = product.originalPrice - product.promotionalPrice;
                     return sum + discount;
@@ -1689,54 +1619,143 @@ const AdminPromotions = () => {
                   
                   return (
                     <React.Fragment key={campaign.promotionName}>
-                      <tr style={{ cursor: 'pointer', backgroundColor: isEditingThisPromotion ? '#fff3cd' : 'transparent' }}>
+                      {/* Main Promotion Row */}
+                      <tr style={{ 
+                        cursor: 'pointer', 
+                        backgroundColor: isEditingThisPromotion ? '#fff3cd' : 'transparent' 
+                      }}>
                         <td 
                           style={{ ...styles.td, textAlign: 'center' }}
-                          onClick={() => toggleRowExpansion(campaign.promotionName)}
+                          onClick={() => !isEditingThisPromotion && toggleRowExpansion(campaign.promotionName)}
                         >
                           {isExpanded ? <FiChevronDown size={16} /> : <FiChevronRight size={16} />}
                         </td>
+                        
+                        {/* Promotion Name - Editable in edit mode */}
                         <td 
                           style={{ ...styles.td, ...styles.tdLeft }}
-                          onClick={() => toggleRowExpansion(campaign.promotionName)}
+                          onClick={() => !isEditingThisPromotion && toggleRowExpansion(campaign.promotionName)}
                         >
-                          {campaign.promotionName}
+                          {isEditingThisPromotion ? (
+                            <input
+                              type="text"
+                              value={commonEditFields.promotionName}
+                              onChange={(e) => handleCommonFieldChange('promotionName', e.target.value)}
+                              style={{
+                                width: '100%',
+                                padding: '4px 6px',
+                                fontSize: '12px',
+                                border: '1px solid #D4AF37',
+                                borderRadius: '4px',
+                                backgroundColor: 'white'
+                              }}
+                              onClick={(e) => e.stopPropagation()}
+                            />
+                          ) : (
+                            campaign.promotionName
+                          )}
                         </td>
+                        
+                        {/* Discount % - Editable in edit mode */}
                         <td 
                           style={styles.td}
-                          onClick={() => toggleRowExpansion(campaign.promotionName)}
+                          onClick={() => !isEditingThisPromotion && toggleRowExpansion(campaign.promotionName)}
                         >
-                          {campaign.discountPercentage}%
+                          {isEditingThisPromotion ? (
+                            <input
+                              type="number"
+                              value={commonEditFields.discountPercentage}
+                              onChange={(e) => handleCommonFieldChange('discountPercentage', e.target.value)}
+                              style={{
+                                width: '60px',
+                                padding: '4px 6px',
+                                fontSize: '12px',
+                                border: '1px solid #D4AF37',
+                                borderRadius: '4px',
+                                textAlign: 'center',
+                                backgroundColor: 'white'
+                              }}
+                              min="0"
+                              max="100"
+                              onClick={(e) => e.stopPropagation()}
+                            />
+                          ) : (
+                            `${campaign.discountPercentage}%`
+                          )}
                         </td>
+                        
+                        {/* Discount Amount - Not editable */}
                         <td 
                           style={styles.td}
-                          onClick={() => toggleRowExpansion(campaign.promotionName)}
+                          onClick={() => !isEditingThisPromotion && toggleRowExpansion(campaign.promotionName)}
                         >
                           <span style={{ color: '#c62828', fontWeight: '600' }}>
                             ₹{totalDiscountAmount.toFixed(2)}
                           </span>
                         </td>
+                        
+                        {/* Start Date - Editable in edit mode */}
                         <td 
                           style={styles.td}
-                          onClick={() => toggleRowExpansion(campaign.promotionName)}
+                          onClick={() => !isEditingThisPromotion && toggleRowExpansion(campaign.promotionName)}
                         >
-                          {new Date(campaign.startDate).toLocaleDateString()}
+                          {isEditingThisPromotion ? (
+                            <input
+                              type="date"
+                              value={commonEditFields.startDate}
+                              onChange={(e) => handleCommonFieldChange('startDate', e.target.value)}
+                              style={{
+                                width: '110px',
+                                padding: '4px 6px',
+                                fontSize: '11px',
+                                border: '1px solid #D4AF37',
+                                borderRadius: '4px',
+                                backgroundColor: 'white'
+                              }}
+                              onClick={(e) => e.stopPropagation()}
+                            />
+                          ) : (
+                            new Date(campaign.startDate).toLocaleDateString()
+                          )}
                         </td>
+                        
+                        {/* End Date - Editable in edit mode */}
                         <td 
                           style={styles.td}
-                          onClick={() => toggleRowExpansion(campaign.promotionName)}
+                          onClick={() => !isEditingThisPromotion && toggleRowExpansion(campaign.promotionName)}
                         >
-                          {new Date(campaign.endDate).toLocaleDateString()}
+                          {isEditingThisPromotion ? (
+                            <input
+                              type="date"
+                              value={commonEditFields.endDate}
+                              onChange={(e) => handleCommonFieldChange('endDate', e.target.value)}
+                              style={{
+                                width: '110px',
+                                padding: '4px 6px',
+                                fontSize: '11px',
+                                border: '1px solid #D4AF37',
+                                borderRadius: '4px',
+                                backgroundColor: 'white'
+                              }}
+                              onClick={(e) => e.stopPropagation()}
+                            />
+                          ) : (
+                            new Date(campaign.endDate).toLocaleDateString()
+                          )}
                         </td>
+                        
+                        {/* Products Count */}
                         <td 
                           style={styles.td}
-                          onClick={() => toggleRowExpansion(campaign.promotionName)}
+                          onClick={() => !isEditingThisPromotion && toggleRowExpansion(campaign.promotionName)}
                         >
                           {campaign.products?.length || 0}
                         </td>
+                        
+                        {/* Days Left */}
                         <td 
                           style={styles.td}
-                          onClick={() => toggleRowExpansion(campaign.promotionName)}
+                          onClick={() => !isEditingThisPromotion && toggleRowExpansion(campaign.promotionName)}
                         >
                           <span style={{ 
                             color: campaign.daysRemaining < 0 ? '#c62828' : campaign.daysRemaining <= 3 ? '#f57c00' : '#2e7d32',
@@ -1745,36 +1764,70 @@ const AdminPromotions = () => {
                             {campaign.daysRemaining < 0 ? 'Expired' : `${campaign.daysRemaining} days`}
                           </span>
                         </td>
-                        <td style={styles.td}>
-                          <span
-                            style={{
-                              ...styles.statusBadge,
-                              ...(campaign.isCurrentlyActive ? styles.statusActive : styles.statusInactive),
-                              cursor: 'pointer'
-                            }}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleTogglePromotionStatus(campaign);
-                            }}
-                            title="Click to toggle status"
-                          >
-                            {campaign.isCurrentlyActive ? 'Active' : 'Inactive'}
-                          </span>
-                        </td>
+                        
+                      <td style={styles.td}>
+  {isEditingThisPromotion ? (
+    <select
+      value={commonEditFields.status}
+      onChange={(e) => handleCommonFieldChange('status', parseInt(e.target.value))}
+      style={{
+        padding: '4px 8px',
+        borderRadius: '12px',
+        fontSize: '11px',
+        fontWeight: '600',
+        border: '1px solid #D4AF37',
+        backgroundColor: 'white',
+        cursor: 'pointer'
+      }}
+      onClick={(e) => e.stopPropagation()}
+    >
+      <option value={1}>Active</option>
+      <option value={0}>Inactive</option>
+    </select>
+  ) : (
+    <span
+      style={{
+        ...styles.statusBadge,
+        ...(campaign.isCurrentlyActive && campaign.masterIsActive ? styles.statusActive : styles.statusInactive),
+        cursor: 'pointer'
+      }}
+      onClick={(e) => {
+        e.stopPropagation();
+        handleTogglePromotionStatus(campaign);
+      }}
+      title="Click to toggle status"
+    >
+      {campaign.isCurrentlyActive && campaign.masterIsActive ? 'Active' : 'Inactive'}
+    </span>
+  )}
+</td>
+                        
+                        {/* Actions */}
                         <td style={styles.td}>
                           <div style={{ display: 'flex', gap: '6px', justifyContent: 'center' }}>
                             {isEditingThisPromotion ? (
-                              <button
-                                style={{ 
-                                  ...styles.actionButton, 
-                                  backgroundColor: '#ffcdd2',
-                                  color: '#c62828'
-                                }}
-                                onClick={handleCancelPromotionEdit}
-                                title="Cancel Edit"
-                              >
-                                <FiX />
-                              </button>
+                              <>
+                                <button
+                                  style={{ 
+                                    ...styles.actionButton, 
+                                    ...styles.saveButton
+                                  }}
+                                  onClick={handleSavePromotionChanges}
+                                  title="Save All Changes"
+                                >
+                                  <FiSave size={12} />
+                                </button>
+                                <button
+                                  style={{ 
+                                    ...styles.actionButton, 
+                                    ...styles.cancelButton
+                                  }}
+                                  onClick={handleCancelPromotionEdit}
+                                  title="Cancel"
+                                >
+                                  <FiX size={12} />
+                                </button>
+                              </>
                             ) : (
                               <>
                                 <button
@@ -1784,16 +1837,16 @@ const AdminPromotions = () => {
                                     color: '#f57c00'
                                   }}
                                   onClick={() => handleEditPromotion(campaign)}
-                                  title="Edit All Products"
+                                  title="Edit Promotion"
                                 >
-                                  <FiEdit />
+                                  <FiEdit size={12} />
                                 </button>
                                 <button
                                   style={{ ...styles.actionButton, ...styles.deleteButton }}
-                                  onClick={() => handleDeleteAllProducts(campaign.promotionName, campaign.products.map(p => p.id))}
+                                  onClick={() => handleDeleteAllProducts(campaign.promotionName, campaign.products.map(p => p.id), campaign.promotionId)}
                                   title="Delete Promotion"
                                 >
-                                  <FiTrash />
+                                  <FiTrash size={12} />
                                 </button>
                               </>
                             )}
@@ -1801,7 +1854,7 @@ const AdminPromotions = () => {
                         </td>
                       </tr>
                       
-                      {/* Expanded Product Details */}
+                      {/* Expanded Product Details - Only show when expanded */}
                       {isExpanded && campaign.products && campaign.products.length > 0 && (
                         <tr>
                           <td colSpan="10" style={{ padding: 0, border: 'none' }}>
@@ -1811,96 +1864,6 @@ const AdminPromotions = () => {
                               borderTop: '2px solid #e5e7eb',
                               borderBottom: '2px solid #e5e7eb'
                             }}>
-                              {/* Edit Form for Promotion Details */}
-                              {editingProductId && campaign.products.some(p => p.id === editingProductId) && (
-                                <div style={{
-                                  backgroundColor: '#fff3cd',
-                                  padding: '12px 15px',
-                                  borderRadius: '8px',
-                                  marginBottom: '15px',
-                                  border: '1px solid #ffc107'
-                                }}>
-                                  <div style={{ fontSize: '13px', fontWeight: '700', marginBottom: '10px', color: '#856404' }}>
-                                    Edit Promotion Details
-                                  </div>
-                                  <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', alignItems: 'flex-end' }}>
-                                    <div style={{ flex: '1 1 150px', minWidth: '120px' }}>
-                                      <label style={{ fontSize: '11px', fontWeight: '600', color: '#333', display: 'block', marginBottom: '4px' }}>
-                                        Promotion Name
-                                      </label>
-                                      <input
-                                        type="text"
-                                        value={editFormData.promotionName}
-                                        onChange={(e) => handleEditFormChange('promotionName', e.target.value)}
-                                        style={{
-                                          width: '100%',
-                                          padding: '6px 8px',
-                                          fontSize: '12px',
-                                          border: '1px solid #D4AF37',
-                                          borderRadius: '4px'
-                                        }}
-                                      />
-                                    </div>
-                                    <div style={{ flex: '0 0 100px' }}>
-                                      <label style={{ fontSize: '11px', fontWeight: '600', color: '#333', display: 'block', marginBottom: '4px' }}>
-                                        Discount (%)
-                                      </label>
-                                      <input
-                                        type="number"
-                                        value={editFormData.discountPercentage}
-                                        onChange={(e) => handleEditFormChange('discountPercentage', e.target.value)}
-                                        style={{
-                                          width: '100%',
-                                          padding: '6px 8px',
-                                          fontSize: '12px',
-                                          border: '1px solid #D4AF37',
-                                          borderRadius: '4px'
-                                        }}
-                                        min="0"
-                                        max="100"
-                                      />
-                                    </div>
-                                    <div style={{ flex: '0 0 130px' }}>
-                                      <label style={{ fontSize: '11px', fontWeight: '600', color: '#333', display: 'block', marginBottom: '4px' }}>
-                                        Start Date
-                                      </label>
-                                      <input
-                                        type="date"
-                                        value={editFormData.startDate}
-                                        onChange={(e) => handleEditFormChange('startDate', e.target.value)}
-                                        style={{
-                                          width: '100%',
-                                          padding: '6px 8px',
-                                          fontSize: '12px',
-                                          border: '1px solid #D4AF37',
-                                          borderRadius: '4px'
-                                        }}
-                                      />
-                                    </div>
-                                    <div style={{ flex: '0 0 130px' }}>
-                                      <label style={{ fontSize: '11px', fontWeight: '600', color: '#333', display: 'block', marginBottom: '4px' }}>
-                                        End Date
-                                      </label>
-                                      <input
-                                        type="date"
-                                        value={editFormData.endDate}
-                                        onChange={(e) => handleEditFormChange('endDate', e.target.value)}
-                                        style={{
-                                          width: '100%',
-                                          padding: '6px 8px',
-                                          fontSize: '12px',
-                                          border: '1px solid #D4AF37',
-                                          borderRadius: '4px'
-                                        }}
-                                      />
-                                    </div>
-                                  </div>
-                                  <div style={{ fontSize: '11px', color: '#856404', marginTop: '8px', fontStyle: 'italic' }}>
-                                    💡 Edit product prices and status in the table below, then click ✓ to save all changes.
-                                  </div>
-                                </div>
-                              )}
-                              
                               <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                                 <thead>
                                   <tr>
@@ -1975,17 +1938,37 @@ const AdminPromotions = () => {
                                 <tbody>
                                   {campaign.products.map((product) => {
                                     const isEditing = isEditingThisPromotion;
+                                    const isIndividualEditing = editingProductId === product.id;
+                                    
+                                    // For bulk edit mode
                                     const productEditData = bulkEditData[product.id] || {
                                       originalPrice: product.originalPrice.toString(),
                                       promotionalPrice: product.promotionalPrice.toString(),
-                                      status: product.isActive ? 1 : 0
+                                      discountPercentage: product.discountPercentage?.toString() || campaign.discountPercentage.toString(),
+                                      isActive: product.isActive,
+                                      _original: {
+                                        originalPrice: product.originalPrice,
+                                        isActive: product.isActive,
+                                        discountPercentage: product.discountPercentage || campaign.discountPercentage
+                                      }
                                     };
                                     
-                                    // Calculate discount amount for this product
-                                    const originalPrice = parseFloat(isEditing ? productEditData.originalPrice : product.originalPrice) || 0;
-                                    const promoPrice = parseFloat(isEditing ? productEditData.promotionalPrice : product.promotionalPrice) || 0;
+                                    const originalPrice = parseFloat(
+                                      isIndividualEditing ? productEditData.originalPrice : 
+                                      (isEditing ? productEditData.originalPrice : product.originalPrice)
+                                    ) || 0;
+                                    
+                                    const discountPercentage = parseFloat(
+                                      isIndividualEditing ? productEditData.discountPercentage :
+                                      (isEditing ? productEditData.discountPercentage : (product.discountPercentage || campaign.discountPercentage))
+                                    ) || 0;
+                                    
+                                    const promoPrice = parseFloat(
+                                      isIndividualEditing ? productEditData.promotionalPrice :
+                                      (isEditing ? productEditData.promotionalPrice : product.promotionalPrice)
+                                    ) || 0;
+                                    
                                     const discountAmount = originalPrice - promoPrice;
-                                    const discountPercentage = isEditing ? (parseFloat(commonEditFields.discountPercentage) || 0) : campaign.discountPercentage;
                                     
                                     return (
                                       <tr key={product.id} style={{ borderBottom: '1px solid #e5e7eb' }}>
@@ -2015,11 +1998,17 @@ const AdminPromotions = () => {
                                           fontSize: '12px',
                                           textAlign: 'center'
                                         }}>
-                                          {isEditing ? (
+                                          {(isEditing || isIndividualEditing) ? (
                                             <input
                                               type="number"
                                               value={productEditData.originalPrice}
-                                              onChange={(e) => handleBulkEditChange(product.id, 'originalPrice', e.target.value)}
+                                              onChange={(e) => {
+                                                if (isIndividualEditing) {
+                                                  handleProductEditChange('originalPrice', e.target.value);
+                                                } else {
+                                                  handleBulkEditChange(product.id, 'originalPrice', e.target.value);
+                                                }
+                                              }}
                                               style={{
                                                 width: '80px',
                                                 padding: '4px 6px',
@@ -2045,12 +2034,37 @@ const AdminPromotions = () => {
                                           fontSize: '12px',
                                           textAlign: 'center'
                                         }}>
-                                          <span style={{
-                                            color: '#f57c00',
-                                            fontWeight: '600'
-                                          }}>
-                                            {discountPercentage}%
-                                          </span>
+                                          {(isEditing || isIndividualEditing) ? (
+                                            <input
+                                              type="number"
+                                              value={productEditData.discountPercentage}
+                                              onChange={(e) => {
+                                                if (isIndividualEditing) {
+                                                  handleProductEditChange('discountPercentage', e.target.value);
+                                                } else {
+                                                  handleBulkEditChange(product.id, 'discountPercentage', e.target.value);
+                                                }
+                                              }}
+                                              style={{
+                                                width: '60px',
+                                                padding: '4px 6px',
+                                                fontSize: '11px',
+                                                border: '1px solid #D4AF37',
+                                                borderRadius: '4px',
+                                                textAlign: 'center'
+                                              }}
+                                              min="0"
+                                              max="100"
+                                              step="0.1"
+                                            />
+                                          ) : (
+                                            <span style={{
+                                              color: '#f57c00',
+                                              fontWeight: '600'
+                                            }}>
+                                              {product.discountPercentage || campaign.discountPercentage}%
+                                            </span>
+                                          )}
                                         </td>
                                         <td style={{ 
                                           padding: '8px',
@@ -2069,7 +2083,7 @@ const AdminPromotions = () => {
                                           fontSize: '12px',
                                           textAlign: 'center'
                                         }}>
-                                          {isEditing ? (
+                                          {(isEditing || isIndividualEditing) ? (
                                             <input
                                               type="number"
                                               value={productEditData.promotionalPrice}
@@ -2096,44 +2110,75 @@ const AdminPromotions = () => {
                                             </span>
                                           )}
                                         </td>
+                                      <td style={{ padding: '8px', textAlign: 'center' }}>
+  {(isEditing || isIndividualEditing) ? (
+    <select
+      value={productEditData.isActive ? 1 : 0}
+      onChange={(e) => {
+        if (isIndividualEditing) {
+          handleProductEditChange('isActive', parseInt(e.target.value) === 1);
+        } else {
+          handleBulkEditChange(product.id, 'isActive', parseInt(e.target.value));
+        }
+      }}
+      style={{
+        padding: '4px 8px',
+        fontSize: '11px',
+        border: '1px solid #D4AF37',
+        borderRadius: '4px',
+        fontWeight: '600'
+      }}
+    >
+      <option value={1}>Active</option>
+      <option value={0}>Inactive</option>
+    </select>
+  ) : (
+    <span
+      style={{
+        ...styles.statusBadge,
+        ...(product.isActive ? styles.statusActive : styles.statusInactive),
+        cursor: 'pointer'
+      }}
+      onClick={() => handleToggleProductStatus(product.id, product.isActive, campaign.promotionName)}
+    >
+      {product.isActive ? 'Active' : 'Inactive'}
+    </span>
+  )}
+</td>
                                         <td style={{ padding: '8px', textAlign: 'center' }}>
-                                          {isEditing ? (
-                                            <select
-                                              value={productEditData.status}
-                                              onChange={(e) => handleBulkEditChange(product.id, 'status', parseInt(e.target.value))}
-                                              style={{
-                                                padding: '4px 8px',
-                                                fontSize: '11px',
-                                                border: '1px solid #D4AF37',
-                                                borderRadius: '4px',
-                                                fontWeight: '600'
-                                              }}
-                                            >
-                                              <option value={1}>Active</option>
-                                              <option value={0}>Inactive</option>
-                                            </select>
-                                          ) : (
-                                            <span
-                                              style={{
-                                                ...styles.statusBadge,
-                                                ...(product.isActive ? styles.statusActive : styles.statusInactive),
-                                                cursor: 'pointer'
-                                              }}
-                                              onClick={() => handleToggleProductStatus(product.id, product.isActive, campaign.promotionName)}
-                                            >
-                                              {product.isActive ? 'Active' : 'Inactive'}
-                                            </span>
-                                          )}
-                                        </td>
-                                        <td style={{ padding: '8px', textAlign: 'center' }}>
-                                          {!isEditing && (
+                                          {!isEditingThisPromotion && !isIndividualEditing && (
                                             <div style={{ display: 'flex', gap: '6px', justifyContent: 'center' }}>
+                                              <button
+                                                style={{ ...styles.actionButton, backgroundColor: '#ffecb3', color: '#f57c00' }}
+                                                onClick={() => handleEditProduct(product, campaign)}
+                                                title="Edit Product"
+                                              >
+                                                <FiEdit size={12} />
+                                              </button>
                                               <button
                                                 style={{ ...styles.actionButton, ...styles.deleteButton }}
                                                 onClick={() => handleDeleteProduct(product.id, campaign.promotionName)}
                                                 title="Remove from Promotion"
                                               >
-                                                <FiTrash />
+                                                <FiTrash size={12} />
+                                              </button>
+                                            </div>
+                                          )}
+                                          {isIndividualEditing && (
+                                            <div style={{ display: 'flex', gap: '6px', justifyContent: 'center' }}>
+                                              <button
+                                                style={{ ...styles.actionButton, ...styles.saveButton }}
+                                                onClick={() => handleSaveProduct(product.id, campaign.promotionName)}
+                                                title="Save Changes"
+                                              >
+                                                <FiSave size={12} />
+                                              </button>
+                                              <button
+                                                style={{ ...styles.actionButton, ...styles.cancelButton }}
+                                                onClick={handleCancelProductEdit}
+                                                title="Cancel"
+                                              >
+                                                <FiX size={12} />
                                               </button>
                                             </div>
                                           )}
@@ -2159,7 +2204,6 @@ const AdminPromotions = () => {
       {/* Product Selector Modal */}
       {showProductSelector && (
         <div style={styles.modalOverlay} onClick={(e) => {
-          // Don't close if clicking on dropdown portal elements
           if (e.target === e.currentTarget) {
             setShowProductSelector(false);
           }
@@ -2175,7 +2219,6 @@ const AdminPromotions = () => {
               </button>
             </div>
 
-            {/* Search and Filter */}
             <div style={styles.filterRow}>
               <div style={styles.filterGroup}>
                 <label style={styles.filterLabel}>Search Products</label>
@@ -2345,7 +2388,6 @@ const AdminPromotions = () => {
               </div>
             </div>
 
-            {/* Product Grid */}
             <div style={styles.productGrid}>
               {filteredProducts.map(product => {
                 const isSelected = selectedProducts.find(p => p.id === product.id);
@@ -2418,7 +2460,6 @@ const AdminPromotions = () => {
             </div>
 
             <div style={{ padding: '20px 0' }}>
-              {/* Promotion Details */}
               <div style={{ marginBottom: '20px', padding: '15px', background: '#f0fdf4', borderRadius: '8px', border: '1px solid #86efac' }}>
                 <div style={{ fontSize: '14px', marginBottom: '8px' }}>
                   <strong style={{ color: '#166534' }}>Promotion Name:</strong> {successData.data.promotionName}
@@ -2434,14 +2475,13 @@ const AdminPromotions = () => {
                 </div>
               </div>
 
-              {/* Products List */}
               <div>
                 <h3 style={{ fontSize: '16px', fontWeight: '700', marginBottom: '12px', color: '#333' }}>
                   Products in Promotion:
                 </h3>
                 <div style={{ maxHeight: '300px', overflowY: 'auto', border: '1px solid #e5e7eb', borderRadius: '8px' }}>
                   {successData.data.products.map((product, index) => (
-                    <div key={product.promotionId} style={{
+                    <div key={product.promotionId || index} style={{
                       padding: '12px',
                       borderBottom: index < successData.data.products.length - 1 ? '1px solid #e5e7eb' : 'none',
                       background: index % 2 === 0 ? '#fff' : '#f9fafb'
