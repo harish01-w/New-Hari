@@ -57,7 +57,7 @@ const LoginPopup = ({ onClose, onLoginSuccess }) => {
         name: googleUserData.name,
         email: googleUserData.email
       }));
-      
+
       // Switch to Google OTP mode to ask for mobile number
       setMode('googleOtp');
     } catch (err) {
@@ -76,7 +76,7 @@ const LoginPopup = ({ onClose, onLoginSuccess }) => {
   // Handle signup - call AddCustomerVisit API
   const handleSignup = async (e) => {
     e.preventDefault();
-    
+
     setError('');
 
     if (!formData.name.trim()) {
@@ -96,10 +96,10 @@ const LoginPopup = ({ onClose, onLoginSuccess }) => {
     }
 
     setLoading(true);
-    
+
     try {
       const token = await localforage.getItem("jwtToken");
-      
+
       // Get current date and time
       const now = new Date();
       const loginDate = now.toISOString().split('T')[0]; // YYYY-MM-DD
@@ -121,15 +121,16 @@ const LoginPopup = ({ onClose, onLoginSuccess }) => {
         }
       );
 
-      if (response.data.statusCode === 201 || response.data.statusCode === 200) {
+      if (response.data.statusCode === 201 || response.data.statusCode === 200 || response.data.StatusCode === 201 || response.data.StatusCode === 200) {
         // Store visitId and customerId from response
-        const visitIdFromResponse = response.data.data?.id;
-        const customerIdFromResponse = response.data.data?.customerId;
-        
+        const responseData = response.data.data || response.data.Data;
+        const visitIdFromResponse = responseData?.id || responseData?.Id;
+        const customerIdFromResponse = responseData?.customerData?.id || responseData?.CustomerData?.Id || responseData?.customerId;
+
         if (visitIdFromResponse) {
           setVisitId(visitIdFromResponse);
         }
-        
+
         // Store customer data temporarily (including customerId for later use)
         await localforage.setItem('tempCustomerData', {
           name: formData.name,
@@ -137,8 +138,8 @@ const LoginPopup = ({ onClose, onLoginSuccess }) => {
           email: formData.email,
           visitId: visitIdFromResponse,
           customerId: customerIdFromResponse,
-          customerType: response.data.data?.customerType,
-          totalVisits: response.data.data?.totalVisits
+          customerType: responseData?.customerType,
+          totalVisits: responseData?.totalVisits
         });
         setMode('otp');
       } else {
@@ -167,7 +168,7 @@ const LoginPopup = ({ onClose, onLoginSuccess }) => {
 
     try {
       const token = await localforage.getItem("jwtToken");
-      
+
       // Get current date and time
       const now = new Date();
       const loginDate = now.toISOString().split('T')[0];
@@ -189,23 +190,24 @@ const LoginPopup = ({ onClose, onLoginSuccess }) => {
         }
       );
 
-      if (response.data.statusCode === 201 || response.data.statusCode === 200) {
+      if (response.data.statusCode === 201 || response.data.statusCode === 200 || response.data.StatusCode === 201 || response.data.StatusCode === 200) {
         // Store visitId and customerId from response
-        const visitIdFromResponse = response.data.data?.id;
-        const customerIdFromResponse = response.data.data?.customerId;
-        
+        const responseData = response.data.data || response.data.Data;
+        const visitIdFromResponse = responseData?.id || responseData?.Id;
+        const customerIdFromResponse = responseData?.customerData?.id || responseData?.CustomerData?.Id || responseData?.customerId;
+
         if (visitIdFromResponse) {
           setVisitId(visitIdFromResponse);
         }
-        
+
         await localforage.setItem('tempCustomerData', {
           name: formData.name,
           phoneNumber: formData.phoneNumber,
           email: formData.email,
           visitId: visitIdFromResponse,
           customerId: customerIdFromResponse,
-          customerType: response.data.data?.customerType,
-          totalVisits: response.data.data?.totalVisits
+          customerType: responseData?.customerType,
+          totalVisits: responseData?.totalVisits
         });
         setMode('otp');
       } else {
@@ -234,7 +236,7 @@ const LoginPopup = ({ onClose, onLoginSuccess }) => {
     try {
       // Retrieve temporary customer data
       const tempData = await localforage.getItem('tempCustomerData');
-      
+
       if (!tempData || !tempData.visitId) {
         setError('Session expired. Please start again.');
         setMode('signup');
@@ -256,26 +258,28 @@ const LoginPopup = ({ onClose, onLoginSuccess }) => {
         }
       );
 
-      if (response.data.statusCode === 200) {
+      if (response.data.statusCode === 200 || response.data.StatusCode === 200) {
         // Store authentication data in sessionStorage (clears when browser closes)
         if (response.data.token) {
           sessionStorage.setItem('customerToken', response.data.token);
+          localforage.setItem('jwtToken', response.data.token);
         } else {
           // If no token returned, create a verified flag
           sessionStorage.setItem('customerToken', 'customer-verified');
         }
-        
+
         // Store customerId - prioritize from tempData (from AddCustomerVisit response)
         const customerId = tempData.customerId || response.data.customerId || tempData.visitId;
         sessionStorage.setItem('customerId', customerId);
-        
+        localforage.setItem('customerId', customerId);
+
         // Store customer information in sessionStorage
         sessionStorage.setItem('customerName', tempData.name);
         sessionStorage.setItem('customerEmail', tempData.email);
         sessionStorage.setItem('customerPhone', tempData.phoneNumber);
         sessionStorage.setItem('visitId', tempData.visitId);
         sessionStorage.setItem('isVerified', 'true');
-        
+
         // Store additional customer data
         if (tempData.customerType) {
           sessionStorage.setItem('customerType', tempData.customerType);
@@ -283,14 +287,14 @@ const LoginPopup = ({ onClose, onLoginSuccess }) => {
         if (tempData.totalVisits) {
           sessionStorage.setItem('totalVisits', tempData.totalVisits);
         }
-        
+
         if (googleUser) {
           sessionStorage.setItem('googleUser', JSON.stringify(googleUser));
         }
-        
+
         // Clear temporary data
         await localforage.removeItem('tempCustomerData');
-        
+
         onLoginSuccess();
         onClose();
       } else {
@@ -314,12 +318,12 @@ const LoginPopup = ({ onClose, onLoginSuccess }) => {
     <GoogleOAuthProvider clientId={googleClientId}>
       <div style={styles.overlay} onClick={handleOverlayClick}>
         <div style={styles.popup} onClick={(e) => e.stopPropagation()}>
-          
+
           {/* SIGNUP MODE */}
           {mode === 'signup' && (
             <div style={styles.content}>
               <h2 style={styles.title}>Welcome to Hari Silks</h2>
-           
+
               {error && <div style={styles.error}>{error}</div>}
 
               <form onSubmit={handleSignup} style={styles.form}>

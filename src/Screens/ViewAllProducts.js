@@ -99,7 +99,10 @@ const KanchipuramPattuSarees = () => {
   // Function to fetch current wishlist
   const fetchWishlist = async () => {
     try {
-      const customerId = getCustomerIdFromSession();
+      let customerId = getCustomerIdFromSession();
+      if (!customerId) {
+        customerId = await localforage.getItem("customerId");
+      }
 
       if (!customerId) {
         setWishlist([]);
@@ -142,18 +145,21 @@ const KanchipuramPattuSarees = () => {
     try {
       setWishlistLoading(productId);
 
-      const customerId = getCustomerIdFromSession();
+      let customerId = getCustomerIdFromSession();
+      if (!customerId) {
+        customerId = await localforage.getItem("customerId");
+      }
 
       // If not logged in, add to local wishlist
       if (!customerId) {
         const localWishlist = JSON.parse(localStorage.getItem("localWishlist")) || [];
-        
-       
+
+
         if (!localWishlist.some(item => item.productId === productId)) {
           localWishlist.push({ productId });
           localStorage.setItem("localWishlist", JSON.stringify(localWishlist));
         }
-        
+
         showModal("success", "", "Added To Wishlist Successfully!");
         return;
       }
@@ -189,9 +195,6 @@ const KanchipuramPattuSarees = () => {
         ? "Please login to add items to wishlist"
         : error.response?.data?.message || "Failed to add to wishlist";
       showModal("error", "Oops!", msg);
-      if (error.response?.status === 401) {
-        setTimeout(() => navigate("/account"), 2000);
-      }
     } finally {
       setWishlistLoading(null);
     }
@@ -415,7 +418,8 @@ const KanchipuramPattuSarees = () => {
               discountAmount: discountAmount,
               image: firstImage,
               color: productColor, // Store color name
-              colorHex: colorMap[productColor] || '#cccccc' // Convert to hex
+              colorHex: colorMap[productColor] || '#cccccc', // Convert to hex
+              isSoldOut: item.stockQty === 0 || item.stockQty === null
             };
           });
 
@@ -453,7 +457,12 @@ const KanchipuramPattuSarees = () => {
         }
       } catch (err) {
         console.error("Failed to fetch products:", err);
-        setError("Unable to load products. Please try again.");
+        if (err.response?.status === 404) {
+          setAllProducts([]);
+          setError(null); // Don't show the full-page red error for 404
+        } else {
+          setError("Unable to load products. Please try again.");
+        }
       } finally {
         setLoading(false);
       }
@@ -466,20 +475,17 @@ const KanchipuramPattuSarees = () => {
 
   const handleAddToCart = async (product) => {
     try {
-      const customerId = getCustomerIdFromSession();
+      let customerId = getCustomerIdFromSession();
+      if (!customerId) {
+        customerId = await localforage.getItem("customerId");
+      }
+
       if (!customerId) {
         showModal("warning", "Login Required", "Please login to add items to cart");
-        setTimeout(() => {
-          navigate("/account");
-        }, 2000);
         return;
       }
 
       const token = await localforage.getItem("jwtToken");
-      if (!token) {
-        navigate("/account");
-        return;
-      }
 
       const cartData = {
         companyId: 1,
@@ -511,9 +517,6 @@ const KanchipuramPattuSarees = () => {
         : error.response?.data?.message || "Failed to add to cart";
 
       showModal("error", "Oops!", msg);
-      if (error.response?.status === 401) {
-        setTimeout(() => navigate("/account"), 2000);
-      }
     }
   };
 
@@ -904,7 +907,35 @@ const KanchipuramPattuSarees = () => {
             )}
 
             <div style={isMobile ? mobileProductGrid : productGrid}>
-              {paginatedProducts.map((product) => {
+              {paginatedProducts.length === 0 ? (
+                <div style={{
+                  gridColumn: '1 / -1',
+                  textAlign: 'center',
+                  padding: '4rem 2rem',
+                  backgroundColor: '#f9f9f9',
+                  borderRadius: '12px',
+                  border: '1px dashed #ccc'
+                }}>
+                  <div style={{ fontSize: '3rem', marginBottom: '1rem' }}>Saree</div>
+                  <h3 style={{ fontSize: '1.2rem', color: '#1a1a1a', marginBottom: '0.5rem' }}>No products found</h3>
+                  <p style={{ color: '#666', fontSize: '0.9rem' }}>We couldn't find any products in this category at the moment.</p>
+                  <button
+                    onClick={() => navigate('/')}
+                    style={{
+                      marginTop: '1.5rem',
+                      padding: '0.8rem 1.5rem',
+                      backgroundColor: '#1a1a1a',
+                      color: 'white',
+                      border: 'none',
+                      borderRadius: '4px',
+                      cursor: 'pointer',
+                      fontWeight: '600'
+                    }}
+                  >
+                    Back to Home
+                  </button>
+                </div>
+              ) : paginatedProducts.map((product) => {
                 const isInWishlist = isProductInWishlist(product.id);
                 const isHovered = hoveredCard === product.id;
 
@@ -934,10 +965,31 @@ const KanchipuramPattuSarees = () => {
                             userSelect: 'none'
                           }}
                         />
-                        {/* Watermark overlay */}
                         <div style={watermarkOverlay}>
                           <span style={watermarkText}>Hari Silks</span>
                         </div>
+                        {product.isSoldOut && (
+                          <div style={{
+                            position: 'absolute',
+                            top: '50%',
+                            left: '50%',
+                            transform: 'translate(-50%, -50%)',
+                            backgroundColor: 'rgba(231, 76, 60, 0.9)',
+                            color: 'white',
+                            padding: isMobile ? '6px 12px' : '8px 16px',
+                            borderRadius: '4px',
+                            fontWeight: 'bold',
+                            fontSize: isMobile ? '0.75rem' : '0.9rem',
+                            zIndex: 10,
+                            boxShadow: '0 4px 12px rgba(0,0,0,0.2)',
+                            pointerEvents: 'none',
+                            textTransform: 'uppercase',
+                            letterSpacing: '1px',
+                            whiteSpace: 'nowrap'
+                          }}>
+                            Sold Out
+                          </div>
+                        )}
 
                         {isInWishlist && !isHovered && (
                           <div style={isMobile ? mobileWishlistHeartIcon : wishlistHeartIcon}>
@@ -958,34 +1010,42 @@ const KanchipuramPattuSarees = () => {
                               <FiEye size={isMobile ? 14 : 16} />
                             </button>
                             <button
-                              style={isMobile ? mobileIconBtn : iconBtn}
+                              style={{
+                                ...(isMobile ? mobileIconBtn : iconBtn),
+                                opacity: product.isSoldOut ? 0.5 : 1,
+                                cursor: product.isSoldOut ? 'not-allowed' : 'pointer'
+                              }}
                               onClick={(e) => {
                                 e.preventDefault();
                                 e.stopPropagation();
+                                if (product.isSoldOut) return;
                                 handleAddToCart(product);
                               }}
+                              disabled={product.isSoldOut}
                             >
                               <FiShoppingBag size={isMobile ? 14 : 16} />
                             </button>
-                            <button
-                              style={{
-                                ...(isMobile ? mobileIconBtn : iconBtn),
-                                backgroundColor: isInWishlist ? '#e74c3c' : wishlistLoading === product.id ? '#F4D03F' : 'white',
-                                color: isInWishlist ? 'white' : 'inherit'
-                              }}
-                              onClick={(e) => handleWishlistClick(e, product.id)}
-                              disabled={wishlistLoading === product.id || isInWishlist}
-                            >
-                              {wishlistLoading === product.id ? (
-                                <div style={isMobile ? mobileLoadingSpinner : loadingSpinner}></div>
-                              ) : (
-                                <FiHeart
-                                  size={isMobile ? 14 : 16}
-                                  color={isInWishlist ? 'white' : 'inherit'}
-                                  fill={isInWishlist ? 'white' : 'none'}
-                                />
-                              )}
-                            </button>
+                            {!product.isSoldOut && (
+                              <button
+                                style={{
+                                  ...(isMobile ? mobileIconBtn : iconBtn),
+                                  backgroundColor: isInWishlist ? '#e74c3c' : wishlistLoading === product.id ? '#F4D03F' : 'white',
+                                  color: isInWishlist ? 'white' : 'inherit'
+                                }}
+                                onClick={(e) => handleWishlistClick(e, product.id)}
+                                disabled={wishlistLoading === product.id || isInWishlist}
+                              >
+                                {wishlistLoading === product.id ? (
+                                  <div style={isMobile ? mobileLoadingSpinner : loadingSpinner}></div>
+                                ) : (
+                                  <FiHeart
+                                    size={isMobile ? 14 : 16}
+                                    color={isInWishlist ? 'white' : 'inherit'}
+                                    fill={isInWishlist ? 'white' : 'none'}
+                                  />
+                                )}
+                              </button>
+                            )}
                           </div>
                         )}
                       </div>
@@ -1075,9 +1135,9 @@ const KanchipuramPattuSarees = () => {
                     onMouseEnter={() => !isMobile && setHoveredCartItem(item.id)}
                     onMouseLeave={() => !isMobile && setHoveredCartItem(null)}
                   >
-                    <img 
-                      src={item.image} 
-                      alt={item.name} 
+                    <img
+                      src={item.image}
+                      alt={item.name}
                       style={isMobile ? mobileCartItemImage : cartItemImage}
                       onContextMenu={(e) => e.preventDefault()}
                       draggable={false}
@@ -1320,7 +1380,7 @@ const loadingSpinner = {
 };
 
 const productInfo = {
-  padding: '0.8rem 0.8rem 1rem',
+  padding: '0.4rem 0.8rem 0.6rem',
   textAlign: 'center',
 };
 
@@ -1328,9 +1388,8 @@ const productName = {
   fontSize: '0.9rem',
   fontWeight: '600',
   color: '#1a1a1a',
-  margin: '0.3rem 0 0.4rem',
+  margin: '0.3rem 0 0',
   lineHeight: 1.3,
-  minHeight: '2.2rem',
   fontFamily: "'Playfair Display', serif",
 };
 
@@ -1606,7 +1665,7 @@ const mobileLoadingSpinner = {
 };
 
 const mobileProductInfo = {
-  padding: '0.8rem 0.6rem',
+  padding: '0.4rem 0.6rem',
   textAlign: 'center',
 };
 
@@ -1614,9 +1673,8 @@ const mobileProductName = {
   fontSize: '0.85rem',
   fontWeight: '600',
   color: '#1a1a1a',
-  margin: '0 0 0.4rem 0',
+  margin: '0 0 0 0',
   lineHeight: 1.3,
-  minHeight: '2.2rem',
   display: '-webkit-box',
   WebkitLineClamp: 2,
   WebkitBoxOrient: 'vertical',

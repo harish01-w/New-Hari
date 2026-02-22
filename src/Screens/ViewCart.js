@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import Header from './HeaderLayouts';
 import Footer from './FooterLayouts';
 import axios from "axios";
-import API_BASE_URL from "./apiConfig"; 
+import API_BASE_URL from "./apiConfig";
 import localforage from "localforage";
 
 const Checkout = () => {
@@ -60,7 +60,11 @@ const Checkout = () => {
 
   const fetchCartData = async () => {
     try {
-      const customerId = getCustomerIdFromSession();
+      let customerId = getCustomerIdFromSession();
+      if (!customerId) {
+        customerId = await localforage.getItem("customerId");
+      }
+
       if (!customerId) {
         setShowLoginModal(true);
         setLoading(false);
@@ -77,7 +81,7 @@ const Checkout = () => {
       );
       const transformedItems = response.data?.data?.map(item => {
         const hasDiscount = item.discountPrice && item.discountPrice < item.price;
-        const discountPercentage = hasDiscount 
+        const discountPercentage = hasDiscount
           ? Math.round(((item.price - item.discountPrice) / item.price) * 100)
           : 0;
         return {
@@ -96,7 +100,12 @@ const Checkout = () => {
       setError(null);
     } catch (err) {
       console.error("Failed to fetch cart:", err);
-      setError("Unable to load cart items. Please try again.");
+      if (err.response?.status === 404 || err.message?.includes("404")) {
+        setCartItems([]);
+        setError(null);
+      } else {
+        setError("Unable to load cart items. Please try again.");
+      }
     } finally {
       setLoading(false);
     }
@@ -106,7 +115,7 @@ const Checkout = () => {
     fetchCartData();
   }, []);
 
- 
+
   const updateQuantity = async (id, newQty) => {
     if (newQty < 1) {
       removeFromCart(id);
@@ -115,9 +124,12 @@ const Checkout = () => {
     try {
       setUpdatingItems(prev => new Set(prev).add(id));
       const token = await localforage.getItem("jwtToken");
-      const customerId = getCustomerIdFromSession();
+      let customerId = getCustomerIdFromSession();
+      if (!customerId) {
+        customerId = await localforage.getItem("customerId");
+      }
       const item = cartItems.find(i => i.id === id);
-      setCartItems(prev => 
+      setCartItems(prev =>
         prev.map(i => i.id === id ? { ...i, qty: newQty } : i)
       );
       const cartData = {
@@ -173,7 +185,7 @@ const Checkout = () => {
       ...prev,
       [name]: type === 'checkbox' ? checked : value
     }));
-    
+
     // Clear field-specific error when user starts typing
     if (fieldErrors[name]) {
       setFieldErrors(prev => ({
@@ -181,7 +193,7 @@ const Checkout = () => {
         [name]: null
       }));
     }
-    
+
     if (name === 'sameAsContact' && checked) {
       setCustomerInfo(prev => ({
         ...prev,
@@ -216,12 +228,12 @@ const Checkout = () => {
   // === VALIDATION ===
   const validateForm = () => {
     const requiredFields = [
-      'firstName', 'contactNumber', 'whatsappNumber', 
+      'firstName', 'contactNumber', 'whatsappNumber',
       'address', 'city', 'district', 'state', 'pinCode'
     ];
-    
+
     const newFieldErrors = {};
-    
+
     // Check required fields
     for (let field of requiredFields) {
       if (!customerInfo[field].trim()) {
@@ -229,36 +241,36 @@ const Checkout = () => {
         newFieldErrors[field] = `Please fill in ${fieldName}`;
       }
     }
-    
+
     // Contact number validation
     const contactNumberStr = customerInfo.contactNumber.toString().trim();
     if (contactNumberStr && !/^\d{10}$/.test(contactNumberStr)) {
       newFieldErrors.contactNumber = "Number must be exactly 10 digits.";
     }
-    
+
     // WhatsApp number validation
     const whatsappNumberStr = customerInfo.whatsappNumber.toString().trim();
     if (whatsappNumberStr && !/^\d{10}$/.test(whatsappNumberStr)) {
       newFieldErrors.whatsappNumber = "Number must be exactly 10 digits.";
     }
-    
+
     // PIN code validation
     const pinCodeStr = customerInfo.pinCode.toString().trim();
     if (pinCodeStr && !/^\d{6}$/.test(pinCodeStr)) {
       newFieldErrors.pinCode = "PIN code must be exactly 6 digits.";
     }
-    
+
     // Set field errors
     setFieldErrors(newFieldErrors);
-    
+
     // Check if there are any errors
     const hasErrors = Object.keys(newFieldErrors).length > 0;
-    
+
     if (!termsAccepted) {
       setShowErrorModal(true);
       return false;
     }
-    
+
     return !hasErrors;
   };
 
@@ -330,7 +342,7 @@ const Checkout = () => {
       setSubmitting(false);
     }
   };
-  
+
   // === RENDER LOGIN REQUIRED MODAL ===
   const renderLoginModal = () => {
     if (!showLoginModal) return null;
@@ -341,14 +353,14 @@ const Checkout = () => {
           <h3 style={isMobile ? styles.mobilePopupTitle : styles.popupTitle}>Login Required</h3>
           <p style={isMobile ? styles.mobilePopupMessage : styles.popupMessage}>Please login to access your cart</p>
           <div style={isMobile ? styles.mobilePopupButtons : styles.popupButtons}>
-            <button 
-              onClick={() => navigate("/account")} 
+            <button
+              onClick={() => navigate("/account")}
               style={isMobile ? styles.mobileLoginButton : styles.loginButton}
             >
               Login to Your Account
             </button>
-            <button 
-              onClick={() => setShowLoginModal(false)} 
+            <button
+              onClick={() => setShowLoginModal(false)}
               style={isMobile ? styles.mobileCancelButton : styles.cancelButton}
             >
               Cancel
@@ -358,7 +370,7 @@ const Checkout = () => {
       </div>
     );
   };
-  
+
   const clearCart = async () => {
     try {
       const token = await localforage.getItem("jwtToken");
@@ -620,25 +632,25 @@ const Checkout = () => {
             <span>Shipping</span>
             <span>FREE</span>
           </div>
-         <div style={styles.summaryRowTotal}>
-           <strong>Total Amount</strong> 
-           <strong style={{ color: '#D4AF37' }}>₹{getTotal().toLocaleString('en-IN')}</strong>
-            </div>
+          <div style={styles.summaryRowTotal}>
+            <strong>Total Amount</strong>
+            <strong style={{ color: '#D4AF37' }}>₹{getTotal().toLocaleString('en-IN')}</strong>
+          </div>
         </div>
         {/* Delivery Options */}
-         <div style={styles.deliverySection}>
-           <h3 style={styles.deliveryTitle}>Select Delivery Option</h3> 
-           <div style={styles.deliveryOptions}>
-             <div style={{ ...styles.deliveryOption, ...(customerInfo.deliveryOption === 'delivery' ? styles.deliveryOptionSelected : {}) }} 
-             onClick={() => handleDeliveryOptionChange('delivery')} >
-               <div style={styles.deliveryIcon}>🚚</div> 
-               <div style={styles.deliveryText}> <div style={styles.deliveryLabel}>Home Delivery</div> 
-               <div style={styles.deliveryDesc}>Get it delivered to your doorstep</div>
-                </div> <div style={styles.radioCircle}> {customerInfo.deliveryOption === 'delivery' && <div style={styles.radioInner} />}
-                 </div> </div> <div style={{ ...styles.deliveryOption, ...(customerInfo.deliveryOption === 'pickup' ? styles.deliveryOptionSelected : {}) }} onClick={() => handleDeliveryOptionChange('pickup')} > 
-                  <div style={styles.deliveryIcon}>🏪</div>
-                   <div style={styles.deliveryText}> <div style={styles.deliveryLabel}>Store Pickup</div> <div style={styles.deliveryDesc}>Pick up from our store</div> </div> <div style={styles.radioCircle}> {customerInfo.deliveryOption === 'pickup' && <div style={styles.radioInner} />} </div> </div> </div> </div> {/* Buttons with same width */} <div style={styles.summaryButtons}> <button onClick={() => setStep(2)} style={styles.checkoutBtn} disabled={cartItems.length === 0} > CHECKOUT </button> <button onClick={() => navigate('/')} style={styles.continueShoppingBtn} > ← Continue Shopping </button> </div>
-       
+        <div style={styles.deliverySection}>
+          <h3 style={styles.deliveryTitle}>Select Delivery Option</h3>
+          <div style={styles.deliveryOptions}>
+            <div style={{ ...styles.deliveryOption, ...(customerInfo.deliveryOption === 'delivery' ? styles.deliveryOptionSelected : {}) }}
+              onClick={() => handleDeliveryOptionChange('delivery')} >
+              <div style={styles.deliveryIcon}>🚚</div>
+              <div style={styles.deliveryText}> <div style={styles.deliveryLabel}>Home Delivery</div>
+                <div style={styles.deliveryDesc}>Get it delivered to your doorstep</div>
+              </div> <div style={styles.radioCircle}> {customerInfo.deliveryOption === 'delivery' && <div style={styles.radioInner} />}
+              </div> </div> <div style={{ ...styles.deliveryOption, ...(customerInfo.deliveryOption === 'pickup' ? styles.deliveryOptionSelected : {}) }} onClick={() => handleDeliveryOptionChange('pickup')} >
+              <div style={styles.deliveryIcon}>🏪</div>
+              <div style={styles.deliveryText}> <div style={styles.deliveryLabel}>Store Pickup</div> <div style={styles.deliveryDesc}>Pick up from our store</div> </div> <div style={styles.radioCircle}> {customerInfo.deliveryOption === 'pickup' && <div style={styles.radioInner} />} </div> </div> </div> </div> {/* Buttons with same width */} <div style={styles.summaryButtons}> <button onClick={() => setStep(2)} style={styles.checkoutBtn} disabled={cartItems.length === 0} > CHECKOUT </button> <button onClick={() => navigate('/')} style={styles.continueShoppingBtn} > ← Continue Shopping </button> </div>
+
       </div>
     </div>
   );
@@ -647,14 +659,14 @@ const Checkout = () => {
     <div style={styles.formContainer}>
       <div style={styles.formContent}>
         <h2 style={styles.formMainTitle}>Fill Your Details</h2>
-        
+
         {/* Display general error message */}
         {error && (
           <div style={styles.errorContainer}>
             <p style={styles.errorText}>{error}</p>
           </div>
         )}
-        
+
         <form onSubmit={handlePlaceOrder}>
           {/* Two-column layout: side-by-side on desktop, stacked on mobile */}
           <div style={{
@@ -881,22 +893,31 @@ const Checkout = () => {
               </div>
             </div>
           </div>
+          {/* Purchase Rules */}
+          <div style={styles.rulesContainer}>
+            <span style={styles.rulesTitle}>Important Purchase Rules:</span>
+            <span style={styles.ruleItem}>• <strong>Strict No-Return Policy:</strong> Saree returns/exchanges are not allowed once purchased.</span>
+            <span style={styles.ruleItem}>• <strong>Opening Video Mandatory:</strong> To claim for any manufacturing defects or damages, an unedited parcel opening video is mandatory.</span>
+            <span style={styles.ruleItem}>• <strong>24-Hour Notification:</strong> Any issues must be reported within 24 hours of delivery.</span>
+          </div>
           {/* Terms and Conditions */}
           <div style={styles.termsSection}>
-            <input 
-              type="checkbox" 
+            <input
+              type="checkbox"
               checked={termsAccepted}
               onChange={handleTermsCheckboxChange}
-              style={styles.checkbox} 
+              style={styles.checkbox}
             />
             <label style={styles.termsLabel}>
-              <strong>I have read and agree to the </strong>
-              <span 
+              <strong>I agree to the </strong>
+              <span
                 style={styles.termsLink}
                 onClick={() => setShowTermsModal(true)}
               >
-                Terms and Conditions *
+                Terms and Conditions
               </span>
+              <strong> and acknowledge that there is </strong>
+              <span style={styles.noReturnNotice}>NO RETURN/EXCHANGE option *</span>
             </label>
           </div>
           <div style={styles.formActions}>
@@ -1009,7 +1030,7 @@ const Checkout = () => {
     return (
       <div style={styles.modalOverlay}>
         <div style={styles.errorModalContent}>
-          
+
           {/* HEADER */}
           <div style={styles.errorModalHeader}>
             <span style={styles.headerTitle}>Warning!</span>
@@ -1022,7 +1043,7 @@ const Checkout = () => {
             <div style={styles.errorIcon}>✕</div>
 
             <p style={styles.errorMessage}>
-              Please accept the Terms and Conditions
+              Please accept the Terms and acknowledge the No-Return policy to proceed.
             </p>
 
           </div>
@@ -1045,7 +1066,7 @@ const Checkout = () => {
         <div style={styles.modalContent}>
           <div style={styles.modalHeader}>
             <h2 style={styles.modalTitle}>Terms and Conditions</h2>
-            <button 
+            <button
               onClick={() => setShowTermsModal(false)}
               style={styles.closeButton}
             >
@@ -1061,9 +1082,10 @@ const Checkout = () => {
             <h3>3. Orders and Payments</h3>
             <p>All orders are subject to availability and confirmation of payment. We reserve the right to cancel any order at any time. Payments are processed securely through our payment gateway partners.</p>
             <h3>4. Shipping and Delivery</h3>
-            <p>We aim to dispatch your order within 2-3 business days. Delivery times may vary based on your location. For silk sarees, we recommend choosing insured shipping for valuable items.</p>
-            <h3>5. Returns and Exchanges</h3>
-            <p>Due to the delicate nature of silk products and hygiene reasons, we accept returns only in case of manufacturing defects or damaged items received. Returns must be initiated within 7 days of delivery. The product must be in original condition with all tags intact.</p>
+            <p>We aim to dispatch your order within 2-3 business days. Delivery times may vary based on your location. For silk sarees, we recommend choosing insured shipping for valuable items. Standard delivery usually takes 5-7 business days across India.</p>
+            <h3>5. NO RETURNS & EXCHANGES POLICY</h3>
+            <p><strong>Strict Policy:</strong> Due to the exclusive and delicate nature of handwoven silk products, we maintain a strict <strong>NO RETURN and NO EXCHANGE</strong> policy. Once a product is sold, it cannot be returned or exchanged under any circumstances except for proven manufacturing defects.</p>
+            <p>In case of a manufacturing defect, you must provide opening video proof and notify us within 24 hours of delivery. The product must be in its original condition with all tags and packaging intact.</p>
             <h3>6. Care Instructions</h3>
             <p>Silk sarees require special care. We recommend dry cleaning only. Store in a cool, dry place away from direct sunlight. Use padded hangers for sarees and avoid folding for long periods to prevent creases.</p>
             <h3>7. Authenticity Guarantee</h3>
@@ -1644,6 +1666,33 @@ const styles = {
     fontSize: "13px",
     color: "#222",
     fontWeight: "600",
+  },
+  noReturnNotice: {
+    color: "#E74C3C",
+    fontWeight: "700",
+  },
+  rulesContainer: {
+    padding: "15px",
+    backgroundColor: "#fff5f5",
+    borderRadius: "8px",
+    border: "1px solid #feb2b2",
+    marginBottom: "15px",
+    width: '100%',
+    boxSizing: 'border-box',
+  },
+  rulesTitle: {
+    fontSize: "14px",
+    fontWeight: "700",
+    color: "#c53030",
+    marginBottom: "10px",
+    display: "block",
+  },
+  ruleItem: {
+    fontSize: "12px",
+    color: "#4a5568",
+    display: "block",
+    marginBottom: "5px",
+    lineHeight: "1.4",
   },
   formActions: {
     display: 'flex',

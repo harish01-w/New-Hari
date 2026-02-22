@@ -2,20 +2,83 @@ import React, { useState, useEffect } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import Header from './HeaderLayouts';
 import Footer from './FooterLayouts';
-import { FiEye, FiShoppingBag, FiHeart, FiTag } from 'react-icons/fi';
+import { FiEye, FiShoppingBag, FiHeart, FiTag, FiCheck } from 'react-icons/fi';
 import axios from "axios";
 import API_BASE_URL from "./apiConfig";
 import localforage from "localforage";
+import sareeLeft from '../assets/ourcollection1.jpeg';
+import sareeRight from '../assets/ourcollection2.jpeg';
 
 const Promotion = () => {
+  const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
   const [hoveredCard, setHoveredCard] = useState(null);
   const [promotionProducts, setPromotionProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [wishlist, setWishlist] = useState([]);
   const [wishlistLoading, setWishlistLoading] = useState(null);
-  
+  const [addToCartLoading, setAddToCartLoading] = useState(false);
+  const [modal, setModal] = useState({
+    show: false,
+    title: '',
+    message: '',
+    type: 'success',
+    autoClose: true,
+    duration: 3000
+  });
+
+  useEffect(() => {
+    const handleResize = () => setIsMobile(window.innerWidth < 768);
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
   const navigate = useNavigate();
+  const styles = getStyles(isMobile);
+
+  // Helper functions
+  const getCustomerIdFromSession = () => {
+    try {
+      const customerIdSession = sessionStorage.getItem("customerId");
+      return customerIdSession ? parseInt(customerIdSession, 10) : null;
+    } catch (error) {
+      console.error('Error getting customerId from session:', error);
+      return null;
+    }
+  };
+
+  const getCompanyId = () => 1;
+
+  const getAuthToken = () => {
+    return sessionStorage.getItem("customerToken");
+  };
+
+  const showModal = (title, message, type = 'success', autoClose = true, duration = 3000) => {
+    setModal({
+      show: true,
+      title: title,
+      message: message,
+      type: type,
+      autoClose: autoClose,
+      duration: duration
+    });
+    if (autoClose) {
+      setTimeout(() => {
+        hideModal();
+      }, duration);
+    }
+  };
+
+  const hideModal = () => {
+    setModal({
+      show: false,
+      title: '',
+      message: '',
+      type: 'success',
+      autoClose: true,
+      duration: 3000
+    });
+  };
 
   // Fetch promotion products
   useEffect(() => {
@@ -23,21 +86,21 @@ const Promotion = () => {
       try {
         setLoading(true);
         setError(null);
-        
+
         // Fetch products from GetWeeklyPromotions API
         const response = await axios.get(`${API_BASE_URL}api/Category/GetWeeklyPromotions`);
-        
+
         // Handle different response formats
         const statusCode = response.data?.statusCode || response.data?.StatusCode;
         const data = response.data?.data || response.data?.Data;
-        
+
         if (statusCode === 200 && data) {
           // Show all active promotions (don't filter by isCurrentlyActive)
           // This allows showing expired promotions too
-          const allPromotions = (Array.isArray(data) ? data : []).filter(promo => 
-            promo && promo.isActive // Only check if promotion is active in database
+          const allPromotions = (Array.isArray(data) ? data : []).filter(promo =>
+            promo && promo.masterIsActive !== false // Changed from promo.isActive to match API response
           );
-          
+
           // Transform the data to match the product card format
           const products = allPromotions
             .filter(promo => promo.productID && promo.productName) // Ensure required fields exist
@@ -56,7 +119,7 @@ const Promotion = () => {
               startDate: promo.startDate,
               endDate: promo.endDate
             }));
-          
+
           // Remove duplicates (same product might be in multiple promotions)
           const uniqueProducts = products.reduce((acc, current) => {
             const exists = acc.find(item => item.id === current.id);
@@ -65,7 +128,7 @@ const Promotion = () => {
             }
             return acc;
           }, []);
-          
+
           setPromotionProducts(uniqueProducts);
         } else if (statusCode === 500) {
           // Backend error - show empty state instead of error
@@ -76,7 +139,7 @@ const Promotion = () => {
         }
       } catch (err) {
         console.error('Error fetching promotion products:', err);
-        
+
         // If it's a 500 error or null data error, show empty state instead of error message
         if (err.response?.status === 500 || err.response?.data?.error?.includes('Null')) {
           console.warn('Backend error detected, showing empty state');
@@ -118,36 +181,82 @@ const Promotion = () => {
 
   // Toggle wishlist
   const toggleWishlist = async (product, e) => {
-    e.preventDefault();
-    e.stopPropagation();
+    if (e) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
 
-    const customerId = await localforage.getItem("customerId");
-    if (!customerId) {
-      alert('Please login to add items to wishlist');
-      navigate('/account');
+    if (!product || !product.id) {
+      showModal('Error', 'Product information is missing!', 'error');
       return;
     }
 
-    setWishlistLoading(product.id);
-
     try {
+      setWishlistLoading(product.id);
+
+      const customerIdSession = getCustomerIdFromSession();
+      const customerIdLocal = await localforage.getItem("customerId");
+      const customerId = customerIdSession || customerIdLocal;
+      const authToken = getAuthToken();
+
+      // If not logged in, just tell user
+      if (!customerId) {
+        showModal('Login Required', 'Please login to add items to your wishlist', 'error');
+        setTimeout(() => {
+          navigate("/account");
+        }, 2000);
+        return;
+      }
+
+      const companyId = getCompanyId();
+
       if (isInWishlist(product.id)) {
         // Remove from wishlist
-        await axios.delete(`${API_BASE_URL}api/Category/RemoveFromWishlist`, {
-          data: { customerId, productId: product.id }
+        await axios.post(`${API_BASE_URL}api/Category/DeleteWishlist`, {
+          customerId: parseInt(customerId),
+          productId: parseInt(product.id)
         });
         setWishlist(prev => prev.filter(item => item.productId !== product.id && item.id !== product.id));
+        showModal('Removed', 'Removed from Wishlist!', 'success');
       } else {
         // Add to wishlist
-        await axios.post(`${API_BASE_URL}api/Category/AddToWishlist`, {
-          customerId,
-          productId: product.id
-        });
-        setWishlist(prev => [...prev, { productId: product.id }]);
+        const wishlistData = {
+          companyId: companyId,
+          productId: parseInt(product.id),
+          customerIds: [parseInt(customerId)]
+        };
+
+        const response = await axios.post(
+          `${API_BASE_URL}api/Category/AddToWishlist`,
+          wishlistData,
+          {
+            headers: authToken ? {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${authToken}`
+            } : {
+              'Content-Type': 'application/json'
+            }
+          }
+        );
+
+        if (response.data.statusCode === 200 || response.data.success) {
+          setWishlist(prev => [...prev, { productId: product.id, id: product.id }]);
+          showModal('Added', 'Added To Wishlist Successfully!', 'success');
+        } else {
+          showModal('Error', response.data.message || 'Failed to add to wishlist', 'error');
+        }
       }
-    } catch (err) {
-      console.error('Error toggling wishlist:', err);
-      alert('Failed to update wishlist');
+
+    } catch (error) {
+      console.error('Error toggling wishlist:', error);
+      if (error.response?.status === 401) {
+        showModal('Login Required', 'Please login to add items to your wishlist', 'error');
+        setTimeout(() => {
+          navigate("/account");
+        }, 2000);
+      } else {
+        showModal('Error', 'Failed to update wishlist', 'error');
+      }
     } finally {
       setWishlistLoading(null);
     }
@@ -155,26 +264,70 @@ const Promotion = () => {
 
   // Add to cart
   const addToCart = async (product, e) => {
-    e.preventDefault();
-    e.stopPropagation();
+    if (e) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
 
-    const customerId = await localforage.getItem("customerId");
-    if (!customerId) {
-      alert('Please login to add items to cart');
-      navigate('/account');
+    if (!product || !product.id) {
+      showModal('Error', 'Product information is missing!', 'error');
       return;
     }
 
     try {
-      await axios.post(`${API_BASE_URL}api/Category/AddToCart`, {
-        customerId,
-        productId: product.id,
+      setAddToCartLoading(true);
+
+      const token = await localforage.getItem("jwtToken");
+      const customerIdSession = getCustomerIdFromSession();
+      const customerIdLocal = await localforage.getItem("customerId");
+      const customerId = customerIdSession || customerIdLocal;
+
+      if (!customerId) {
+        showModal('Login Required', 'Please login to add items to cart', 'error');
+        setTimeout(() => {
+          navigate("/account");
+        }, 2000);
+        return;
+      }
+
+      const cartData = {
+        companyId: 1,
+        productId: parseInt(product.id),
+        customerIds: [parseInt(customerId)],
         quantity: 1
-      });
-      alert('Product added to cart!');
-    } catch (err) {
-      console.error('Error adding to cart:', err);
-      alert('Failed to add to cart');
+      };
+
+      const response = await axios.post(
+        `${API_BASE_URL}api/Category/AddToCart`,
+        cartData,
+        {
+          headers: token ? {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          } : {
+            'Content-Type': 'application/json'
+          }
+        }
+      );
+
+      if (response.data.statusCode === 200 || response.data.success) {
+        showModal('Success', `Added ${product.prodName || 'Item'} to cart!`, 'success');
+      } else {
+        showModal('Error', 'Failed to add to cart', 'error');
+      }
+
+    } catch (error) {
+      console.error('Add to cart error:', error);
+      if (error.response?.status === 401) {
+        showModal('Login Required', 'Please login to add items to cart', 'error');
+        setTimeout(() => {
+          navigate("/account");
+        }, 2000);
+      } else {
+        showModal('Error', 'Failed to add to cart', 'error');
+      }
+    } finally {
+      setAddToCartLoading(false);
     }
   };
 
@@ -209,13 +362,45 @@ const Promotion = () => {
   return (
     <>
       <Header />
+
+      {/* Enhanced Modal Popup */}
+      {modal.show && (
+        <div style={styles.modalOverlay}>
+          <div style={styles.modal}>
+            <div style={styles.modalContent}>
+              {/* Success Icon for success modals */}
+              {modal.type === "success" && (
+                <div style={styles.successIcon}>
+                  <FiCheck size={25} />
+                </div>
+              )}
+
+              {/* Warning/Error Icon for other modals */}
+              {modal.type !== "success" && (
+                <div style={modal.type === "warning" ? styles.warningIcon : styles.errorIcon}>
+                  {modal.type === "warning" ? "⚠️" : "❌"}
+                </div>
+              )}
+
+              <h3 style={styles.modalTitle}>{modal.title}</h3>
+              <p style={styles.modalMessage}>{modal.message}</p>
+            </div>
+          </div>
+        </div>
+      )}
+
       <div style={styles.pageContainer}>
         {/* Hero Section */}
         <div style={styles.heroSection}>
+          <img src={sareeLeft} alt="Saree Bundle Left" style={styles.sideImageLeft} />
+          <img src={sareeRight} alt="Saree Bundle Right" style={styles.sideImageRight} />
           <div style={styles.heroOverlay}></div>
           <div style={styles.heroContent}>
             <div style={styles.heroIcon}>
-              <FiTag size={48} />
+              <FiTag size={32} />
+            </div>
+            <div style={styles.limitedOfferBadge}>
+              Limited Time Offer
             </div>
             <h1 style={styles.heroTitle}>Exclusive Promotions</h1>
             <p style={styles.heroSubtitle}>Discover our finest silk sarees at special prices</p>
@@ -225,14 +410,6 @@ const Promotion = () => {
 
         {/* Products Grid */}
         <div style={styles.container}>
-          <div style={styles.productsHeader}>
-            <h2 style={styles.sectionTitle}>
-              Limited Time Offers
-            </h2>
-            <p style={styles.productCount}>
-              {promotionProducts.length} {promotionProducts.length === 1 ? 'exclusive offer' : 'exclusive offers'} available
-            </p>
-          </div>
 
           {promotionProducts.length === 0 ? (
             <div style={styles.emptyState}>
@@ -258,31 +435,52 @@ const Promotion = () => {
                   <div style={{
                     ...styles.productCard,
                     transform: hoveredCard === product.id ? 'translateY(-5px)' : 'translateY(0)',
-                    boxShadow: hoveredCard === product.id 
-                      ? '0 8px 25px rgba(0,0,0,0.15)' 
+                    boxShadow: hoveredCard === product.id
+                      ? '0 8px 25px rgba(0,0,0,0.15)'
                       : '0 4px 15px rgba(0,0,0,0.06)'
                   }}>
                     {/* Product Image Container */}
                     <div style={styles.imageWrapper}>
-                      {/* Wishlist Heart Icon - Top Left */}
-                      <button
-                        style={{
-                          ...styles.wishlistHeartIcon,
-                          backgroundColor: isInWishlist(product.id) ? '#ef4444' : 'white',
-                          color: isInWishlist(product.id) ? 'white' : '#1a1a1a'
-                        }}
-                        onClick={(e) => {
-                          e.preventDefault();
-                          toggleWishlist(product, e);
-                        }}
-                        disabled={wishlistLoading === product.id}
-                        title={isInWishlist(product.id) ? 'Remove from Wishlist' : 'Add to Wishlist'}
-                      >
-                        <FiHeart 
-                          size={16} 
-                          fill={isInWishlist(product.id) ? 'white' : 'none'}
-                        />
-                      </button>
+                      {/* Watermark overlay */}
+                      <div style={{
+                        position: 'absolute',
+                        top: 0,
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        opacity: 0.1,
+                        pointerEvents: 'none',
+                        zIndex: 1,
+                      }}>
+                        <span style={{
+                          fontSize: '2rem',
+                          fontWeight: 'bold',
+                          color: '#000',
+                          transform: 'rotate(-45deg)',
+                          whiteSpace: 'nowrap'
+                        }}>Hari Silks</span>
+                      </div>
+
+                      {isInWishlist(product.id) && hoveredCard !== product.id && (
+                        <div style={{
+                          position: 'absolute',
+                          top: '10px',
+                          left: '10px',
+                          backgroundColor: 'transparent',
+                          borderRadius: '50%',
+                          width: '30px',
+                          height: '30px',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          zIndex: 2,
+                        }}>
+                          <FiHeart size={18} color="#e74c3c" fill="#e74c3c" />
+                        </div>
+                      )}
 
                       {/* Expired Badge - Top Right */}
                       {!product.isCurrentlyActive && product.daysRemaining < 0 && (
@@ -290,7 +488,7 @@ const Promotion = () => {
                           <span style={styles.expiredText}>EXPIRED</span>
                         </div>
                       )}
-                      
+
                       {/* Discount Badge - Top Right */}
                       {product.discount > 0 && product.isCurrentlyActive && (
                         <div style={styles.discountBadge}>
@@ -298,7 +496,7 @@ const Promotion = () => {
                           <span style={styles.discountLabel}>OFF</span>
                         </div>
                       )}
-                      
+
                       {/* Discount Badge for Expired (grayed out) */}
                       {product.discount > 0 && !product.isCurrentlyActive && (
                         <div style={styles.discountBadgeExpired}>
@@ -324,50 +522,121 @@ const Promotion = () => {
                             style={styles.iconBtn}
                             onClick={(e) => {
                               e.preventDefault();
+                              e.stopPropagation();
                               navigate(`/product/${product.id}`);
                             }}
                             title="View Product"
                           >
-                            <FiEye size={18} />
+                            <FiEye size={16} />
                           </button>
                           {product.price > 0 && (
                             <button
                               style={styles.iconBtn}
                               onClick={(e) => {
                                 e.preventDefault();
+                                e.stopPropagation();
                                 addToCart(product, e);
                               }}
                               title="Add to Cart"
                             >
-                              <FiShoppingBag size={18} />
+                              <FiShoppingBag size={16} />
                             </button>
                           )}
+                          <button
+                            style={{
+                              ...styles.iconBtn,
+                              backgroundColor: isInWishlist(product.id) ? '#e74c3c' : wishlistLoading === product.id ? '#F4D03F' : 'white',
+                              color: isInWishlist(product.id) ? 'white' : 'inherit'
+                            }}
+                            onClick={(e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              toggleWishlist(product, e);
+                            }}
+                            disabled={wishlistLoading === product.id || isInWishlist(product.id)}
+                            title={isInWishlist(product.id) ? 'In Wishlist' : 'Add to Wishlist'}
+                          >
+                            {wishlistLoading === product.id ? (
+                              <div style={{
+                                width: '16px', height: '16px', border: '2px solid transparent',
+                                borderTop: '2px solid #F4D03F', borderRadius: '50%', animation: 'spin 1s linear infinite'
+                              }}></div>
+                            ) : (
+                              <FiHeart
+                                size={16}
+                                color={isInWishlist(product.id) ? 'white' : 'inherit'}
+                                fill={isInWishlist(product.id) ? 'white' : 'none'}
+                              />
+                            )}
+                          </button>
                         </div>
                       )}
                     </div>
 
                     {/* Product Info */}
-                    <div style={styles.productInfo}>
-                      <h3 style={styles.productName}>{product.prodName}</h3>
-                      
+                    <div style={{
+                      padding: '0.4rem 0.8rem 0.6rem',
+                      textAlign: 'center',
+                      flexGrow: 1,
+                      display: 'flex',
+                      flexDirection: 'column',
+                      justifyContent: 'space-between'
+                    }}>
+                      <h4 style={{
+                        fontSize: '0.9rem',
+                        fontWeight: '600',
+                        color: '#1a1a1a',
+                        margin: '0.3rem 0 0',
+                        lineHeight: 1.3,
+                        fontFamily: "'Playfair Display', serif",
+                      }}>{product.prodName}</h4>
+
                       {product.price > 0 ? (
-                        <div style={styles.priceContainer}>
+                        <div style={{
+                          display: 'flex',
+                          justifyContent: 'center',
+                          alignItems: 'center',
+                          gap: '0.5rem',
+                          flexWrap: 'wrap',
+                        }}>
                           {product.discount > 0 ? (
                             <>
-                              <div style={styles.priceRow}>
-                                <span style={styles.originalPrice}>
-                                  ₹{product.price.toLocaleString('en-IN')}
-                                </span>
-                                <span style={styles.savingsText}>
-                                  Save ₹{(product.price - product.discountAmnt).toLocaleString('en-IN')}
-                                </span>
-                              </div>
-                              <span style={styles.discountedPrice}>
+                              <span style={{
+                                fontSize: '1rem',
+                                fontWeight: '800',
+                                color: '#00A166',
+                                textAlign: "center",
+                              }}>
                                 ₹{product.discountAmnt.toLocaleString('en-IN')}
                               </span>
+                              <span style={{
+                                fontSize: '0.85rem',
+                                color: '#888',
+                                textDecoration: 'line-through',
+                                textAlign: 'center',
+                              }}>
+                                ₹{product.price.toLocaleString('en-IN')}
+                              </span>
+                              <div style={{
+                                backgroundColor: '#E74C3C',
+                                color: 'white',
+                                padding: '2px 6px',
+                                borderRadius: '4px',
+                                fontSize: '0.75rem',
+                                fontWeight: '700',
+                                marginLeft: '8px',
+                                display: 'inline-block',
+                              }}>
+                                {product.discount}% OFF
+                              </div>
                             </>
                           ) : (
-                            <span style={styles.price}>
+                            <span style={{
+                              fontSize: '1rem',
+                              fontWeight: '800',
+                              color: '#00A166',
+                              textAlign: "center",
+                            }}>
                               ₹{product.price.toLocaleString('en-IN')}
                             </span>
                           )}
@@ -389,7 +658,80 @@ const Promotion = () => {
 };
 
 // Styles - Premium Hari Silks Theme
-const styles = {
+const getStyles = (isMobile) => ({
+  modalOverlay: {
+    position: "fixed",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: "rgba(0,0,0,0.5)",
+    zIndex: 9999,
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    backdropFilter: "blur(2px)"
+  },
+  modal: {
+    backgroundColor: "#fff",
+    borderRadius: "12px",
+    textAlign: "center",
+    boxShadow: "0 10px 30px rgba(0,0,0,0.15)",
+    maxWidth: "320px",
+    width: "85%",
+    animation: "fadeIn 0.3s ease-out",
+    overflow: "hidden"
+  },
+  modalContent: {
+    padding: "25px 20px",
+  },
+  successIcon: {
+    width: "40px",
+    height: "40px",
+    borderRadius: "50%",
+    backgroundColor: "#4CAF50",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    margin: "0 auto 15px",
+    color: "white",
+  },
+  warningIcon: {
+    width: "60px",
+    height: "60px",
+    borderRadius: "50%",
+    backgroundColor: "#FF9800",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    margin: "0 auto 15px",
+    fontSize: "24px",
+  },
+  errorIcon: {
+    width: "60px",
+    height: "60px",
+    borderRadius: "50%",
+    backgroundColor: "#F44336",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    margin: "0 auto 15px",
+    fontSize: "24px",
+  },
+  modalTitle: {
+    fontSize: "18px",
+    fontWeight: "700",
+    color: "#2c2c2c",
+    margin: "0 0 12px",
+    lineHeight: "1.3",
+    fontFamily: "'Playfair Display', serif",
+  },
+  modalMessage: {
+    fontSize: "14px",
+    color: "#555",
+    marginBottom: "20px",
+    lineHeight: "1.4"
+  },
   pageContainer: {
     minHeight: '100vh',
     backgroundColor: '#fdfbf7',
@@ -397,12 +739,45 @@ const styles = {
   },
   heroSection: {
     position: 'relative',
-    background: 'linear-gradient(135deg, #1a1a1a 0%, #2d2d2d 50%, #1a1a1a 100%)',
-    padding: '5rem 2rem',
+    background: 'linear-gradient(135deg, #1a1a1a 0%, #2d2d2d 100%)',
+    padding: '2.5rem 1rem',
     textAlign: 'center',
     color: '#fff',
-    marginBottom: '3rem',
-    overflow: 'hidden'
+    marginBottom: '2rem',
+    overflow: 'hidden',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: '220px',
+    borderBottom: '3px solid #D4AF37'
+  },
+  sideImageLeft: {
+    position: 'absolute',
+    left: isMobile ? '-80px' : '-40px',
+    top: '50%',
+    transform: 'translateY(-50%) rotate(-5deg)',
+    height: isMobile ? '140px' : '180px',
+    width: isMobile ? '180px' : '260px',
+    objectFit: 'cover',
+    borderRadius: '10px',
+    opacity: 0.6,
+    boxShadow: '0 10px 30px rgba(0,0,0,0.5)',
+    zIndex: 0,
+    pointerEvents: 'none'
+  },
+  sideImageRight: {
+    position: 'absolute',
+    right: isMobile ? '-80px' : '-40px',
+    top: '50%',
+    transform: 'translateY(-50%) rotate(5deg)',
+    height: isMobile ? '140px' : '180px',
+    width: isMobile ? '180px' : '260px',
+    objectFit: 'cover',
+    borderRadius: '10px',
+    opacity: 0.6,
+    boxShadow: '0 10px 30px rgba(0,0,0,0.5)',
+    zIndex: 0,
+    pointerEvents: 'none'
   },
   heroOverlay: {
     position: 'absolute',
@@ -410,7 +785,7 @@ const styles = {
     left: 0,
     right: 0,
     bottom: 0,
-    background: 'radial-gradient(circle at 50% 50%, rgba(212, 175, 55, 0.1) 0%, transparent 70%)',
+    background: 'radial-gradient(circle at 50% 50%, rgba(212, 175, 55, 0.05) 0%, transparent 70%)',
     pointerEvents: 'none'
   },
   heroContent: {
@@ -423,35 +798,49 @@ const styles = {
     display: 'inline-flex',
     alignItems: 'center',
     justifyContent: 'center',
-    width: '100px',
-    height: '100px',
+    width: '45px',
+    height: '45px',
     borderRadius: '50%',
     background: 'linear-gradient(135deg, #D4AF37 0%, #f4d03f 100%)',
     color: '#1a1a1a',
-    marginBottom: '1.5rem',
-    boxShadow: '0 8px 24px rgba(212, 175, 55, 0.4)',
+    marginBottom: '0.8rem',
+    boxShadow: '0 8px 18px rgba(212, 175, 55, 0.4)',
     animation: 'pulse 2s ease-in-out infinite'
   },
   heroTitle: {
-    fontSize: '3.5rem',
+    fontSize: '2.5rem',
     fontWeight: '700',
-    margin: '0 0 1rem',
+    margin: '0 0 0.5rem',
     fontFamily: "'Playfair Display', serif",
-    textShadow: '0 2px 8px rgba(0,0,0,0.3)',
-    letterSpacing: '2px',
+    textShadow: '0 4px 15px rgba(0,0,0,0.8)',
+    letterSpacing: '1.5px',
     background: 'linear-gradient(135deg, #fff 0%, #D4AF37 100%)',
     WebkitBackgroundClip: 'text',
     WebkitTextFillColor: 'transparent',
     backgroundClip: 'text'
   },
   heroSubtitle: {
-    fontSize: '1.3rem',
-    opacity: 0.9,
-    fontWeight: '400',
+    fontSize: '1.1rem',
+    opacity: 1,
+    fontWeight: '500',
     fontFamily: "'Lora', serif",
-    color: '#e0e0e0',
-    marginBottom: '2rem',
-    letterSpacing: '0.5px'
+    color: '#ffffff',
+    marginBottom: '1.2rem',
+    letterSpacing: '0.5px',
+    textShadow: '0 2px 10px rgba(0,0,0,0.8)'
+  },
+  limitedOfferBadge: {
+    display: 'inline-block',
+    padding: '4px 12px',
+    background: 'rgba(212, 175, 55, 0.2)',
+    border: '1px solid #D4AF37',
+    borderRadius: '20px',
+    color: '#D4AF37',
+    fontSize: '0.75rem',
+    fontWeight: '700',
+    textTransform: 'uppercase',
+    letterSpacing: '1.5px',
+    marginBottom: '10px'
   },
   heroDivider: {
     width: '100px',
@@ -471,7 +860,7 @@ const styles = {
     borderBottom: '2px solid rgba(212, 175, 55, 0.2)'
   },
   sectionTitle: {
-    fontSize: '2.5rem',
+    fontSize: '1.8rem',
     fontWeight: '700',
     color: '#1a1a1a',
     margin: '0 0 0.75rem',
@@ -484,7 +873,7 @@ const styles = {
     marginRight: '0.5rem'
   },
   productCount: {
-    fontSize: '1.1rem',
+    fontSize: '0.9rem',
     color: '#666',
     margin: 0,
     fontFamily: "'Lora', serif",
@@ -566,7 +955,7 @@ const styles = {
     color: '#1a1a1a'
   },
   productInfo: {
-    padding: '0.8rem 0.8rem 1rem',
+    padding: '0.2rem 0.8rem 0.4rem',
     textAlign: 'center',
     flexGrow: 1,
     display: 'flex',
@@ -577,9 +966,8 @@ const styles = {
     fontSize: '0.9rem',
     fontWeight: '600',
     color: '#1a1a1a',
-    margin: '0.3rem 0 0.4rem',
+    margin: '0.3rem 0 0',
     lineHeight: 1.3,
-    minHeight: '2.2rem',
     fontFamily: "'Playfair Display', serif",
     display: '-webkit-box',
     WebkitLineClamp: 2,
@@ -697,7 +1085,8 @@ const styles = {
     fontSize: '1.1rem',
     color: '#666',
     fontStyle: 'italic',
-    fontFamily: "'Lora', serif"
+    fontFamily: "'Lora', serif",
+    margin: 0
   },
   emptyState: {
     textAlign: 'center',
@@ -767,7 +1156,7 @@ const styles = {
     color: '#ef4444',
     fontFamily: "'Lora', serif"
   }
-};
+});
 
 // Add CSS animations
 if (typeof document !== 'undefined') {

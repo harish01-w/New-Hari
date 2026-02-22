@@ -1,17 +1,17 @@
 import React, { useState, useEffect, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { 
-  FiMenu, 
-  FiX, 
-  FiShoppingBag, 
-  FiSearch, 
-  FiUser, 
-  FiHeart, 
-  FiChevronRight, 
-  FiMoreVertical, 
+import {
+  FiMenu,
+  FiX,
+  FiShoppingBag,
+  FiSearch,
+  FiUser,
+  FiHeart,
+  FiChevronRight,
+  FiMoreVertical,
   FiExternalLink,
   FiLock,
-  FiDatabase,FiBox,FiSquare
+  FiDatabase, FiBox, FiSquare
 } from "react-icons/fi";
 import localforage from "localforage";
 import harisilkLogo from "../assets/Harisilklogo.png";
@@ -495,17 +495,17 @@ const Header = () => {
   // Fetch categories with subcategories from API - called when dropdown opens
   const fetchCategories = async () => {
     if (categoriesFetched) return; // Don't fetch if already fetched
-    
+
     try {
       const response = await fetch(`${API_BASE_URL}api/Category/GetCategoriesWithSubCategories`);
       if (response.ok) {
         const data = await response.json();
         console.log('API Response:', data); // Debug log
-        
+
         // Handle both lowercase and uppercase property names
         const statusCode = data.statusCode || data.StatusCode;
         const responseData = data.data || data.Data;
-        
+
         if (statusCode === 200 && Array.isArray(responseData)) {
           console.log('Categories with subcategories fetched:', responseData);
           setCategories(responseData);
@@ -521,17 +521,17 @@ const Header = () => {
   const fetchCartCount = async () => {
     try {
       const customerId = await localforage.getItem("customerId");
-      
+
       if (!customerId) {
         setCartCount(0);
         return;
       }
 
       const response = await fetch(`${API_BASE_URL}api/Category/GetCustomerCartDetails?customerId=${customerId}`);
-      
+
       if (response.ok) {
         const data = await response.json();
-        
+
         if (data.statusCode === 200) {
           setCartCount(data.productCount || 0);
         } else {
@@ -550,23 +550,26 @@ const Header = () => {
   const checkAuth = async () => {
     try {
       const token = await localforage.getItem("jwtToken");
-      return !!token;
+      const customerIdLocal = await localforage.getItem("customerId");
+      const customerIdSession = sessionStorage.getItem("customerId");
+      return !!token || !!customerIdLocal || !!customerIdSession;
     } catch (error) {
       console.error('Error checking auth:', error);
-      return false;
+      // Fallback check for session storage just in case localforage fails
+      return !!sessionStorage.getItem("customerId");
     }
   };
 
   // Authentication requirement function
   const requireAuth = async (message) => {
     const isAuthenticated = await checkAuth();
-    
+
     if (!isAuthenticated) {
       setPopupMessage(message);
       setShowLoginPopup(true);
       return false;
     }
-    
+
     return true;
   };
 
@@ -582,13 +585,13 @@ const Header = () => {
   const handleCartClick = async (e) => {
     e.preventDefault();
     console.log('Cart clicked, checking auth...');
-    
+
     const authSuccess = await requireAuth("Please login to access your cart");
     if (!authSuccess) {
       console.log('Auth failed, not navigating to cart');
       return;
     }
-    
+
     console.log('Auth passed, navigating to cart');
     navigate('/ViewCart');
     closeMobileMenu();
@@ -598,7 +601,7 @@ const Header = () => {
   const handleAccountClick = async (e) => {
     e.preventDefault();
     console.log('Account icon clicked');
-    
+
     const authSuccess = await checkAuth();
     if (authSuccess) {
       navigate('/account');
@@ -682,7 +685,7 @@ const Header = () => {
     e.stopPropagation();
     const newState = !isKanchipuramOpen;
     setIsKanchipuramOpen(newState);
-    
+
     // Fetch categories when opening the dropdown
     if (newState) {
       fetchCategories();
@@ -713,9 +716,9 @@ const Header = () => {
   // Fetch cart count on component mount and when authentication state might change
   useEffect(() => {
     fetchCartCount();
-    
+
     const interval = setInterval(fetchCartCount, 30000);
-    
+
     return () => clearInterval(interval);
   }, []);
 
@@ -729,14 +732,14 @@ const Header = () => {
               <h3 style={popupTitle}>Login Required</h3>
               <p style={popupMessageStyle}>{popupMessage}</p>
               <div style={popupButtons}>
-                <button 
-                  style={loginButton} 
+                <button
+                  style={loginButton}
                   onClick={handleLogin}
                 >
                   Login to Your Account
                 </button>
-                <button 
-                  style={cancelButton} 
+                <button
+                  style={cancelButton}
                   onClick={handleCancel}
                 >
                   Cancel
@@ -763,10 +766,10 @@ const Header = () => {
       <div style={logoContainerStyle}>
         <Link to="/" style={brandLinkStyle} onClick={closeMobileMenu}>
           <div style={logoWrapper}>
-            <img 
-              src={harisilkLogo} 
-              alt="HARI SILKS Logo" 
-              style={logoImage} 
+            <img
+              src={harisilkLogo}
+              alt="HARI SILKS Logo"
+              style={logoImage}
             />
             <div>
               <h1 style={brandTitleStyle}>HARI</h1>
@@ -774,7 +777,7 @@ const Header = () => {
             </div>
           </div>
         </Link>
-        
+
         {/* Mobile Login Button with Dropdown - Visible only on mobile */}
         <div className="mobile-login-container">
           <div className="mobile-login-dropdown">
@@ -784,17 +787,17 @@ const Header = () => {
             >
               {isLoggedIn ? 'LOGIN' : 'LOGIN'}
             </button>
-            
+
             {isMobileLoginOpen && (
               <div className="mobile-login-dropdown-menu">
-                <button 
+                <button
                   className="mobile-login-dropdown-item"
                   onClick={handleAdminLogin}
                 >
                   <FiLock className="mobile-login-dropdown-icon admin-icon" />
                   Admin Login
                 </button>
-                <button 
+                <button
                   className="mobile-login-dropdown-item"
                   onClick={handleERPLogin}
                 >
@@ -814,25 +817,25 @@ const Header = () => {
           <FiSearch size={15} />
           <span className="mobile-icon-label">Search</span>
         </Link>
-        <a 
-          href="/account" 
-          className="mobile-icon-item" 
+        <a
+          href="/account"
+          className="mobile-icon-item"
           onClick={handleAccountClick}
         >
           <FiUser size={15} />
           <span className="mobile-icon-label">Account</span>
         </a>
-        <a 
-          href="/wishlist" 
-          className="mobile-icon-item" 
+        <a
+          href="/wishlist"
+          className="mobile-icon-item"
           onClick={handleWishlistClick}
         >
           <FiHeart size={15} />
           <span className="mobile-icon-label">Wishlist</span>
         </a>
-        <a 
-          href="/ViewCart" 
-          className="mobile-icon-item" 
+        <a
+          href="/ViewCart"
+          className="mobile-icon-item"
           onClick={handleCartClick}
         >
           <FiShoppingBag size={15} />
@@ -844,387 +847,385 @@ const Header = () => {
       {/* Navigation */}
       <nav className={`nav ${isMobileMenuOpen ? 'nav-open' : ''}`} style={navStyle}>
         <ul style={navListStyle}>
-          {(window.innerWidth > 768 || !isKanchipuramOpen) && (
-            <>
-              <li>
-                <button
-                  style={navItemButtonStyle}
-                  onClick={() => {
-                    closeMobileMenu();
-                    navigate('/');
-                  }}
-                >
-                  HOME
-                </button>
-              </li>
 
-              <li>
-                <button
-                  style={navItemButtonStyle}
-                  onClick={() => {
-                    closeMobileMenu();
-                    navigate('/ViewAllProducts?categoryId=22');
-                  }}
-                >
-                  ALL COLLECTION
-                </button>
-              </li>
+          <li>
+            <button
+              style={navItemButtonStyle}
+              onClick={() => {
+                closeMobileMenu();
+                navigate('/');
+              }}
+            >
+              HOME
+            </button>
+          </li>
 
-              <li>
-                <button
-                  style={navItemButtonStyle}
-                  onClick={() => {
-                    closeMobileMenu();
-                    navigate('/ViewAllProducts?categoryId=21');
-                  }}
-                >
-                  NEW ARRIVALS
-                </button>
-              </li>
+          <li>
+            <button
+              style={navItemButtonStyle}
+              onClick={() => {
+                closeMobileMenu();
+                navigate('/ViewAllProducts?categoryId=22');
+              }}
+            >
+              ALL COLLECTION
+            </button>
+          </li>
 
-              <li>
-                <button
-                  style={navItemButtonStyle}
-                  onClick={() => {
-                    closeMobileMenu();
-                    navigate('/Promotion');
+          <li>
+            <button
+              style={navItemButtonStyle}
+              onClick={() => {
+                closeMobileMenu();
+                navigate('/ViewAllProducts?categoryId=21');
+              }}
+            >
+              NEW ARRIVALS
+            </button>
+          </li>
+
+          <li>
+            <button
+              style={navItemButtonStyle}
+              onClick={() => {
+                closeMobileMenu();
+                navigate('/Promotion');
+              }}
+            >
+              PROMOTIONS
+            </button>
+          </li>
+          {/* Kanchipuram Silk Dropdown */}
+          <li
+            className={`kanchipuram-dropdown ${isKanchipuramOpen ? 'active' : ''}`}
+            style={dropdownContainer}
+            onMouseEnter={() => {
+              if (window.innerWidth > 768) {
+                setIsKanchipuramOpen(true);
+                fetchCategories();
+              }
+            }}
+            onMouseLeave={() => {
+              if (window.innerWidth > 768) {
+                setIsKanchipuramOpen(false);
+              }
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <button
+                style={{
+                  ...dropdownButton,
+                  flex: 1,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between'
+                }}
+                onClick={handleKanchipuramToggle}
+              >
+                <span>KANCHIPURAM SILK</span>
+                <FiChevronRight
+                  size={12}
+                  style={{
+                    fontWeight: "bold",
+                    transform: isKanchipuramOpen ? 'rotate(90deg)' : 'rotate(0deg)',
+                    transition: 'transform 0.3s ease'
                   }}
-                >
-                  PROMOTIONS
-                </button>
-              </li>
-             {/* Kanchipuram Silk Dropdown */}
-<li
-  className={`kanchipuram-dropdown ${isKanchipuramOpen ? 'active' : ''}`}
-  style={dropdownContainer}
-  onMouseEnter={() => {
-    if (window.innerWidth > 768) {
-      setIsKanchipuramOpen(true);
-      fetchCategories();
-    }
-  }}
-  onMouseLeave={() => {
-    if (window.innerWidth > 768) {
-      setIsKanchipuramOpen(false);
-    }
-  }}
->
-  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-    <button
-      style={{
-        ...dropdownButton,
-        flex: 1,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between'
-      }}
-      onClick={handleKanchipuramToggle}
-    >
-      <span>KANCHIPURAM SILK</span>
-      <FiChevronRight 
-        size={12} 
-        style={{
-          fontWeight: "bold",
-          transform: isKanchipuramOpen ? 'rotate(90deg)' : 'rotate(0deg)',
-          transition: 'transform 0.3s ease'
-        }} 
-      />
-    </button>
-  </div>
-  {isKanchipuramOpen && (
-    <div style={{
-      ...compactDropdown,
-      overflow: 'visible', 
-    }}  className="compact-dropdown">
-      <div className="kanchipuram-dropdown-content"style={{
-        ...kanchipuramDropdownContent,
-        overflow: 'visible', 
-      }}>
-        <ul style={compactList}>
-      <li style={{ marginBottom: '0.8rem' }}>
-  <Link 
-    to="/ViewAllProducts?categoryId=22" 
-    onClick={closeMobileMenu} 
-    style={{
-      ...dropdownMenuItem,
-      backgroundColor: 'transparent',
-      color: '#333',
-      padding: '0.6rem 0.8rem',
-      fontWeight: '600',
-      borderRadius: '4px',
-      fontSize: '0.60rem',
-      textTransform: 'uppercase',
-      letterSpacing: '0.5px',
-      display: 'flex',
-      justifyContent: 'flex-start',  
-      alignItems: 'center',
-      textDecoration: 'none',
-      transition: 'all 0.3s ease'
-    }}
-    onMouseEnter={(e) => {
-      e.target.style.backgroundColor = '#f9f9f9';
-      e.target.style.color = '#333'; // Keep text normal
-      e.target.style.paddingLeft = '1rem';
-      
-      // Make only the arrow gold on hover
-      const arrow = e.currentTarget.querySelector('svg');
-      if (arrow) arrow.style.color = '#D4AF37';
-    }}
-    onMouseLeave={(e) => {
-      e.target.style.backgroundColor = 'transparent';
-      e.target.style.color = '#333';
-      e.target.style.paddingLeft = '0.8rem';
-      
-      // Reset arrow color
-      const arrow = e.currentTarget.querySelector('svg');
-      if (arrow) arrow.style.color = '#999';
-    }}
-  >
-    {/* <span style={{ color: '#333' }}>View All Kanchi Silk</span> 
+                />
+              </button>
+            </div>
+            {isKanchipuramOpen && (
+              <div style={{
+                ...compactDropdown,
+                overflow: 'visible',
+              }} className="compact-dropdown">
+                <div className="kanchipuram-dropdown-content" style={{
+                  ...kanchipuramDropdownContent,
+                  overflow: 'visible',
+                }}>
+                  <ul style={compactList}>
+                    <li style={{ marginBottom: '0.8rem' }}>
+                      <Link
+                        to="/ViewAllProducts?categoryId=22"
+                        onClick={closeMobileMenu}
+                        style={{
+                          ...dropdownMenuItem,
+                          backgroundColor: 'transparent',
+                          color: '#333',
+                          padding: '0.6rem 0.8rem',
+                          fontWeight: '600',
+                          borderRadius: '4px',
+                          fontSize: '0.60rem',
+                          textTransform: 'uppercase',
+                          letterSpacing: '0.5px',
+                          display: 'flex',
+                          justifyContent: 'flex-start',
+                          alignItems: 'center',
+                          textDecoration: 'none',
+                          transition: 'all 0.3s ease'
+                        }}
+                        onMouseEnter={(e) => {
+                          e.target.style.backgroundColor = '#f9f9f9';
+                          e.target.style.color = '#333'; // Keep text normal
+                          e.target.style.paddingLeft = '1rem';
+
+                          // Make only the arrow gold on hover
+                          const arrow = e.currentTarget.querySelector('svg');
+                          if (arrow) arrow.style.color = '#D4AF37';
+                        }}
+                        onMouseLeave={(e) => {
+                          e.target.style.backgroundColor = 'transparent';
+                          e.target.style.color = '#333';
+                          e.target.style.paddingLeft = '0.8rem';
+
+                          // Reset arrow color
+                          const arrow = e.currentTarget.querySelector('svg');
+                          if (arrow) arrow.style.color = '#999';
+                        }}
+                      >
+                        {/* <span style={{ color: '#333' }}>View All Kanchi Silk</span> 
     {categories.length > 0 && (
       <FiChevronRight size={14} style={{ marginLeft: '0.5rem', color: '#999' }} />
     )} */}
-  </Link>
-</li>
-          {/* Categories listed vertically - NO BACKGROUND COLOR */}
-          {categories.map((category) => {
-            const categoryId = category.id || category.ID;
-            const categoryName = category.categoryName || category.CategoryName;
-            const subCategories = category.subCategories || category.SubCategories || [];
-            const hasSubCategories = subCategories && subCategories.length > 0;
-            
-            return (
-              <li 
-                key={categoryId} 
-                style={{ 
-                  position: 'relative',
-                 
-                }}
-              >
-              <Link 
-  to={`/ViewAllProducts?categoryId=${categoryId}`}
-  onClick={closeMobileMenu} 
-  style={{
-    backgroundColor: 'transparent',
-    color: '#333', // Normal text color
-    padding: '0.6rem 0.8rem',
-    fontWeight: '600',
-    borderRadius: '4px',
-    fontSize: '0.60rem',
-    textTransform: 'uppercase',
-    letterSpacing: '0.5px',
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    textDecoration: 'none',
-    transition: 'all 0.3s ease'
-  }}
-  onMouseEnter={(e) => {
-    e.currentTarget.style.backgroundColor = '#f9f9f9';
-    e.currentTarget.style.color = '#333'; // Keep text color normal (not gold)
-    e.currentTarget.style.paddingLeft = '1rem';
+                      </Link>
+                    </li>
+                    {/* Categories listed vertically - NO BACKGROUND COLOR */}
+                    {categories.map((category) => {
+                      const categoryId = category.id || category.ID;
+                      const categoryName = category.categoryName || category.CategoryName;
+                      const subCategories = category.subCategories || category.SubCategories || [];
+                      const hasSubCategories = subCategories && subCategories.length > 0;
 
-    // Make only the dot gold on hover
-    const dot = e.currentTarget.querySelector('.main-dot');
-    if (dot) {
-      dot.style.backgroundColor = '#D4AF37';
-      dot.style.transform = 'scale(1.4)';
-    }
+                      return (
+                        <li
+                          key={categoryId}
+                          style={{
+                            position: 'relative',
 
-    // Make arrow gold on hover if exists
-    const arrow = e.currentTarget.querySelector('svg');
-    if (arrow) arrow.style.color = '#D4AF37';
+                          }}
+                        >
+                          <Link
+                            to={`/ViewAllProducts?categoryId=${categoryId}`}
+                            onClick={closeMobileMenu}
+                            style={{
+                              backgroundColor: 'transparent',
+                              color: '#333', // Normal text color
+                              padding: '0.6rem 0.8rem',
+                              fontWeight: '600',
+                              borderRadius: '4px',
+                              fontSize: '0.60rem',
+                              textTransform: 'uppercase',
+                              letterSpacing: '0.5px',
+                              display: 'flex',
+                              justifyContent: 'space-between',
+                              alignItems: 'center',
+                              textDecoration: 'none',
+                              transition: 'all 0.3s ease'
+                            }}
+                            onMouseEnter={(e) => {
+                              e.currentTarget.style.backgroundColor = '#f9f9f9';
+                              e.currentTarget.style.color = '#333'; // Keep text color normal (not gold)
+                              e.currentTarget.style.paddingLeft = '1rem';
 
-    if (hasSubCategories) {
-      const subMenu = document.getElementById(`submenu-${categoryId}`);
-      if (subMenu) subMenu.style.display = 'block';
-    }
-  }}
-  onMouseLeave={(e) => {
-    e.currentTarget.style.backgroundColor = 'transparent';
-    e.currentTarget.style.color = '#333'; // Reset to normal
-    e.currentTarget.style.paddingLeft = '0.8rem';
+                              // Make only the dot gold on hover
+                              const dot = e.currentTarget.querySelector('.main-dot');
+                              if (dot) {
+                                dot.style.backgroundColor = '#D4AF37';
+                                dot.style.transform = 'scale(1.4)';
+                              }
 
-    // Reset dot
-    const dot = e.currentTarget.querySelector('.main-dot');
-    if (dot) {
-      dot.style.backgroundColor = '#D4AF37'; // Keep gold but reset scale
-      dot.style.transform = 'scale(1)';
-    }
+                              // Make arrow gold on hover if exists
+                              const arrow = e.currentTarget.querySelector('svg');
+                              if (arrow) arrow.style.color = '#D4AF37';
 
-    // Reset arrow
-    const arrow = e.currentTarget.querySelector('svg');
-    if (arrow) arrow.style.color = ''; // Reset to default
+                              if (hasSubCategories) {
+                                const subMenu = document.getElementById(`submenu-${categoryId}`);
+                                if (subMenu) subMenu.style.display = 'block';
+                              }
+                            }}
+                            onMouseLeave={(e) => {
+                              e.currentTarget.style.backgroundColor = 'transparent';
+                              e.currentTarget.style.color = '#333'; // Reset to normal
+                              e.currentTarget.style.paddingLeft = '0.8rem';
 
-    setTimeout(() => {
-      const subMenu = document.getElementById(`submenu-${categoryId}`);
-      if (subMenu && !subMenu.matches(':hover')) {
-        subMenu.style.display = 'none';
-      }
-    }, 100);
-  }}
->
-  {/* LEFT SECTION (Dot + Text) */}
-  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-    <span
-      className="main-dot"
-      style={{
-        width: '6px',
-        height: '6px',
-        borderRadius: '50%',
-        backgroundColor: '#D4AF37', // Always gold
-        transition: 'all 0.3s ease',
-        flexShrink: 0
-      }}
-    />
-    <span style={{ color: '#333' }}>{categoryName}</span> {/* Explicit text color */}
-  </div>
+                              // Reset dot
+                              const dot = e.currentTarget.querySelector('.main-dot');
+                              if (dot) {
+                                dot.style.backgroundColor = '#D4AF37'; // Keep gold but reset scale
+                                dot.style.transform = 'scale(1)';
+                              }
 
-  {hasSubCategories && (
-    <FiChevronRight size={14} style={{ marginLeft: '0.5rem', color: '#333' }} /> // Normal arrow color
-  )}
-</Link>
+                              // Reset arrow
+                              const arrow = e.currentTarget.querySelector('svg');
+                              if (arrow) arrow.style.color = ''; // Reset to default
 
-               {hasSubCategories && (
-  <div
-    id={`submenu-${categoryId}`}
-    className="subcategory-menu"
-    style={{ display: 'none' }}
-    onMouseEnter={() => {
-      const subMenu = document.getElementById(`submenu-${categoryId}`);
-      if (subMenu) subMenu.style.display = 'block';
-    }}
-    onMouseLeave={() => {
-      const subMenu = document.getElementById(`submenu-${categoryId}`);
-      if (subMenu) subMenu.style.display = 'none';
-    }}
-  >
-   <ul
-  style={{
-    listStyle: 'none',
-    margin: 0,
-    padding: 0,
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '6px',
-    alignItems: 'flex-start',   // 👈 important
-    textAlign: 'left',          // 👈 important
-  }}
->
+                              setTimeout(() => {
+                                const subMenu = document.getElementById(`submenu-${categoryId}`);
+                                if (subMenu && !subMenu.matches(':hover')) {
+                                  subMenu.style.display = 'none';
+                                }
+                              }, 100);
+                            }}
+                          >
+                            {/* LEFT SECTION (Dot + Text) */}
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                              <span
+                                className="main-dot"
+                                style={{
+                                  width: '6px',
+                                  height: '6px',
+                                  borderRadius: '50%',
+                                  backgroundColor: '#D4AF37', // Always gold
+                                  transition: 'all 0.3s ease',
+                                  flexShrink: 0
+                                }}
+                              />
+                              <span style={{ color: '#333' }}>{categoryName}</span> {/* Explicit text color */}
+                            </div>
 
-      {subCategories.map((subCategory) => {
-        const subCategoryId = subCategory.id || subCategory.Id;
-        const subCategoryName =
-          subCategory.subCategoryName || subCategory.SubCategoryName;
+                            {hasSubCategories && (
+                              <FiChevronRight size={14} style={{ marginLeft: '0.5rem', color: '#333' }} /> // Normal arrow color
+                            )}
+                          </Link>
 
-        return (
-          <li key={subCategoryId}>
-          <Link
-  to={`/ViewAllProducts?categoryId=${categoryId}&subCategoryId=${subCategoryId}`}
-  onClick={closeMobileMenu}
-  style={{
-    fontSize: '0.75rem',
-    color: '#333', // Normal text color
-    padding: '0.45rem 0.8rem',
-    display: 'flex',
-    alignItems: 'center',
-    gap: '10px',
-    borderRadius: '6px',
-    transition: 'all 0.25s ease',
-    backgroundColor: 'transparent',
-    textDecoration: 'none',
-    fontWeight: '500',
-    letterSpacing: '0.4px',
-    borderLeft: '3px solid transparent',
-  }}
-  onMouseEnter={(e) => {
-    e.currentTarget.style.background = 'linear-gradient(90deg, #f9f6ee, #ffffff)';
-    e.currentTarget.style.color = '#333'; // Keep text normal (not gold)
-    e.currentTarget.style.paddingLeft = '1.4rem';
-    e.currentTarget.style.boxShadow = '0 2px 8px rgba(212,175,55,0.15)';
-    e.currentTarget.style.borderLeft = '3px solid #D4AF37';
+                          {hasSubCategories && (
+                            <div
+                              id={`submenu-${categoryId}`}
+                              className="subcategory-menu"
+                              style={{ display: 'none' }}
+                              onMouseEnter={() => {
+                                const subMenu = document.getElementById(`submenu-${categoryId}`);
+                                if (subMenu) subMenu.style.display = 'block';
+                              }}
+                              onMouseLeave={() => {
+                                const subMenu = document.getElementById(`submenu-${categoryId}`);
+                                if (subMenu) subMenu.style.display = 'none';
+                              }}
+                            >
+                              <ul
+                                style={{
+                                  listStyle: 'none',
+                                  margin: 0,
+                                  padding: 0,
+                                  display: 'flex',
+                                  flexDirection: 'column',
+                                  gap: '6px',
+                                  alignItems: 'flex-start',   // 👈 important
+                                  textAlign: 'left',          // 👈 important
+                                }}
+                              >
 
-    // Make only the dot effects
-    const dot = e.currentTarget.querySelector('.sub-dot');
-    if (dot) {
-      dot.style.backgroundColor = '#D4AF37';
-      dot.style.transform = 'scale(1.4)';
-    }
-  }}
-  onMouseLeave={(e) => {
-    e.currentTarget.style.background = 'transparent';
-    e.currentTarget.style.color = '#333';
-    e.currentTarget.style.paddingLeft = '1rem';
-    e.currentTarget.style.boxShadow = 'none';
-    e.currentTarget.style.borderLeft = '3px solid transparent';
+                                {subCategories.map((subCategory) => {
+                                  const subCategoryId = subCategory.id || subCategory.Id;
+                                  const subCategoryName =
+                                    subCategory.subCategoryName || subCategory.SubCategoryName;
 
-    // Reset dot
-    const dot = e.currentTarget.querySelector('.sub-dot');
-    if (dot) {
-      dot.style.backgroundColor = '#D4AF37';
-      dot.style.transform = 'scale(1)';
-    }
-  }}
->
-  {/* Dot Icon */}
-  <span
-    className="sub-dot"
-    style={{
-      width: '6px',
-      height: '6px',
-      borderRadius: '50%',
-      backgroundColor: '#D4AF37', // Always gold
-      transition: 'all 0.3s ease',
-      flexShrink: 0
-    }}
-  />
-  <span style={{ color: '#333' }}>{subCategoryName}</span> {/* Explicit text color */}
-</Link>
+                                  return (
+                                    <li key={subCategoryId}>
+                                      <Link
+                                        to={`/ViewAllProducts?categoryId=${categoryId}&subCategoryId=${subCategoryId}`}
+                                        onClick={closeMobileMenu}
+                                        style={{
+                                          fontSize: '0.75rem',
+                                          color: '#333', // Normal text color
+                                          padding: '0.45rem 0.8rem',
+                                          display: 'flex',
+                                          alignItems: 'center',
+                                          gap: '10px',
+                                          borderRadius: '6px',
+                                          transition: 'all 0.25s ease',
+                                          backgroundColor: 'transparent',
+                                          textDecoration: 'none',
+                                          fontWeight: '500',
+                                          letterSpacing: '0.4px',
+                                          borderLeft: '3px solid transparent',
+                                        }}
+                                        onMouseEnter={(e) => {
+                                          e.currentTarget.style.background = 'linear-gradient(90deg, #f9f6ee, #ffffff)';
+                                          e.currentTarget.style.color = '#333'; // Keep text normal (not gold)
+                                          e.currentTarget.style.paddingLeft = '1.4rem';
+                                          e.currentTarget.style.boxShadow = '0 2px 8px rgba(212,175,55,0.15)';
+                                          e.currentTarget.style.borderLeft = '3px solid #D4AF37';
+
+                                          // Make only the dot effects
+                                          const dot = e.currentTarget.querySelector('.sub-dot');
+                                          if (dot) {
+                                            dot.style.backgroundColor = '#D4AF37';
+                                            dot.style.transform = 'scale(1.4)';
+                                          }
+                                        }}
+                                        onMouseLeave={(e) => {
+                                          e.currentTarget.style.background = 'transparent';
+                                          e.currentTarget.style.color = '#333';
+                                          e.currentTarget.style.paddingLeft = '1rem';
+                                          e.currentTarget.style.boxShadow = 'none';
+                                          e.currentTarget.style.borderLeft = '3px solid transparent';
+
+                                          // Reset dot
+                                          const dot = e.currentTarget.querySelector('.sub-dot');
+                                          if (dot) {
+                                            dot.style.backgroundColor = '#D4AF37';
+                                            dot.style.transform = 'scale(1)';
+                                          }
+                                        }}
+                                      >
+                                        {/* Dot Icon */}
+                                        <span
+                                          className="sub-dot"
+                                          style={{
+                                            width: '6px',
+                                            height: '6px',
+                                            borderRadius: '50%',
+                                            backgroundColor: '#D4AF37', // Always gold
+                                            transition: 'all 0.3s ease',
+                                            flexShrink: 0
+                                          }}
+                                        />
+                                        <span style={{ color: '#333' }}>{subCategoryName}</span> {/* Explicit text color */}
+                                      </Link>
 
 
+                                    </li>
+                                  );
+                                })}
+                              </ul>
+                            </div>
+                          )}
+
+
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              </div>
+            )}
           </li>
-        );
-      })}
-    </ul>
-  </div>
-)}
+          <li>
+            <button
+              style={navItemButtonStyle}
+              onClick={() => {
+                closeMobileMenu();
+                navigate('/about');
+              }}
+            >
+              ABOUT US
+            </button>
+          </li>
 
-           
-              </li>
-            );
-          })}
-        </ul>
-      </div>
-    </div>
-  )}
-</li>
-              <li>
-                <button
-                  style={navItemButtonStyle}
-                  onClick={() => {
-                    closeMobileMenu();
-                    navigate('/about');
-                  }}
-                >
-                  ABOUT US
-                </button>
-              </li>
-              
-              <li>
-                <button
-                  style={navItemButtonStyle}
-                  onClick={() => {
-                    closeMobileMenu();
-                    navigate('/contactus');
-                  }}
-                >
-                  CONTACT US
-                </button>
-              </li>
-            </>
-          )}
-          
-          
+          <li>
+            <button
+              style={navItemButtonStyle}
+              onClick={() => {
+                closeMobileMenu();
+                navigate('/contactus');
+              }}
+            >
+              CONTACT US
+            </button>
+          </li>
+
+
+
         </ul>
       </nav>
 
@@ -1234,23 +1235,23 @@ const Header = () => {
         <div className="top-right-icons" style={topRightIcons}>
           {/* Desktop Login Dropdown Container */}
           <div className="login-dropdown-container" ref={loginDropdownRef}>
-            <button 
+            <button
               style={loginHeaderButton}
               onClick={handleLoginDropdownToggle}
             >
               {isLoggedIn ? 'LOGIN' : 'LOGIN'}
             </button>
-            
+
             {showLoginDropdown && (
               <div className="login-dropdown-menu">
-                <button 
+                <button
                   className="login-dropdown-item"
                   onClick={handleAdminLogin}
                 >
                   <FiLock className="login-dropdown-icon admin-icon" />
                   Admin Login
                 </button>
-                <button 
+                <button
                   className="login-dropdown-item"
                   onClick={handleERPLogin}
                 >
@@ -1261,27 +1262,20 @@ const Header = () => {
               </div>
             )}
           </div>
-          
+
           <Link to="/search" style={iconButton} onClick={closeMobileMenu}>
             <FiSearch size={20} />
           </Link>
-          <a 
-            href="/wishlist" 
-            style={iconButton} 
+          <a
+            href="/wishlist"
+            style={iconButton}
             onClick={handleWishlistClick}
           >
             <FiHeart size={20} />
           </a>
-          <a 
-            href="/account" 
-            style={iconButton} 
-            onClick={handleAccountClick}
-          >
-            <FiUser size={20} />
-          </a>
-          <a 
-            href="/ViewCart" 
-            style={cartIconStyle} 
+          <a
+            href="/ViewCart"
+            style={cartIconStyle}
             onClick={handleCartClick}
           >
             <FiShoppingBag size={20} />
@@ -1404,8 +1398,8 @@ const mobileIconsToggleStyle = {
   padding: '4px',
 };
 
-const logoContainerStyle = { 
-  display: 'flex', 
+const logoContainerStyle = {
+  display: 'flex',
   alignItems: 'center',
   justifyContent: 'center',
   flex: 1,
@@ -1413,16 +1407,16 @@ const logoContainerStyle = {
 
 const brandLinkStyle = { textDecoration: 'none' };
 
-const logoWrapper = { 
-  display: 'flex', 
-  alignItems: 'center', 
-  gap: '0.8rem' 
+const logoWrapper = {
+  display: 'flex',
+  alignItems: 'center',
+  gap: '0.8rem'
 };
 
-const logoImage = { 
-  width: '50px', 
-  height: '50px', 
-  borderRadius: '50%' 
+const logoImage = {
+  width: '50px',
+  height: '50px',
+  borderRadius: '50%'
 };
 
 const brandTitleStyle = {
@@ -1486,7 +1480,7 @@ const compactDropdown = {
   borderRadius: '0',
   overflow: 'hidden',
   border: '1px solid #eee',
-  padding: '0.4rem',  
+  padding: '0.4rem',
 };
 
 const kanchipuramDropdownContent = {

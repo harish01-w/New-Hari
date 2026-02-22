@@ -33,7 +33,7 @@ const ProductDetail = () => {
     return "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300' viewBox='0 0 300 300'%3E%3Crect width='300' height='300' fill='%23f5f5f5'/%3E%3Cpath d='M150 100L120 150L150 200L180 150L150 100Z' fill='%23ddd'/%3E%3Ctext x='150' y='250' text-anchor='middle' font-family='Arial' font-size='12' fill='%23999'%3ENo Image%3C/text%3E%3C/svg%3E";
   };
 
- 
+
   const fetchWishlistItems = async () => {
     try {
       const customerId = getCustomerIdFromSession();
@@ -185,6 +185,7 @@ const ProductDetail = () => {
             .split(",")
             .map(img => img.trim())
             .filter(img => img)),
+          isSoldOut: productData.stockQty === 0 || productData.stockQty === null
         };
 
         // Don't redirect if price is 0 - just don't show the price
@@ -226,6 +227,7 @@ const ProductDetail = () => {
                 image: (item.imagePath || "")
                   .split(",")[0]
                   ?.trim() || getFallbackImage(),
+                isSoldOut: item.stockQty === 0 || item.stockQty === null
               };
             })
           : [];
@@ -258,13 +260,6 @@ const ProductDetail = () => {
       setAddToCartLoading(true);
 
       const token = await localforage.getItem("jwtToken");
-      if (!token) {
-        showModal('Login Required', 'Please login to add items to cart', 'error');
-        setTimeout(() => {
-          navigate("/account");
-        }, 2000);
-        return;
-      }
 
       const customerId = getCustomerIdFromSession();
       if (!customerId) {
@@ -326,13 +321,6 @@ const ProductDetail = () => {
       setBuyNowLoading(prev => ({ ...prev, [id]: true }));
 
       const token = await localforage.getItem("jwtToken");
-      if (!token) {
-        showModal('Login Required', 'Please login to proceed with purchase', 'error');
-        setTimeout(() => {
-          navigate("/account");
-        }, 2000);
-        return;
-      }
 
       const customerId = getCustomerIdFromSession();
       if (!customerId) {
@@ -391,13 +379,6 @@ const ProductDetail = () => {
       setAddToCartLoading(true);
 
       const token = await localforage.getItem("jwtToken");
-      if (!token) {
-        showModal('Login Required', 'Please login to add items to cart', 'error');
-        setTimeout(() => {
-          navigate("/account");
-        }, 2000);
-        return;
-      }
 
       const customerId = getCustomerIdFromSession();
       if (!customerId) {
@@ -454,13 +435,6 @@ const ProductDetail = () => {
       setBuyNowLoading(prev => ({ ...prev, [productId]: true }));
 
       const token = await localforage.getItem("jwtToken");
-      if (!token) {
-        showModal('Login Required', 'Please login to proceed with purchase', 'error');
-        setTimeout(() => {
-          navigate("/account");
-        }, 2000);
-        return;
-      }
 
       const customerId = getCustomerIdFromSession();
       if (!customerId) {
@@ -521,13 +495,13 @@ const ProductDetail = () => {
       // If not logged in, add to local wishlist
       if (!customerId) {
         const localWishlist = JSON.parse(localStorage.getItem("localWishlist")) || [];
-        
+
         // Check if product already in local wishlist
         if (!localWishlist.some(item => item.productId === productId)) {
           localWishlist.push({ productId });
           localStorage.setItem("localWishlist", JSON.stringify(localWishlist));
         }
-        
+
         showModal(`❤️ ${productName} added to wishlist!`);
         return;
       }
@@ -631,13 +605,13 @@ const ProductDetail = () => {
       if (!authToken || !customerId) {
         console.log('Not authenticated, adding to local wishlist');
         const localWishlist = JSON.parse(localStorage.getItem("localWishlist")) || [];
-        
+
         // Check if product already in local wishlist
         if (!localWishlist.some(item => item.productId === parseInt(id))) {
           localWishlist.push({ productId: parseInt(id) });
           localStorage.setItem("localWishlist", JSON.stringify(localWishlist));
         }
-        
+
         showModal('Added To Wishlist Successfully!');
         return;
       }
@@ -742,7 +716,7 @@ const ProductDetail = () => {
           <img
             src={item.image}
             alt={item.name}
-            style={{...styles.relatedImage, userSelect: 'none'}}
+            style={{ ...styles.relatedImage, userSelect: 'none' }}
             onContextMenu={(e) => e.preventDefault()}
             draggable={false}
             onDragStart={(e) => e.preventDefault()}
@@ -771,40 +745,69 @@ const ProductDetail = () => {
                 <FiEye size={16} />
               </button>
               <button
-                style={styles.quickActionBtn}
+                style={{
+                  ...styles.quickActionBtn,
+                  opacity: item.isSoldOut ? 0.5 : 1,
+                  cursor: item.isSoldOut ? 'not-allowed' : 'pointer'
+                }}
                 onClick={(e) => {
                   e.preventDefault();
                   e.stopPropagation();
+                  if (item.isSoldOut) return;
                   handleQuickAddToCart(item.id, item.name);
                 }}
-                title="Add to Cart"
-                disabled={addToCartLoading}
+                title={item.isSoldOut ? "Sold Out" : "Add to Cart"}
+                disabled={addToCartLoading || item.isSoldOut}
               >
                 <FiShoppingBag size={16} />
               </button>
-              <button
-                style={{
-                  ...styles.quickActionBtn,
-                  backgroundColor: isInWishlist ? '#e74c3c' : 'rgba(255, 255, 255, 0.9)',
-                  color: isInWishlist ? 'white' : '#D4AF37'
-                }}
-                onClick={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  handleQuickAddToWishlist(item.id, item.name);
-                }}
-                title={isInWishlist ? "Remove from Wishlist" : "Add to Wishlist"}
-                disabled={wishlistLoading}
-              >
-                <FiHeart
-                  size={16}
-                  fill={isInWishlist ? 'white' : 'none'}
-                  color={isInWishlist ? 'white' : '#D4AF37'}
-                />
-              </button>
+              {!item.isSoldOut && (
+                <button
+                  style={{
+                    ...styles.quickActionBtn,
+                    backgroundColor: isInWishlist ? '#e74c3c' : 'rgba(255, 255, 255, 0.9)',
+                    color: isInWishlist ? 'white' : '#D4AF37'
+                  }}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    handleQuickAddToWishlist(item.id, item.name);
+                  }}
+                  title={isInWishlist ? "Remove from Wishlist" : "Add to Wishlist"}
+                  disabled={wishlistLoading}
+                >
+                  <FiHeart
+                    size={16}
+                    fill={isInWishlist ? 'white' : 'none'}
+                    color={isInWishlist ? 'white' : '#D4AF37'}
+                  />
+                </button>
+              )}
             </div>
           )}
 
+          {item.isSoldOut && (
+            <div style={{
+              position: 'absolute',
+              top: '50%',
+              left: '50%',
+              transform: 'translate(-50%, -50%)',
+              backgroundColor: 'rgba(231, 76, 60, 0.9)',
+              color: 'white',
+              padding: '6px 12px',
+              borderRadius: '4px',
+              fontWeight: 'bold',
+              fontSize: '0.8rem',
+              zIndex: 10,
+              boxShadow: '0 4px 12px rgba(0,0,0,0.2)',
+              pointerEvents: 'none',
+              textTransform: 'uppercase',
+              letterSpacing: '1px',
+              whiteSpace: 'nowrap'
+            }}>
+              Sold Out
+            </div>
+          )}
           {/* Static Wishlist indicator badge - top left */}
           {isInWishlist && (
             <div style={styles.wishlistBadge}>
@@ -843,15 +846,21 @@ const ProductDetail = () => {
           {/* Only show Buy Now button if price > 0 */}
           {item.price > 0 && (
             <button
-              style={styles.relatedBuyBtn}
+              style={{
+                ...styles.relatedBuyBtn,
+                opacity: buyNowLoading[item.id] || item.isSoldOut ? 0.7 : 1,
+                cursor: buyNowLoading[item.id] || item.isSoldOut ? 'not-allowed' : 'pointer',
+                backgroundColor: item.isSoldOut ? '#999' : styles.relatedBuyBtn.backgroundColor
+              }}
               onClick={(e) => {
                 e.preventDefault();
                 e.stopPropagation();
+                if (item.isSoldOut) return;
                 handleQuickBuyNow(item.id, item.name);
               }}
-              disabled={buyNowLoading[item.id]}
+              disabled={buyNowLoading[item.id] || item.isSoldOut}
             >
-              {buyNowLoading[item.id] ? 'PROCESSING...' : 'BUY NOW'}
+              {item.isSoldOut ? 'SOLD OUT' : buyNowLoading[item.id] ? 'PROCESSING...' : 'BUY NOW'}
             </button>
           )}
         </div>
@@ -914,7 +923,7 @@ const ProductDetail = () => {
                     <img
                       src={selectedImage}
                       alt={product.name}
-                      style={{...styles.mainImage, userSelect: 'none'}}
+                      style={{ ...styles.mainImage, userSelect: 'none' }}
                       onContextMenu={(e) => e.preventDefault()}
                       draggable={false}
                       onDragStart={(e) => e.preventDefault()}
@@ -927,6 +936,28 @@ const ProductDetail = () => {
                     <div style={styles.watermarkOverlay}>
                       <span style={styles.watermarkText}>Hari Silks</span>
                     </div>
+                    {product.isSoldOut && (
+                      <div style={{
+                        position: 'absolute',
+                        top: '50%',
+                        left: '50%',
+                        transform: 'translate(-50%, -50%)',
+                        backgroundColor: 'rgba(231, 76, 60, 0.9)',
+                        color: 'white',
+                        padding: '12px 24px',
+                        borderRadius: '4px',
+                        fontWeight: 'bold',
+                        fontSize: '1.2rem',
+                        zIndex: 10,
+                        boxShadow: '0 4px 12px rgba(0,0,0,0.2)',
+                        pointerEvents: 'none',
+                        textTransform: 'uppercase',
+                        letterSpacing: '2px',
+                        whiteSpace: 'nowrap'
+                      }}>
+                        Sold Out
+                      </div>
+                    )}
                   </div>
                   <div style={styles.thumbnailGrid}>
                     {product.images.map((img, i) => (
@@ -969,68 +1000,71 @@ const ProductDetail = () => {
                         onClick={handleBuyNow}
                         style={{
                           ...styles.buyNowBtn,
-                          opacity: buyNowLoading[id] ? 0.7 : 1,
-                          cursor: buyNowLoading[id] ? 'not-allowed' : 'pointer'
+                          opacity: buyNowLoading[id] || product.isSoldOut ? 0.7 : 1,
+                          cursor: buyNowLoading[id] || product.isSoldOut ? 'not-allowed' : 'pointer',
+                          backgroundColor: product.isSoldOut ? '#999' : styles.buyNowBtn.backgroundColor
                         }}
-                        disabled={buyNowLoading[id]}
+                        disabled={buyNowLoading[id] || product.isSoldOut}
                       >
-                        {buyNowLoading[id] ? 'PROCESSING...' : 'BUY NOW'}
+                        {product.isSoldOut ? 'SOLD OUT' : buyNowLoading[id] ? 'PROCESSING...' : 'BUY NOW'}
                       </button>
 
                       <button
                         onClick={addToCart}
                         style={{
                           ...styles.addToCartBtn,
-                          opacity: addToCartLoading ? 0.7 : 1,
-                          cursor: addToCartLoading ? 'not-allowed' : 'pointer'
+                          opacity: addToCartLoading || product.isSoldOut ? 0.7 : 1,
+                          cursor: addToCartLoading || product.isSoldOut ? 'not-allowed' : 'pointer'
                         }}
-                        disabled={addToCartLoading}
+                        disabled={addToCartLoading || product.isSoldOut}
                       >
-                        {addToCartLoading ? 'ADDING...' : 'ADD TO CART'}
+                        {product.isSoldOut ? 'SOLD OUT' : addToCartLoading ? 'ADDING...' : 'ADD TO CART'}
                       </button>
                     </div>
                   )}
 
-                  <div style={styles.wishlistSection}>
-                    <button
-                      onClick={(e) => addToWishlist(e)}
-                      style={{
-                        ...styles.wishlistBtn,
-                        opacity: wishlistLoading ? 0.7 : 1,
-                        cursor: wishlistLoading ? 'not-allowed' : 'pointer',
-                        color: isProductInWishlist(product.id) ? '#e74c3c' : '#D4AF37'
-                      }}
-                      disabled={wishlistLoading}
-                    >
-                      {wishlistLoading ? (
-                        <>Processing...</>
-                      ) : isProductInWishlist(product.id) ? (
-                        <>
-                          <FiHeart
-                            size={18}
-                            fill="#e74c3c"
-                            stroke="#e74c3c"
-                            style={{ marginRight: "6px" }}
-                          />
-                          ADDED TO WISHLIST
-                        </>
-                      ) : (
-                        <>
-                          <FiHeart
-                            size={18}
-                            fill="none"
-                            stroke="#D4AF37"
-                            style={{ marginRight: "6px" }}
-                          />
-                          ADD TO WISHLIST
-                        </>
-                      )}
-                    </button>
+                  {!product.isSoldOut && (
+                    <div style={styles.wishlistSection}>
+                      <button
+                        onClick={(e) => addToWishlist(e)}
+                        style={{
+                          ...styles.wishlistBtn,
+                          opacity: wishlistLoading ? 0.7 : 1,
+                          cursor: wishlistLoading ? 'not-allowed' : 'pointer',
+                          color: isProductInWishlist(product.id) ? '#e74c3c' : '#D4AF37'
+                        }}
+                        disabled={wishlistLoading}
+                      >
+                        {wishlistLoading ? (
+                          <>Processing...</>
+                        ) : isProductInWishlist(product.id) ? (
+                          <>
+                            <FiHeart
+                              size={18}
+                              fill="#e74c3c"
+                              stroke="#e74c3c"
+                              style={{ marginRight: "6px" }}
+                            />
+                            ADDED TO WISHLIST
+                          </>
+                        ) : (
+                          <>
+                            <FiHeart
+                              size={18}
+                              fill="none"
+                              stroke="#D4AF37"
+                              style={{ marginRight: "6px" }}
+                            />
+                            ADD TO WISHLIST
+                          </>
+                        )}
+                      </button>
 
-                    {wishlistLoading && (
-                      <div style={styles.loadingText}>Please wait...</div>
-                    )}
-                  </div>
+                      {wishlistLoading && (
+                        <div style={styles.loadingText}>Please wait...</div>
+                      )}
+                    </div>
+                  )}
 
                   {/* Accordion Sections */}
                   <div style={styles.accordionSection}>

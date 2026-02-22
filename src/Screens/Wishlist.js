@@ -14,7 +14,7 @@ const Wishlist = () => {
   const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
   const navigate = useNavigate();
 
-  
+
   useEffect(() => {
     const handleResize = () => {
       setIsMobile(window.innerWidth < 768);
@@ -41,7 +41,11 @@ const Wishlist = () => {
         setLoading(true);
         setError(null);
 
-        const customerId = getCustomerIdFromSession();
+        let customerId = getCustomerIdFromSession();
+        if (!customerId) {
+          customerId = await localforage.getItem("customerId");
+        }
+
         if (!customerId) {
           setShowLoginPopup(true);
           setLoading(false);
@@ -78,7 +82,11 @@ const Wishlist = () => {
         }
       } catch (err) {
         console.error("Wishlist fetch error:", err);
-        setError("Unable to load your wishlist. Please try again later.");
+        if (err.response?.status === 404 || err.message?.includes("404")) {
+          setWishlistItems([]);
+        } else {
+          setError("Unable to load your wishlist. Please try again later.");
+        }
       } finally {
         setLoading(false);
       }
@@ -89,7 +97,11 @@ const Wishlist = () => {
 
   const removeFromWishlist = async (wishlistId, productId) => {
     try {
-      const customerId = getCustomerIdFromSession();
+      let customerId = getCustomerIdFromSession();
+      if (!customerId) {
+        customerId = await localforage.getItem("customerId");
+      }
+
       if (!customerId) {
         setShowLoginPopup(true);
         return;
@@ -122,54 +134,53 @@ const Wishlist = () => {
     alert(`${title}: ${message}`);
   };
 
- const handleAddToCart = async (product) => {
-  try {
-    const customerId = getCustomerIdFromSession();
-    if (!customerId) {
-      // Redirect to login without showing alert
-      navigate("/account");
-      return;
-    }
-
-    const token = await localforage.getItem("jwtToken");
-    if (!token) {
-      navigate("/account");
-      return;
-    }
-
-    const cartData = {
-      companyId: 1,
-      productId: parseInt(product.productId),
-      customerIds: [parseInt(customerId)],
-      quantity: 1
-    };
-
-    const response = await axios.post(
-      `${API_BASE_URL}api/Category/AddToCart`,
-      cartData,
-      {
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        }
+  const handleAddToCart = async (product) => {
+    try {
+      let customerId = getCustomerIdFromSession();
+      if (!customerId) {
+        customerId = await localforage.getItem("customerId");
       }
-    );
 
-    if (response.data?.statusCode === 200 || response.status === 200) {
-      // Redirect to view cart without showing success message
-      navigate("/viewCart");
-    } else {
-      throw new Error(response.data?.message || "Failed to add to cart");
+      if (!customerId) {
+        setShowLoginPopup(true);
+        return;
+      }
+
+      const token = await localforage.getItem("jwtToken");
+
+      const cartData = {
+        companyId: 1,
+        productId: parseInt(product.productId),
+        customerIds: [parseInt(customerId)],
+        quantity: 1
+      };
+
+      const response = await axios.post(
+        `${API_BASE_URL}api/Category/AddToCart`,
+        cartData,
+        {
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          }
+        }
+      );
+
+      if (response.data?.statusCode === 200 || response.status === 200) {
+        // Redirect to view cart without showing success message
+        navigate("/viewCart");
+      } else {
+        throw new Error(response.data?.message || "Failed to add to cart");
+      }
+    } catch (error) {
+      console.error("Add to cart error:", error);
+      // Redirect to login on auth error, otherwise just log the error
+      if (error.response?.status === 401) {
+        setShowLoginPopup(true);
+      }
+      // No alert shown for other errors
     }
-  } catch (error) {
-    console.error("Add to cart error:", error);
-    // Redirect to login on auth error, otherwise just log the error
-    if (error.response?.status === 401) {
-      navigate("/account");
-    }
-    // No alert shown for other errors
-  }
-};
+  };
 
   const handleBuyNow = (item) => {
     handleAddToCart(item);
@@ -180,10 +191,10 @@ const Wishlist = () => {
       <>
         <Header />
         <div style={styles.page}>
-          <div style={{ 
-            textAlign: 'center', 
-            padding: isMobile ? '20px' : '40px', 
-            fontSize: isMobile ? '16px' : '18px' 
+          <div style={{
+            textAlign: 'center',
+            padding: isMobile ? '20px' : '40px',
+            fontSize: isMobile ? '16px' : '18px'
           }}>
             Loading your wishlist...
           </div>
@@ -218,14 +229,14 @@ const Wishlist = () => {
               <h3 style={isMobile ? styles.mobilePopupTitle : styles.popupTitle}>Login Required</h3>
               <p style={isMobile ? styles.mobilePopupMessage : styles.popupMessage}>Please login to access your wishlist</p>
               <div style={isMobile ? styles.mobilePopupButtons : styles.popupButtons}>
-                <button 
-                  onClick={handleLoginRedirect} 
+                <button
+                  onClick={handleLoginRedirect}
                   style={isMobile ? styles.mobileLoginButton : styles.loginButton}
                 >
                   Login to Your Account
                 </button>
-                <button 
-                  onClick={handleClosePopup} 
+                <button
+                  onClick={handleClosePopup}
                   style={isMobile ? styles.mobileCancelButton : styles.cancelButton}
                 >
                   Cancel
@@ -262,9 +273,9 @@ const Wishlist = () => {
                 // Mobile Card View
                 <div key={item.id} style={styles.mobileCard}>
                   <div style={styles.mobileProductSection}>
-                    <img 
-                      src={item.image} 
-                      alt={item.name} 
+                    <img
+                      src={item.image}
+                      alt={item.name}
                       style={styles.mobileProductImage}
                       onError={(e) => {
                         e.target.src = "https://via.placeholder.com/80?text=No+Image";
@@ -291,8 +302,8 @@ const Wishlist = () => {
                     <button onClick={() => handleBuyNow(item)} style={styles.mobilePurchaseButton}>
                       BUY NOW
                     </button>
-                    <button 
-                      onClick={() => removeFromWishlist(item.id, item.productId)} 
+                    <button
+                      onClick={() => removeFromWishlist(item.id, item.productId)}
                       style={styles.mobileDeleteButton}
                     >
                       🗑️
@@ -303,9 +314,9 @@ const Wishlist = () => {
                 // Desktop Table View
                 <div key={item.id} style={styles.tableRow}>
                   <div style={styles.productCell}>
-                    <img 
-                      src={item.image} 
-                      alt={item.name} 
+                    <img
+                      src={item.image}
+                      alt={item.name}
                       style={styles.productImage}
                       onError={(e) => {
                         e.target.src = "https://via.placeholder.com/80?text=No+Image";
@@ -330,10 +341,10 @@ const Wishlist = () => {
                   </div>
                   <div style={styles.actionCell}>
                     <button onClick={() => handleBuyNow(item)} style={styles.purchaseButton}>
-                     BUY NOW
+                      BUY NOW
                     </button>
-                    <button 
-                      onClick={() => removeFromWishlist(item.id, item.productId)} 
+                    <button
+                      onClick={() => removeFromWishlist(item.id, item.productId)}
                       style={styles.deleteButton}
                     >
                       🗑️

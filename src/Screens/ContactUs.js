@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { FiMapPin, FiPhone, FiMail, FiClock, FiMessageSquare, FiUser, FiPhoneCall, FiNavigation,FiCheck } from "react-icons/fi";
+import { FiMapPin, FiPhone, FiMail, FiClock, FiMessageSquare, FiUser, FiPhoneCall, FiNavigation, FiCheck } from "react-icons/fi";
 import Header from '../Screens/HeaderLayouts';
 import Footer from '../Screens/FooterLayouts';
 import axios from "axios";
@@ -31,27 +31,27 @@ const ContactUs = () => {
   }, []);
 
   const handleInputChange = (e) => {
-  const { name, value } = e.target;
-  
-  // Validate contact number if it's the contactNumber field
-  if (name === 'contactNumber') {
-    const trimmedValue = value.trim();
-    if (trimmedValue && trimmedValue.length !== 10) {
-      setContactError('Number must be exactly 10 digits.');
-    } else {
-      setContactError('');
-    }
-  }
+    const { name, value } = e.target;
 
-  setFormData(prev => ({
-    ...prev,
-    [name]: value
-  }));
-  
-  if (sameNumber && name === 'contactNumber') {
-    setFormData(prev => ({ ...prev, whatsappNumber: value }));
-  }
-};
+    // Validate contact number if it's the contactNumber field
+    if (name === 'contactNumber') {
+      const trimmedValue = value.trim();
+      if (trimmedValue && trimmedValue.length !== 10) {
+        setContactError('Number must be exactly 10 digits.');
+      } else {
+        setContactError('');
+      }
+    }
+
+    setFormData(prev => ({
+      ...prev,
+      [name]: value
+    }));
+
+    if (sameNumber && name === 'contactNumber') {
+      setFormData(prev => ({ ...prev, whatsappNumber: value }));
+    }
+  };
 
   const handleSameNumberChange = (e) => {
     const isChecked = e.target.checked;
@@ -64,61 +64,61 @@ const ContactUs = () => {
   };
 
   const handleSubmit = async (e) => {
-  e.preventDefault();
+    e.preventDefault();
 
-  // Check for contact number error first
-  if (contactError) {
-    showNotification('Please fix the contact number error.', 'error');
-    return;
-  }
-
-  if (!formData.name?.trim() || !formData.email?.trim() || !formData.contactNumber?.trim() || !formData.message?.trim()) {
-    showNotification('Please fill in all required fields', 'error');
-    return;
-  }
-  if (!formData.whatsappNumber?.trim()) {
-    showNotification('Please provide WhatsApp number', 'error');
-    return;
-  }
-
-  try {
-    setLoading(true);
-    const contactData = {
-      FullName: formData.name.trim(),
-      Email: formData.email.trim(),
-      ContactNumber: formData.contactNumber.trim(),
-      WhatsAppNumber: formData.whatsappNumber.trim(),
-      Message: formData.message.trim(),
-      CompanyId: "1"
-    };
-
-    const response = await axios.post(
-      `${API_BASE_URL}api/Category/SendContactEmail`,
-      new URLSearchParams(contactData),
-      {
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' }
-      }
-    );
-
-    if (response.data.statusCode === 200) {
-      showNotification("Your message sent successfully!", 'success');
-      setFormData({ name: "", email: "", contactNumber: "", whatsappNumber: "", message: "" });
-      setSameNumber(false);
-    } else {
-      showNotification(response.data.statusDesc || 'Failed to send message.', 'error');
+    // Check for contact number error first
+    if (contactError) {
+      showNotification('Please fix the contact number error.', 'error');
+      return;
     }
 
-  } catch (error) {
-    console.error('Error:', error);
-    const msg = error.response?.data?.statusDesc || 
-                error.response?.data?.StatusDesc || 
-                error.message || 
-                'Failed to send message. Please try again.';
-    showNotification(msg, 'error');
-  } finally {
-    setLoading(false);
-  }
-};
+    if (!formData.name?.trim() || !formData.email?.trim() || !formData.contactNumber?.trim() || !formData.message?.trim()) {
+      showNotification('Please fill in all required fields', 'error');
+      return;
+    }
+    if (!formData.whatsappNumber?.trim()) {
+      showNotification('Please provide WhatsApp number', 'error');
+      return;
+    }
+
+    try {
+      setLoading(true);
+      const contactData = {
+        FullName: formData.name.trim(),
+        Email: formData.email.trim(),
+        ContactNumber: formData.contactNumber.trim(),
+        WhatsAppNumber: formData.whatsappNumber.trim(),
+        Message: formData.message.trim(),
+        CompanyId: "1"
+      };
+
+      const response = await axios.post(
+        `${API_BASE_URL}api/Category/SendContactEmail`,
+        new URLSearchParams(contactData),
+        {
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' }
+        }
+      );
+
+      if (response.data.statusCode === 200) {
+        showNotification("Your message sent successfully!", 'success');
+        setFormData({ name: "", email: "", contactNumber: "", whatsappNumber: "", message: "" });
+        setSameNumber(false);
+      } else {
+        showNotification(response.data.statusDesc || 'Failed to send message.', 'error');
+      }
+
+    } catch (error) {
+      console.error('Error:', error);
+      const msg = error.response?.data?.statusDesc ||
+        error.response?.data?.StatusDesc ||
+        error.message ||
+        'Failed to send message. Please try again.';
+      showNotification(msg, 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   // Show modal popup instead of notification bar
   const showNotification = (message, type) => {
@@ -131,31 +131,31 @@ const ContactUs = () => {
     if (!modal.show) return null;
 
     return (
-     
-            <div style={styles.modalOverlay}>
-              <div style={styles.modal}>
-                <div style={styles.modalContent}>
-                  {/* Success Icon for success modals */}
-                  {modal.type === "success" && (
-                    <div style={styles.successIcon}>
-                      <FiCheck size={25} />
-                    </div>
-                  )}
-                  
-                  {/* Warning/Error Icon for other modals */}
-                  {modal.type !== "success" && (
-                    <div style={modal.type === "warning" ? styles.warningIcon : styles.errorIcon}>
-                      {modal.type === "warning" ? "⚠️" : "❌"}
-                    </div>
-                  )}
-                  
-                  <h3 style={styles.modalTitle}>{modal.title}</h3>
-                  <p style={styles.modalMessage}>{modal.message}</p>
-                  {/* Remove the OK button since modal auto-closes */}
-                </div>
+
+      <div style={styles.modalOverlay}>
+        <div style={styles.modal}>
+          <div style={styles.modalContent}>
+            {/* Success Icon for success modals */}
+            {modal.type === "success" && (
+              <div style={styles.successIcon}>
+                <FiCheck size={25} />
               </div>
-            </div>
-          
+            )}
+
+            {/* Warning/Error Icon for other modals */}
+            {modal.type !== "success" && (
+              <div style={modal.type === "warning" ? styles.warningIcon : styles.errorIcon}>
+                {modal.type === "warning" ? "⚠️" : "❌"}
+              </div>
+            )}
+
+            <h3 style={styles.modalTitle}>{modal.title}</h3>
+            <p style={styles.modalMessage}>{modal.message}</p>
+            {/* Remove the OK button since modal auto-closes */}
+          </div>
+        </div>
+      </div>
+
     );
   };
 
@@ -168,9 +168,9 @@ const ContactUs = () => {
       <div style={styles.qrContainer}>
         <img src={QR} alt="Store QR" style={styles.qrImage} />
       </div>
-      <a 
+      <a
         href="https://www.google.com/maps/dir//94  ,+Pallikudathan+St,+beside+Gandhi+Road,+Ennaikaran,+Kanchipuram,+Tamil+Nadu+631501/@12.8273198,79.6238043,12z/data=!4m8!4m7!1m0!1m5!1m1!1s0x3a52c2f9ffbc5e59:0x9de020014ac65c24!2m2!1d79.7062062!2d12.8273326?entry=ttu"
-        target="_blank" 
+        target="_blank"
         rel="noopener noreferrer"
         style={styles.getDirectionsBtn}
       >
@@ -186,7 +186,7 @@ const ContactUs = () => {
   return (
     <>
       <Header />
-      
+
       {/* Modal Popup */}
       <ModalPopup />
 
@@ -279,25 +279,25 @@ const ContactUs = () => {
                   {/* Contact & WhatsApp */}
                   <div style={{ display: 'grid', gridTemplateColumns: formRowColumns, gap: '12px' }}>
                     <div style={styles.formGroup}>
-  <label style={styles.label}>
-    <FiPhone style={styles.inputIcon} /> Contact Number *
-  </label>
-  <input
-    type="tel"
-    name="contactNumber"
-    value={formData.contactNumber}
-    onChange={handleInputChange}
-    style={{
-      ...styles.input,
-      borderColor: contactError ? '#F44336' : '#e0e0e0'
-    }}
-    placeholder="Enter your contact number"
-    required
-  />
-  {contactError && (
-    <span style={styles.errorMessage}>{contactError}</span>
-  )}
-</div>
+                      <label style={styles.label}>
+                        <FiPhone style={styles.inputIcon} /> Contact Number *
+                      </label>
+                      <input
+                        type="tel"
+                        name="contactNumber"
+                        value={formData.contactNumber}
+                        onChange={handleInputChange}
+                        style={{
+                          ...styles.input,
+                          borderColor: contactError ? '#F44336' : '#e0e0e0'
+                        }}
+                        placeholder="Enter your contact number"
+                        required
+                      />
+                      {contactError && (
+                        <span style={styles.errorMessage}>{contactError}</span>
+                      )}
+                    </div>
                     <div style={styles.formGroup}>
                       <label style={styles.label}>
                         <FiMessageSquare style={styles.inputIcon} /> WhatsApp Number *
@@ -343,8 +343,8 @@ const ContactUs = () => {
                     />
                   </div>
 
-                  <button 
-                    type="submit" 
+                  <button
+                    type="submit"
                     style={{
                       ...styles.submitButton,
                       opacity: loading ? 0.7 : 1,
@@ -368,16 +368,16 @@ const ContactUs = () => {
             <h2 style={styles.visitStoreTitle}>Visit Our Store</h2>
             <p style={styles.visitStoreSubtitle}>Walk into a world of heritage, silk, and style</p>
             <div style={styles.compactMapContainer}>
-              <a 
+              <a
                 href="https://www.google.com/maps/dir//94  ,+Pallikudathan+St,+beside+Gandhi+Road,+Ennaikaran,+Kanchipuram,+Tamil+Nadu+631501/@12.8273198,79.6238043,12z/data=!4m8!4m7!1m0!1m5!1m1!1s0x3a52c2f9ffbc5e59:0x9de020014ac65c24!2m2!1d79.7062062!2d12.8273326?entry=ttu"
-                target="_blank" 
+                target="_blank"
                 rel="noopener noreferrer"
                 style={styles.compactMapLink}
               >
                 <div style={styles.compactMapWrapper}>
                   <iframe
                     title="Hari Silk Location"
-                    src="https://www.google.com/maps/embed?pb=  !1m18!1m12!1m3!1d3899.730501285772!2d79.7062062!3d12.8273326!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x3a52c2f9ffbc5e59%3A0x9de020014ac65c24!2s94%2C%20Pallikudathan%20St%2C%20beside%20Gandhi%20Road%2C%20Ennaikaran%2C%20Kanchipuram%2C%20Tamil%20Nadu%20631501!5e0!3m2!1sen!2sin!4v1731343063431!5m2!1sen!2sin"
+                    src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3890.353342531327!2d79.70428994511097!3d12.820412808061482!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x3a52c2f9ffbc5e59%3A0x9de020014ac65c24!2sHari%20Silks!5e0!3m2!1sen!2sin!4v1740203000000!5m2!1sen!2sin"
                     style={styles.compactMapIframe}
                     allowFullScreen=""
                     loading="lazy"
@@ -387,9 +387,9 @@ const ContactUs = () => {
               </a>
             </div>
             <div style={styles.mapActions}>
-              <a 
+              <a
                 href="https://www.google.com/maps/dir//94  ,+Pallikudathan+St,+beside+Gandhi+Road,+Ennaikaran,+Kanchipuram,+Tamil+Nadu+631501/@12.8273198,79.6238043,12z/data=!4m8!4m7!1m0!1m5!1m1!1s0x3a52c2f9ffbc5e59:0x9de020014ac65c24!2m2!1d79.7062062!2d12.8273326?entry=ttu"
-                target="_blank" 
+                target="_blank"
                 rel="noopener noreferrer"
                 style={styles.directionsButton}
               >
@@ -399,7 +399,7 @@ const ContactUs = () => {
           </div>
         </div>
       </div>
-      
+
       <Footer />
     </>
   );
@@ -484,11 +484,11 @@ const styles = {
     minHeight: '450px',
   },
   errorMessage: {
-  fontSize: '12px',
-  color: '#F44336',
-  marginTop: '4px',
-  textAlign: 'left',
-},
+    fontSize: '12px',
+    color: '#F44336',
+    marginTop: '4px',
+    textAlign: 'left',
+  },
   formTitle: {
     fontSize: '22px',
     fontWeight: '600',
