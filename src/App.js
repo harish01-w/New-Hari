@@ -10,6 +10,7 @@ import Dashboard from './Screens/Dashboard';
 import ViewCart from './Screens/ViewCart';
 import Admin_Category from './Screens/Admin_Category';
 import Admin_Product from './Screens/Admin_Product';
+import Admin_Customer from './Screens/Admin_Customer';
 import Admin_Promotions from './Screens/Admin_Promotions';
 import Admin_Order from './Screens/Admin_Order';
 import Wishlist from "./Screens/Wishlist";
@@ -52,6 +53,7 @@ function App() {
         <Route path="/Dashboard" element={<Dashboard />} />
         <Route path="/Admin_Category" element={<Admin_Category />} />
         <Route path="/Admin_Product" element={<Admin_Product />} />
+        <Route path="/Admin_Customer" element={<Admin_Customer />} />
         <Route path="/Admin_Promotions" element={<Admin_Promotions />} />
         <Route path="/Admin_Order" element={<Admin_Order />} />
         <Route path="/Admin_OrderView" element={<Admin_OrderView />} />

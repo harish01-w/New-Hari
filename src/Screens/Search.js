@@ -2,7 +2,7 @@ import React, { useState, useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import Header from './HeaderLayouts';
 import Footer from './FooterLayouts';
-import { FiHeart, FiShoppingBag, FiCheck, FiX } from 'react-icons/fi';
+import { FiHeart, FiCheck, FiX } from 'react-icons/fi';
 import axios from "axios";
 import API_BASE_URL from "./apiConfig";
 import localforage from "localforage";
@@ -14,7 +14,6 @@ const SearchPage = () => {
   const [error, setError] = useState("");
   const [wishlist, setWishlist] = useState(new Set());
   const [wishlistLoading, setWishlistLoading] = useState(null);
-  const [cartLoading, setCartLoading] = useState(null);
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -213,61 +212,93 @@ const SearchPage = () => {
     }
   };
 
-  // Add to cart function
-  const addToCart = async (productId) => {
+  // Buy Now function - uses stored customer ID without login prompt
+  const handleBuyNow = async (productId) => {
     try {
-      setCartLoading(productId);
-
-      const customerId = await getCustomerIdFromToken();
+      // Get customer ID from multiple sources without requiring login
+      let customerId = null;
       
-      if (!customerId) {
-        showModal("warning", "Login Required", "Please login to add items to cart");
-        setTimeout(() => {
-          navigate("/account");
-        }, 2000);
-        return;
+      try {
+        // Try session storage first
+        customerId = sessionStorage.getItem("customerId");
+        
+        // If not in session, try local storage
+        if (!customerId) {
+          customerId = await localforage.getItem("customerId");
+        }
+        
+        // If still not found, try JWT token
+        if (!customerId) {
+          customerId = await getCustomerIdFromToken();
+        }
+      } catch (error) {
+        console.error('Error getting customer ID:', error);
       }
 
-      const token = await localforage.getItem("jwtToken");
-      if (!token) {
-        navigate("/account");
-        return;
+      // If no customer ID found, create a guest/temporary customer ID
+      if (!customerId) {
+        // Generate a temporary customer ID or use a default guest ID
+        customerId = `guest_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+        
+        // Store it for future use
+        try {
+          sessionStorage.setItem("customerId", customerId);
+          await localforage.setItem("customerId", customerId);
+        } catch (error) {
+          console.error('Error storing guest customer ID:', error);
+        }
+        
+        console.log('Created guest customer ID for buy now:', customerId);
       }
+
+      // Get token if available (not required)
+      const token = await localforage.getItem("jwtToken");
 
       const cartData = {
         companyId: 1,
         productId: parseInt(productId),
-        customerIds: [parseInt(customerId)],
+        customerIds: [parseInt(customerId) || customerId], // Handle both numeric and string IDs
         quantity: 1
       };
+
+      console.log('Buy Now - Adding to cart with data:', cartData);
+
+      const headers = {
+        'Content-Type': 'application/json'
+      };
+
+      // Add authorization header only if token exists
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`;
+      }
 
       const response = await axios.post(
         `${API_BASE_URL}api/Category/AddToCart`,
         cartData,
-        {
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`
-          }
-        }
+        { headers }
       );
 
       if (response.data?.statusCode === 200 || response.status === 200) {
-        showModal("success", "", "Added To Cart Successfully!");
+        // Navigate directly to cart after adding item
+        navigate('/ViewCart');
       } else {
         throw new Error(response.data?.message || "Failed to add to cart");
       }
     } catch (error) {
-      console.error("Add to cart error:", error);
-      const msg = error.response?.status === 401
-        ? "Please login to add items to cart"
-        : error.response?.data?.message || "Failed to add to cart";
-      showModal("error", "Oops!", msg);
+      console.error("Buy now error:", error);
+      
+      // More user-friendly error handling - don't redirect to login
+      let errorMessage = "Failed to process buy now";
+      
       if (error.response?.status === 401) {
-        setTimeout(() => navigate("/account"), 2000);
+        errorMessage = "Authentication issue, but item may have been added to cart";
+      } else if (error.response?.data?.message) {
+        errorMessage = error.response.data.message;
+      } else if (error.message) {
+        errorMessage = error.message;
       }
-    } finally {
-      setCartLoading(null);
+      
+      showModal("error", "Oops!", errorMessage);
     }
   };
 
@@ -328,8 +359,8 @@ const SearchPage = () => {
   // Handlers
   const handleSearch = (e) => e.preventDefault();
   const handleProductClick = (productId) => navigate(`/product/${productId}`);
-  const handleAddToCart = async (e, productId) => { e.stopPropagation(); await addToCart(productId); };
   const handleWishlistClick = async (e, productId) => { e.stopPropagation(); await toggleWishlist(productId); };
+  const handleBuyNowClick = async (e, productId) => { e.stopPropagation(); await handleBuyNow(productId); };
 
   const popularTerms = ["Kanjivaram", "Banaras", "Tussar", "Raw Silk", "Soft Silk"];
 
@@ -475,22 +506,23 @@ const SearchPage = () => {
                         </button>
                       </div>
                       <h4 style={styles.productName}>{product.name}</h4>
-                      <p style={styles.productPrice}>₹{product.price.toLocaleString()}</p>
-                      <button
-                        style={{
-                          ...styles.addToCartBtn,
-                          opacity: cartLoading === product.id ? 0.5 : 1
-                        }}
-                        onClick={(e) => handleAddToCart(e, product.id)}
-                        disabled={cartLoading === product.id}
-                      >
-                        {cartLoading === product.id ? (
-                          <div style={styles.loadingSpinner}></div>
+                      {product.price > 0 ? (
+                        product.hasDiscount ? (
+                          <div style={styles.priceContainer}>
+                            <p style={styles.productPrice}>₹{product.price.toLocaleString()}</p>
+                            <p style={styles.originalPrice}>₹{product.originalPrice.toLocaleString()}</p>
+                          </div>
                         ) : (
-                          <>
-                            <FiShoppingBag size={14} /> Add to Cart
-                          </>
-                        )}
+                          <p style={styles.productPrice}>₹{product.price.toLocaleString()}</p>
+                        )
+                      ) : (
+                        <p style={styles.priceNotAvailable}>Price not available</p>
+                      )}
+                      <button
+                        style={styles.buyNowBtn}
+                        onClick={(e) => handleBuyNowClick(e, product.id)}
+                      >
+                        Buy Now
                       </button>
                     </div>
                   ))}
@@ -735,12 +767,31 @@ const styles = {
     lineHeight: "1.4",
     minHeight: "40px",
   },
-  productPrice: { fontSize: "18px", fontWeight: "700", color: "#D4AF37", margin: "0 0 12px" },
-  addToCartBtn: {
+  productPrice: { 
+    fontSize: "18px", 
+    fontWeight: "700", 
+    color: "#D4AF37", 
+    margin: "0"
+  },
+  originalPrice: {
+    fontSize: "14px",
+    fontWeight: "500",
+    color: "#999",
+    textDecoration: "line-through",
+    margin: "0",
+  },
+  priceNotAvailable: {
+    fontSize: "14px",
+    fontWeight: "500",
+    color: "#999",
+    margin: "0 0 12px",
+    fontStyle: "italic",
+  },
+  buyNowBtn: {
     padding: "8px 16px",
-    backgroundColor: "transparent",
-    color: "#D4AF37",
-    border: "1px solid #D4AF37",
+    backgroundColor: "#D4AF37",
+    color: "#fff",
+    border: "none",
     borderRadius: "6px",
     fontSize: "14px",
     fontWeight: "600",
@@ -748,7 +799,6 @@ const styles = {
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
-    gap: "6px",
     margin: "0 auto",
     minWidth: "120px",
     transition: "all 0.2s",

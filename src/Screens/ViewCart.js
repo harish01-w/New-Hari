@@ -20,7 +20,6 @@ const Checkout = () => {
     district: "",
     state: "",
     pinCode: "",
-    deliveryOption: "delivery",
     sameAsContact: false
   });
   const [loading, setLoading] = useState(true);
@@ -215,10 +214,7 @@ const Checkout = () => {
   };
 
   const handleDeliveryOptionChange = (option) => {
-    setCustomerInfo(prev => ({
-      ...prev,
-      deliveryOption: option
-    }));
+    // Removed - no longer needed since we only support home delivery
   };
 
   const handleTermsCheckboxChange = (e) => {
@@ -293,7 +289,7 @@ const Checkout = () => {
       District: customerInfo.district,
       State: customerInfo.state,
       PINCode: customerInfo.pinCode,
-      DeliveryType: customerInfo.deliveryOption === 'delivery' ? 'Home Delivery' : 'Store Pickup',
+      DeliveryType: 'Home Delivery', // Always home delivery now
       Products: products
     };
     return orderData;
@@ -637,19 +633,38 @@ const Checkout = () => {
             <strong style={{ color: '#D4AF37' }}>₹{getTotal().toLocaleString('en-IN')}</strong>
           </div>
         </div>
-        {/* Delivery Options */}
+        {/* Delivery Options - Home Delivery Only */}
         <div style={styles.deliverySection}>
-          <h3 style={styles.deliveryTitle}>Select Delivery Option</h3>
+          <h3 style={styles.deliveryTitle}>Delivery Option</h3>
           <div style={styles.deliveryOptions}>
-            <div style={{ ...styles.deliveryOption, ...(customerInfo.deliveryOption === 'delivery' ? styles.deliveryOptionSelected : {}) }}
-              onClick={() => handleDeliveryOptionChange('delivery')} >
+            <div style={{ ...styles.deliveryOption, ...styles.deliveryOptionSelected }}>
               <div style={styles.deliveryIcon}>🚚</div>
-              <div style={styles.deliveryText}> <div style={styles.deliveryLabel}>Home Delivery</div>
+              <div style={styles.deliveryText}>
+                <div style={styles.deliveryLabel}>Home Delivery</div>
                 <div style={styles.deliveryDesc}>Get it delivered to your doorstep</div>
-              </div> <div style={styles.radioCircle}> {customerInfo.deliveryOption === 'delivery' && <div style={styles.radioInner} />}
-              </div> </div> <div style={{ ...styles.deliveryOption, ...(customerInfo.deliveryOption === 'pickup' ? styles.deliveryOptionSelected : {}) }} onClick={() => handleDeliveryOptionChange('pickup')} >
-              <div style={styles.deliveryIcon}>🏪</div>
-              <div style={styles.deliveryText}> <div style={styles.deliveryLabel}>Store Pickup</div> <div style={styles.deliveryDesc}>Pick up from our store</div> </div> <div style={styles.radioCircle}> {customerInfo.deliveryOption === 'pickup' && <div style={styles.radioInner} />} </div> </div> </div> </div> {/* Buttons with same width */} <div style={styles.summaryButtons}> <button onClick={() => setStep(2)} style={styles.checkoutBtn} disabled={cartItems.length === 0} > CHECKOUT </button> <button onClick={() => navigate('/')} style={styles.continueShoppingBtn} > ← Continue Shopping </button> </div>
+              </div>
+              <div style={styles.radioCircle}>
+                <div style={styles.radioInner} />
+              </div>
+            </div>
+          </div>
+        </div>
+        {/* Buttons with same width */}
+        <div style={styles.summaryButtons}>
+          <button
+            onClick={() => setStep(2)}
+            style={styles.checkoutBtn}
+            disabled={cartItems.length === 0}
+          >
+            CHECKOUT
+          </button>
+          <button
+            onClick={() => navigate('/')}
+            style={styles.continueShoppingBtn}
+          >
+            ← Continue Shopping
+          </button>
+        </div>
 
       </div>
     </div>
@@ -893,6 +908,42 @@ const Checkout = () => {
               </div>
             </div>
           </div>
+
+          {/* Product Summary Section */}
+          <div style={styles.productSummarySection}>
+            <h3 style={styles.sectionTitle}>Order Summary</h3>
+            <div style={styles.productSummaryContainer}>
+              {cartItems.map((item) => (
+                <div key={item.id} style={styles.summaryItem}>
+                  <div style={styles.summaryItemImage}>
+                    <img
+                      src={item.image}
+                      alt={item.name}
+                      style={styles.summaryItemImg}
+                      onError={(e) => {
+                        e.target.src = getFallbackImage();
+                      }}
+                    />
+                  </div>
+                  <div style={styles.summaryItemDetails}>
+                    <div style={styles.summaryItemName}>{item.name}</div>
+                    <div style={styles.summaryItemInfo}>
+                      <span style={styles.summaryItemQty}>Qty: {item.qty}</span>
+                      <span style={styles.summaryItemPrice}>₹{item.price.toLocaleString('en-IN')} each</span>
+                    </div>
+                  </div>
+                  <div style={styles.summaryItemTotal}>
+                    ₹{calculateItemTotal(item).toLocaleString('en-IN')}
+                  </div>
+                </div>
+              ))}
+              <div style={styles.summaryTotalRow}>
+                <span style={styles.summaryTotalLabel}>Total Amount:</span>
+                <span style={styles.summaryTotalAmount}>₹{getTotal().toLocaleString('en-IN')}</span>
+              </div>
+            </div>
+          </div>
+
           {/* Purchase Rules */}
           <div style={styles.rulesContainer}>
             <span style={styles.rulesTitle}>Important Purchase Rules:</span>
@@ -2305,6 +2356,88 @@ const styles = {
     fontSize: "15px",
     fontWeight: "600",
     transition: "0.2s",
+  },
+  // Product Summary Styles
+  productSummarySection: {
+    marginBottom: "20px",
+    padding: "15px",
+    backgroundColor: "#f9f9f9",
+    borderRadius: "8px",
+    border: "1px solid #eee",
+    boxSizing: 'border-box',
+    width: '100%',
+  },
+  productSummaryContainer: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '10px',
+  },
+  summaryItem: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '12px',
+    padding: '10px',
+    backgroundColor: '#fff',
+    borderRadius: '6px',
+    border: '1px solid #eee',
+  },
+  summaryItemImage: {
+    flexShrink: 0,
+  },
+  summaryItemImg: {
+    width: '40px',
+    height: '40px',
+    objectFit: 'cover',
+    borderRadius: '4px',
+  },
+  summaryItemDetails: {
+    flex: 1,
+    minWidth: 0,
+  },
+  summaryItemName: {
+    fontSize: '13px',
+    fontWeight: '600',
+    color: '#222',
+    marginBottom: '4px',
+    lineHeight: '1.3',
+  },
+  summaryItemInfo: {
+    display: 'flex',
+    gap: '12px',
+    fontSize: '11px',
+    color: '#666',
+  },
+  summaryItemQty: {
+    fontWeight: '500',
+  },
+  summaryItemPrice: {
+    fontWeight: '500',
+  },
+  summaryItemTotal: {
+    fontSize: '13px',
+    fontWeight: '700',
+    color: '#D4AF37',
+    flexShrink: 0,
+  },
+  summaryTotalRow: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: '12px 10px',
+    marginTop: '8px',
+    backgroundColor: '#fff',
+    borderRadius: '6px',
+    border: '2px solid #D4AF37',
+  },
+  summaryTotalLabel: {
+    fontSize: '14px',
+    fontWeight: '700',
+    color: '#222',
+  },
+  summaryTotalAmount: {
+    fontSize: '16px',
+    fontWeight: '700',
+    color: '#D4AF37',
   },
 };
 
