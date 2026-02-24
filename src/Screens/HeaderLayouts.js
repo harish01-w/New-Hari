@@ -11,7 +11,7 @@ import {
   FiMoreVertical,
   FiExternalLink,
   FiLock,
-  FiDatabase, FiBox, FiSquare
+  FiDatabase, FiBox, FiSquare, FiTruck
 } from "react-icons/fi";
 import localforage from "localforage";
 import harisilkLogo from "../assets/Harisilklogo.png";
@@ -79,7 +79,7 @@ const Header = () => {
           box-shadow: 0 4px 12px rgba(0,0,0,0.1);
           z-index: 1000;
           display: none;
-          grid-template-columns: repeat(4, 1fr);
+          grid-template-columns: repeat(5, 1fr);
           gap: 1rem;
           border-bottom: 1px solid #eee;
         }
@@ -597,6 +597,22 @@ const Header = () => {
     closeMobileMenu();
   };
 
+  // Handle My Orders click
+  const handleMyOrdersClick = async (e) => {
+    e.preventDefault();
+    console.log('My Orders clicked, checking auth...');
+
+    const authSuccess = await requireAuth("Please login to view your orders");
+    if (!authSuccess) {
+      console.log('Auth failed, not navigating to orders');
+      return;
+    }
+
+    console.log('Auth passed, navigating to orders');
+    navigate('/Myorder');
+    closeMobileMenu();
+  };
+
   // Handle account icon click
   const handleAccountClick = async (e) => {
     e.preventDefault();
@@ -841,6 +857,14 @@ const Header = () => {
           <FiShoppingBag size={15} />
           <span className="mobile-icon-label">Bag</span>
           {cartCount > 0 && <span style={mobileCartCount}>{cartCount}</span>}
+        </a>
+        <a
+          href="/Myorder"
+          className="mobile-icon-item"
+          onClick={handleMyOrdersClick}
+        >
+          <FiTruck size={15} />
+          <span className="mobile-icon-label">Orders</span>
         </a>
       </div>
 
@@ -1280,6 +1304,13 @@ const Header = () => {
           >
             <FiShoppingBag size={20} />
             {cartCount > 0 && <span style={cartCount}>{cartCount}</span>}
+          </a>
+          <a
+            href="/Myorder"
+            style={iconButton}
+            onClick={handleMyOrdersClick}
+          >
+            <FiTruck size={20} />
           </a>
         </div>
 
