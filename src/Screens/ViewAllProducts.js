@@ -8,6 +8,7 @@ import API_BASE_URL from "./apiConfig";
 import localforage from "localforage";
 import Slider from 'rc-slider';
 import 'rc-slider/assets/index.css';
+import ProductImageWithWatermark from '../components/ProductImageWithWatermark';
 
 const KanchipuramPattuSarees = () => {
   const [selectedColor, setSelectedColor] = useState(null);
@@ -952,22 +953,18 @@ const KanchipuramPattuSarees = () => {
                       onTouchStart={() => isMobile && setHoveredCard(product.id)}
                     >
                       <div style={isMobile ? mobileProductImageWrapper : productImageWrapper}>
-                        <img
+                        <ProductImageWithWatermark
                           src={product.image}
                           alt={product.name}
-                          onContextMenu={(e) => e.preventDefault()}
-                          draggable={false}
-                          onDragStart={(e) => e.preventDefault()}
-                          onMouseDown={(e) => e.preventDefault()}
                           style={{
                             ...(isMobile ? mobileProductImage : productImage),
                             transform: isHovered ? 'scale(1.08)' : 'scale(1)',
                             userSelect: 'none'
                           }}
+                          watermarkText="Hari Silks"
+                          watermarkOpacity={0.3}
+                          watermarkFontSize="24px"
                         />
-                        <div style={watermarkOverlay}>
-                          <span style={watermarkText}>Hari Silks</span>
-                        </div>
                         {product.isSoldOut && (
                           <div style={{
                             position: 'absolute',
@@ -2023,27 +2020,25 @@ const styles = {
 // Add CSS animations
 const watermarkOverlay = {
   position: 'absolute',
-  top: 0,
-  left: 0,
-  width: '100%',
-  height: '100%',
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
+  top: '50%',
+  left: '50%',
+  transform: 'translate(-50%, -50%)',
   pointerEvents: 'none',
   zIndex: 2,
 };
 
 const watermarkText = {
-  fontSize: '24px',
+  fontSize: '28px',
   fontWeight: '700',
-  color: 'rgba(0, 0, 0, 0.06)',
-  fontFamily: "'Playfair Display', serif",
-  textTransform: 'uppercase',
-  letterSpacing: '4px',
-  transform: 'rotate(-25deg)',
+  color: 'rgba(255, 255, 255, 0.35)',
+  fontFamily: "'Arial', sans-serif",
+  fontStyle: 'italic',
   whiteSpace: 'nowrap',
   userSelect: 'none',
+  letterSpacing: '2px',
+  textShadow: '3px 3px 6px rgba(0, 0, 0, 0.5)',
+  textTransform: 'uppercase',
+  textAlign: 'center'
 };
 
 const styleSheet = document.createElement("style");

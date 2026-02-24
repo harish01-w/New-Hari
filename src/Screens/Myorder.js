@@ -5,6 +5,7 @@ import Header from './HeaderLayouts';
 import Footer from './FooterLayouts';
 import localforage from "localforage";
 import axios from "axios";
+import ProductImageWithWatermark from '../components/ProductImageWithWatermark';
 
 const MyOrders = () => {
   const [orders, setOrders] = useState([]);
@@ -295,10 +296,13 @@ const MyOrders = () => {
                           {order.orderItems.map((item, index) => (
                             <div key={item.id || index} style={styles.orderItem}>
                               <div style={styles.itemImageContainer}>
-                                <img 
+                                <ProductImageWithWatermark
                                   src={item.productImage || "https://via.placeholder.com/60x60/eee/999?text=Product"} 
                                   alt={item.productName}
                                   style={styles.itemImage}
+                                  watermarkText="Hari Silks"
+                                  watermarkOpacity={0.3}
+                                  watermarkFontSize="12px"
                                   onError={(e) => {
                                     e.target.src = "https://via.placeholder.com/60x60/eee/999?text=Product";
                                   }}
@@ -348,10 +352,13 @@ const MyOrders = () => {
                     <div style={styles.trackingInfo}>
                       <div style={styles.trackingProduct}>
                         <div style={styles.trackingImageContainer}>
-                          <img 
+                          <ProductImageWithWatermark
                             src={selectedItem.productImage || "https://via.placeholder.com/70x70/eee/999?text=Product"} 
                             alt={selectedItem.productName}
                             style={styles.trackingImage}
+                            watermarkText="Hari Silks"
+                            watermarkOpacity={0.3}
+                            watermarkFontSize="14px"
                           />
                         </div>
                         <div style={styles.trackingProductInfo}>

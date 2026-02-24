@@ -6,6 +6,7 @@ import { FiEye, FiShoppingBag, FiHeart, FiTag, FiCheck } from 'react-icons/fi';
 import axios from "axios";
 import API_BASE_URL from "./apiConfig";
 import localforage from "localforage";
+import ProductImageWithWatermark from '../components/ProductImageWithWatermark';
 import sareeLeft from '../assets/ourcollection1.jpeg';
 import sareeRight from '../assets/ourcollection2.jpeg';
 
@@ -506,13 +507,16 @@ const Promotion = () => {
                       )}
 
                       {/* Product Image */}
-                      <img
+                      <ProductImageWithWatermark
                         src={product.imagePath}
                         alt={product.prodName}
                         style={{
                           ...styles.productImage,
                           transform: hoveredCard === product.id ? 'scale(1.08)' : 'scale(1)'
                         }}
+                        watermarkText="Hari Silks"
+                        watermarkOpacity={0.3}
+                        watermarkFontSize="24px"
                       />
 
                       {/* Hover Action Buttons - Bottom Center */}

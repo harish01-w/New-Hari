@@ -2,6 +2,8 @@ import React from "react";
 import { HashRouter as Router, Routes, Route, Navigate } from "react-router-dom";
 import { useLocation } from "react-router-dom";
 import { useEffect } from "react";
+import useScreenshotPrevention from './Hooks/useScreenshotPrevention';
+import { initializeAllProtections } from './utils/screenshotPrevention';
  
 import Home from './Screens/Home';
 import AdminLogin from './Screens/AdminLogin';
@@ -26,8 +28,16 @@ import ViewProduct from "./Screens/ViewProduct";
 import Profile from "./Screens/Profile";
 import Myorder from "./Screens/Myorder";
 import ProtectedRoute from "./components/ProtectedRoute";
+
 function App() {
   useScrollToTop();
+  useScreenshotPrevention();
+  
+  useEffect(() => {
+    // Initialize all screenshot prevention protections
+    initializeAllProtections();
+  }, []);
+  
   return (
     <div className="main-content">
       <Routes>

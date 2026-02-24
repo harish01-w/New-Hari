@@ -6,6 +6,7 @@ import { FiHeart, FiShoppingBag, FiCheck, FiX } from 'react-icons/fi';
 import axios from "axios";
 import API_BASE_URL from "./apiConfig";
 import localforage from "localforage";
+import ProductImageWithWatermark from '../components/ProductImageWithWatermark';
 
 const SearchPage = () => {
   const [searchQuery, setSearchQuery] = useState("");
@@ -444,10 +445,13 @@ const SearchPage = () => {
                       onClick={() => handleProductClick(product.id)}
                     >
                       <div style={styles.imageWrapper}>
-                        <img
+                        <ProductImageWithWatermark
                           src={product.image}
                           alt={product.name}
                           style={styles.productImage}
+                          watermarkText="Hari Silks"
+                          watermarkOpacity={0.3}
+                          watermarkFontSize="24px"
                           onError={(e) => {
                             e.target.src = "https://via.placeholder.com/250/e0e0e0/999999?text=Image+Error";
                           }}

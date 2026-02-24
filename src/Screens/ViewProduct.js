@@ -6,6 +6,7 @@ import axios from "axios";
 import API_BASE_URL from "./apiConfig";
 import localforage from "localforage";
 import { FiEye, FiShoppingBag, FiHeart, FiArrowLeft, FiCheck } from "react-icons/fi";
+import ProductImageWithWatermark from '../components/ProductImageWithWatermark';
 
 const ProductDetail = () => {
   const { id } = useParams();
@@ -713,22 +714,17 @@ const ProductDetail = () => {
         onMouseLeave={() => setShowActions(false)}
       >
         <div style={styles.imageContainer}>
-          <img
+          <ProductImageWithWatermark
             src={item.image}
             alt={item.name}
             style={{ ...styles.relatedImage, userSelect: 'none' }}
-            onContextMenu={(e) => e.preventDefault()}
-            draggable={false}
-            onDragStart={(e) => e.preventDefault()}
-            onMouseDown={(e) => e.preventDefault()}
             onError={(e) => {
               e.target.src = getFallbackImage();
             }}
+            watermarkText="Hari Silks"
+            watermarkOpacity={0.3}
+            watermarkFontSize="24px"
           />
-          {/* Watermark overlay */}
-          <div style={styles.watermarkOverlay}>
-            <span style={styles.watermarkText}>Hari Silks</span>
-          </div>
 
           {/* Circular Quick Actions - Center of the image */}
           {showActions && (
@@ -920,22 +916,17 @@ const ProductDetail = () => {
                 {/* Left: Images with fixed container */}
                 <div style={styles.imageSection}>
                   <div style={styles.mainImageContainer}>
-                    <img
+                    <ProductImageWithWatermark
                       src={selectedImage}
                       alt={product.name}
                       style={{ ...styles.mainImage, userSelect: 'none' }}
-                      onContextMenu={(e) => e.preventDefault()}
-                      draggable={false}
-                      onDragStart={(e) => e.preventDefault()}
-                      onMouseDown={(e) => e.preventDefault()}
                       onError={(e) => {
                         e.target.src = getFallbackImage();
                       }}
+                      watermarkText="Hari Silks"
+                      watermarkOpacity={0.3}
+                      watermarkFontSize="24px"
                     />
-                    {/* Watermark overlay */}
-                    <div style={styles.watermarkOverlay}>
-                      <span style={styles.watermarkText}>Hari Silks</span>
-                    </div>
                     {product.isSoldOut && (
                       <div style={{
                         position: 'absolute',

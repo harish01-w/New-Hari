@@ -5,6 +5,7 @@ import Footer from '../Screens/FooterLayouts';
 import axios from "axios";
 import API_BASE_URL from "../Screens/apiConfig";
 import localforage from "localforage";
+import ProductImageWithWatermark from '../components/ProductImageWithWatermark';
 
 const Wishlist = () => {
   const [wishlistItems, setWishlistItems] = useState([]);
@@ -273,14 +274,38 @@ const Wishlist = () => {
                 // Mobile Card View
                 <div key={item.id} style={styles.mobileCard}>
                   <div style={styles.mobileProductSection}>
-                    <img
-                      src={item.image}
-                      alt={item.name}
-                      style={styles.mobileProductImage}
-                      onError={(e) => {
-                        e.target.src = "https://via.placeholder.com/80?text=No+Image";
-                      }}
-                    />
+                    <div style={{ position: 'relative', display: 'inline-block' }}>
+                      <img
+                        src={item.image}
+                        alt={item.name}
+                        style={styles.mobileProductImage}
+                        onError={(e) => {
+                          e.target.src = "https://via.placeholder.com/80?text=No+Image";
+                        }}
+                      />
+                      <div style={{
+                        position: 'absolute',
+                        top: 0,
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        pointerEvents: 'none',
+                        zIndex: 2,
+                      }}>
+                        <span style={{
+                          fontSize: '10px',
+                          fontWeight: '700',
+                          color: 'rgba(255, 255, 255, 0.3)',
+                          textShadow: '1px 1px 2px rgba(0, 0, 0, 0.3)',
+                          transform: 'rotate(-45deg)',
+                          whiteSpace: 'nowrap',
+                          letterSpacing: '1px',
+                        }}>Hari Silks</span>
+                      </div>
+                    </div>
                     <div style={styles.mobileProductInfo}>
                       <span style={styles.mobileProductName}>{item.name}</span>
                       {item.categoryName && (
@@ -314,14 +339,38 @@ const Wishlist = () => {
                 // Desktop Table View
                 <div key={item.id} style={styles.tableRow}>
                   <div style={styles.productCell}>
-                    <img
-                      src={item.image}
-                      alt={item.name}
-                      style={styles.productImage}
-                      onError={(e) => {
-                        e.target.src = "https://via.placeholder.com/80?text=No+Image";
-                      }}
-                    />
+                    <div style={{ position: 'relative', display: 'inline-block' }}>
+                      <img
+                        src={item.image}
+                        alt={item.name}
+                        style={styles.productImage}
+                        onError={(e) => {
+                          e.target.src = "https://via.placeholder.com/80?text=No+Image";
+                        }}
+                      />
+                      <div style={{
+                        position: 'absolute',
+                        top: 0,
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        pointerEvents: 'none',
+                        zIndex: 2,
+                      }}>
+                        <span style={{
+                          fontSize: '8px',
+                          fontWeight: '700',
+                          color: 'rgba(255, 255, 255, 0.3)',
+                          textShadow: '1px 1px 2px rgba(0, 0, 0, 0.3)',
+                          transform: 'rotate(-45deg)',
+                          whiteSpace: 'nowrap',
+                          letterSpacing: '0.5px',
+                        }}>Hari Silks</span>
+                      </div>
+                    </div>
                     <div>
                       <span style={styles.productName}>{item.name}</span>
                       {item.categoryName && (

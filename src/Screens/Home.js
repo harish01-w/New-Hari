@@ -7,6 +7,7 @@ import API_BASE_URL from "./apiConfig";
 import localforage from "localforage";
 import Header from './HeaderLayouts';
 import Footer from './FooterLayouts';
+import ProductImageWithWatermark from '../components/ProductImageWithWatermark';
 import saree5 from "../assets/saree5.webp";
 import saree2 from "../assets/saree2.jpg";
 import saree3 from "../assets/saree3.jfif";
@@ -361,16 +362,15 @@ function Home() {
           onMouseLeave={() => shouldApplyHover && setIsHovered(false)}
         >
           <div style={{ ...imageWrapper, ...imageStyle }}>
-            <img
+            <ProductImageWithWatermark
               src={imageError ? getDefaultImage() : img}
               alt={title}
               style={{ ...collectionImage, ...(imageStyle?.img || {}), userSelect: 'none' }}
               onError={handleImageError}
               loading="lazy"
-              onContextMenu={(e) => e.preventDefault()}
-              draggable={false}
-              onDragStart={(e) => e.preventDefault()}
-              onMouseDown={(e) => e.preventDefault()}
+              watermarkText="Hari Silks"
+              watermarkOpacity={0.3}
+              watermarkFontSize="24px"
             />
             {isSoldOut && (
               <div style={{
