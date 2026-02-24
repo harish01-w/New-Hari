@@ -5,8 +5,8 @@ const ProductImageWithWatermark = ({
   alt, 
   style = {}, 
   watermarkText = 'Hari Silks',
-  watermarkOpacity = 0.3,
-  watermarkFontSize = '24px',
+  watermarkOpacity = 0.6,
+  watermarkFontSize = '48px',
   onError,
   ...props 
 }) => {
@@ -51,11 +51,14 @@ const ProductImageWithWatermark = ({
           fontSize: watermarkFontSize,
           fontWeight: '700',
           color: `rgba(255, 255, 255, ${watermarkOpacity})`,
-          textShadow: '2px 2px 4px rgba(0, 0, 0, 0.3)',
+          textShadow: '3px 3px 8px rgba(0, 0, 0, 0.5), 0px 0px 20px rgba(0, 0, 0, 0.4)',
           transform: 'rotate(-45deg)',
           whiteSpace: 'nowrap',
-          letterSpacing: '2px',
-          fontFamily: "'Playfair Display', serif"
+          letterSpacing: '3px',
+          fontFamily: "'Playfair Display', serif",
+          textDecoration: 'none',
+          filter: 'drop-shadow(2px 2px 4px rgba(0, 0, 0, 0.3))',
+          fontStyle: 'italic'
         }}>
           {watermarkText}
         </span>
