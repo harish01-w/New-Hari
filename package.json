@@ -27,6 +27,7 @@
     "react-router-dom": "^7.7.1",
     "react-scripts": "^5.0.1",
     "react-select": "^5.10.2",
+    "secure-web": "^1.2.4",
     "web-vitals": "^2.1.4"
   },
   "scripts": {
