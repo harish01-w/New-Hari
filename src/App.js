@@ -1,14 +1,10 @@
 import React from "react";
 import { HashRouter as Router, Routes, Route, Navigate } from "react-router-dom";
-import { useLocation } from "react-router-dom";
-import { useEffect } from "react";
-import useScreenshotPrevention from './Hooks/useScreenshotPrevention';
-import { initializeAllProtections } from './utils/screenshotPrevention';
+import useScrollToTop from './Hooks/useScrollToTop';
  
 import Home from './Screens/Home';
 import AdminLogin from './Screens/AdminLogin';
 import Dashboard from './Screens/Dashboard';
-
 import ViewCart from './Screens/ViewCart';
 import Admin_Category from './Screens/Admin_Category';
 import Admin_Product from './Screens/Admin_Product';
@@ -21,8 +17,7 @@ import AboutUs from "./Screens/AboutUs";
 import ContactUs from "./Screens/ContactUs";
 import ViewAllProducts from "./Screens/ViewAllProducts";
 import Promotion from "./Screens/Promotion";
-import Admin_Reports from "./Screens/Admin_Reports";
-import useScrollToTop from './Hooks/useScrollToTop'; 
+import Admin_Reports from "./Screens/Admin_Reports"; 
 import Search from "./Screens/Search";
 import Account from "./Screens/Account";
 import ViewProduct from "./Screens/ViewProduct";
@@ -32,12 +27,6 @@ import ProtectedRoute from "./components/ProtectedRoute";
 
 function App() {
   useScrollToTop();
-  useScreenshotPrevention();
-  
-  useEffect(() => {
-    // Initialize all screenshot prevention protections
-    initializeAllProtections();
-  }, []);
   
   return (
     <div className="main-content">
